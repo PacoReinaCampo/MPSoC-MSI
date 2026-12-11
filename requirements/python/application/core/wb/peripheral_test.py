@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,43 +25,119 @@
 ##                                                                               ##
 ###################################################################################
 
-import random
+"""Drive the Wishbone Classic interconnect through its normal bus-cycle interface."""
 
-from scalar import peripheral_scalar_adder as scalar_adder
-from scalar import peripheral_scalar_subtractor as scalar_subtractor
-from scalar import peripheral_scalar_multiplier as scalar_multiplier
-from scalar import peripheral_scalar_divider as scalar_divider
+from pathlib import Path
+import sys
 
-def test_scalar_adder():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_adder.peripheral_scalar_adder(data_a_in, data_b_in) == data_a_in + data_b_in
-
-def test_scalar_subtractor():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_subtractor.peripheral_scalar_subtractor(data_a_in, data_b_in) == data_a_in - data_b_in
-
-def test_scalar_multiplier():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_multiplier.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_a_in * data_b_in
-
-def test_scalar_divider():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_divider.peripheral_scalar_divider(data_a_in, data_b_in) == data_a_in / data_b_in
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "library" / "core" / "wb"))
+from peripheral_design import PeripheralDesign
 
 
-test_scalar_adder()
-test_scalar_subtractor()
-test_scalar_multiplier()
-test_scalar_divider()
+def run_case(model, common, steps):
+    for cycle, (drive, expected) in enumerate(steps, 1):
+        signals = dict(common, **drive)
+        preview = model.evaluate(**signals)
+        actual = model.tick(**signals)
+        assert preview == actual, f"Cycle {cycle}: evaluate changed the routing state"
+        for pin, value in expected.items():
+            assert actual[pin] == value, (
+                f"Cycle {cycle}, {pin}: expected {value}, got {actual[pin]}"
+            )
+    return len(steps)
+
+
+def main():
+    total = 0
+
+    # Default port configuration.
+    model = PeripheralDesign(masters=2, targets=2, wb_word_addressing=0)
+    common = dict(target_base=(0, 0x100), target_mask=(0xffffff00, 0xffffff00), target_enable=(1, 1))
+    steps = [
+
+        # Reset the routing state and check idle outputs.
+        (dict(rst_i=1),
+         dict(s_dat_o=(0, 0), s_ack_o=(0, 0), s_err_o=(0, 0), m_adr_i=(0, 0), m_dat_i=(0, 0), m_sel_i=(0, 0),
+             m_we_i=(0, 0), m_cyc_i=(0, 0), m_stb_i=(0, 0))),
+        (dict(),
+         dict()),
+
+        # Lock the Classic transfer until the selected target responds.
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(16, 0x120), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15)),
+         dict(m_cyc_i=(1, 0), m_adr_i=(16, 0), m_dat_i=(0xdeadbeef, 0), s_ack_o=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(16, 0x120), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(0, 1)),
+         dict(m_cyc_i=(1, 0), s_ack_o=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(16, 0x120), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(1, 0)),
+         dict(m_cyc_i=(1, 0), s_ack_o=(1, 0))),
+        (dict(s_cyc_i=(0, 1), s_stb_i=(0, 1), s_we_i=(1, 0), s_adr_i=(16, 0x120), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(0, 1), m_dat_o=(0, 153)),
+         dict(m_cyc_i=(0, 1), m_adr_i=(0, 0x120), s_ack_o=(0, 1), s_dat_o=(0, 153))),
+        (dict(s_cyc_i=(1, 0), s_stb_i=(1, 0), s_adr_i=(0x300, 0)),
+         dict(s_err_o=(1, 0), m_cyc_i=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(16, 0x120), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15)),
+         dict()),
+        (dict(),
+         dict(m_cyc_i=(0, 0), s_err_o=(0, 0))),
+
+        # Reject word addresses that overflow the byte address space.
+        (dict(rst_i=1),
+         dict(s_dat_o=(0, 0), s_ack_o=(0, 0), s_err_o=(0, 0), m_adr_i=(0, 0), m_dat_i=(0, 0), m_sel_i=(0, 0),
+             m_we_i=(0, 0), m_cyc_i=(0, 0), m_stb_i=(0, 0))),
+        (dict(),
+         dict(s_ack_o=(0, 0), s_err_o=(0, 0))),
+    ]
+    total += run_case(model, common, steps)
+
+    # WB_WORD_ADDRESSING = 1
+    model = PeripheralDesign(masters=2, targets=2, wb_word_addressing=1)
+    common = dict(target_base=(0, 0x100), target_mask=(0xffffff00, 0xffffff00), target_enable=(1, 1))
+    steps = [
+
+        # Reset the routing state and check idle outputs.
+        (dict(rst_i=1),
+         dict(s_dat_o=(0, 0), s_ack_o=(0, 0), s_err_o=(0, 0), m_adr_i=(0, 0), m_dat_i=(0, 0), m_sel_i=(0, 0),
+             m_we_i=(0, 0), m_cyc_i=(0, 0), m_stb_i=(0, 0))),
+        (dict(),
+         dict()),
+
+        # Lock the Classic transfer until the selected target responds.
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(4, 72), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15)),
+         dict(m_cyc_i=(1, 0), m_adr_i=(4, 0), m_dat_i=(0xdeadbeef, 0), s_ack_o=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(4, 72), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(0, 1)),
+         dict(m_cyc_i=(1, 0), s_ack_o=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(4, 72), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(1, 0)),
+         dict(m_cyc_i=(1, 0), s_ack_o=(1, 0))),
+        (dict(s_cyc_i=(0, 1), s_stb_i=(0, 1), s_we_i=(1, 0), s_adr_i=(4, 72), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15), m_ack_o=(0, 1), m_dat_o=(0, 153)),
+         dict(m_cyc_i=(0, 1), m_adr_i=(0, 72), s_ack_o=(0, 1), s_dat_o=(0, 153))),
+        (dict(s_cyc_i=(1, 0), s_stb_i=(1, 0), s_adr_i=(192, 0)),
+         dict(s_err_o=(1, 0), m_cyc_i=(0, 0))),
+        (dict(s_cyc_i=(1, 1), s_stb_i=(1, 1), s_we_i=(1, 0), s_adr_i=(4, 72), s_dat_i=(0xdeadbeef, 0),
+            s_sel_i=(15, 15)),
+         dict()),
+        (dict(),
+         dict(m_cyc_i=(0, 0), s_err_o=(0, 0))),
+
+        # Reject word addresses that overflow the byte address space.
+        (dict(s_cyc_i=(0, 1), s_stb_i=(0, 1), s_adr_i=(0, 0x40000000)),
+         dict(s_err_o=(0, 1), m_cyc_i=(0, 0))),
+        (dict(rst_i=1),
+         dict(s_dat_o=(0, 0), s_ack_o=(0, 0), s_err_o=(0, 0), m_adr_i=(0, 0), m_dat_i=(0, 0), m_sel_i=(0, 0),
+             m_we_i=(0, 0), m_cyc_i=(0, 0), m_stb_i=(0, 0))),
+        (dict(),
+         dict(s_ack_o=(0, 0), s_err_o=(0, 0))),
+    ]
+    total += run_case(model, common, steps)
+
+    print(f"Wishbone Classic MSI passed {total} cycles.")
+
+
+if __name__ == "__main__":
+    main()

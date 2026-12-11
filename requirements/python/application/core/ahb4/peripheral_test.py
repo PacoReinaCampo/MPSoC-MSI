@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,43 +25,95 @@
 ##                                                                               ##
 ###################################################################################
 
-import random
+"""Drive the AHB4 interconnect through its normal bus-cycle interface."""
 
-from scalar import peripheral_scalar_adder as scalar_adder
-from scalar import peripheral_scalar_subtractor as scalar_subtractor
-from scalar import peripheral_scalar_multiplier as scalar_multiplier
-from scalar import peripheral_scalar_divider as scalar_divider
+from pathlib import Path
+import sys
 
-def test_scalar_adder():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_adder.peripheral_scalar_adder(data_a_in, data_b_in) == data_a_in + data_b_in
-
-def test_scalar_subtractor():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_subtractor.peripheral_scalar_subtractor(data_a_in, data_b_in) == data_a_in - data_b_in
-
-def test_scalar_multiplier():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_multiplier.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_a_in * data_b_in
-
-def test_scalar_divider():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_divider.peripheral_scalar_divider(data_a_in, data_b_in) == data_a_in / data_b_in
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "library" / "core" / "ahb4"))
+from peripheral_design import PeripheralDesign
 
 
-test_scalar_adder()
-test_scalar_subtractor()
-test_scalar_multiplier()
-test_scalar_divider()
+def run_case(model, common, steps):
+    for cycle, (drive, expected) in enumerate(steps, 1):
+        signals = dict(common, **drive)
+        preview = model.evaluate(**signals)
+        actual = model.tick(**signals)
+        assert preview == actual, f"Cycle {cycle}: evaluate changed the routing state"
+        for pin, value in expected.items():
+            assert actual[pin] == value, (
+                f"Cycle {cycle}, {pin}: expected {value}, got {actual[pin]}"
+            )
+    return len(steps)
+
+
+def main():
+    total = 0
+
+    # Default port configuration.
+    model = PeripheralDesign(masters=2, targets=2)
+    common = dict(target_base=(0, 0x100), target_mask=(0xffffff00, 0xffffff00), target_enable=(1, 1))
+    steps = [
+
+        # Reset the routing state and check idle outputs.
+        (dict(hresetn=0),
+         dict(s_hrdata=(0, 0), s_hreadyout=(0, 0), s_hresp=(0, 0), m_hsel=(0, 0), m_haddr=(0, 0), m_htrans=(0,
+             0), m_hwrite=(0, 0), m_hsize=(0, 0), m_hburst=(0, 0), m_hprot=(0, 0), m_hmastlock=(0, 0),
+             m_hwdata=(0, 0), m_hready=(0, 0))),
+        (dict(),
+         dict()),
+
+        # Queue concurrent addresses and hold write data through a target stall.
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), s_hsel=(1, 1), s_htrans=(2, 2), s_haddr=(16, 0x120),
+            s_hsize=(2, 2), s_hwrite=(1, 0)),
+         dict(s_hreadyout=(1, 1))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), s_hwdata=(0x10203040, 0)),
+         dict(s_hreadyout=(0, 0), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), s_hwdata=(0x10203040, 0)),
+         dict(m_hsel=(1, 0), m_hready=(1, 0), m_haddr=(16, 0), m_hwrite=(1, 0), s_hreadyout=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(0, 1), s_hwdata=(0x10203040, 0)),
+         dict(m_hwdata=(0x10203040, 0), s_hreadyout=(0, 0), m_hready=(0, 0))),
+
+        # Accept a pipelined address while completing its preceding transfer.
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), s_hwdata=(0x10203040, 0), s_hsel=(1, 0), s_htrans=(2, 0),
+            s_haddr=(0x210, 0), s_hsize=(2, 0)),
+         dict(m_hwdata=(0x10203040, 0), s_hreadyout=(1, 0), m_hready=(1, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(0, 0), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(0, 0), m_hsel=(0, 1), m_hready=(0, 1), m_haddr=(0, 0x120))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), m_hrdata=(0, 0xabcdef55)),
+         dict(s_hreadyout=(0, 1), s_hrdata=(0, 0xabcdef55), m_hready=(0, 1))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(0, 1), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(0, 1), s_hresp=(1, 0), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(1, 1), s_hresp=(1, 0), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hreadyout=(1, 1), s_hresp=(0, 0))),
+
+        # Reject a burst with the standard two-cycle ERROR response.
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1), s_hsel=(0, 1), s_htrans=(0, 2), s_haddr=(0, 32), s_hburst=(0,
+            2), s_hsize=(0, 2)),
+         dict()),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict()),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hresp=(0, 1), s_hreadyout=(1, 0), m_hsel=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hresp=(0, 1), s_hreadyout=(1, 1), m_hsel=(0, 0))),
+        (dict(hresetn=0, s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hrdata=(0, 0), s_hreadyout=(0, 0), s_hresp=(0, 0), m_hsel=(0, 0), m_haddr=(0, 0), m_htrans=(0,
+             0), m_hwrite=(0, 0), m_hsize=(0, 0), m_hburst=(0, 0), m_hprot=(0, 0), m_hmastlock=(0, 0),
+             m_hwdata=(0, 0), m_hready=(0, 0))),
+        (dict(s_hready=(1, 1), m_hreadyout=(1, 1)),
+         dict(s_hresp=(0, 0))),
+    ]
+    total += run_case(model, common, steps)
+
+    print(f"AHB4 MSI passed {total} cycles.")
+
+
+if __name__ == "__main__":
+    main()

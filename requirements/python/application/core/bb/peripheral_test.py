@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,43 +25,102 @@
 ##                                                                               ##
 ###################################################################################
 
-import random
+"""Drive the BackBone interconnect through its normal bus-cycle interface."""
 
-from scalar import peripheral_scalar_adder as scalar_adder
-from scalar import peripheral_scalar_subtractor as scalar_subtractor
-from scalar import peripheral_scalar_multiplier as scalar_multiplier
-from scalar import peripheral_scalar_divider as scalar_divider
+from pathlib import Path
+import sys
 
-def test_scalar_adder():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_adder.peripheral_scalar_adder(data_a_in, data_b_in) == data_a_in + data_b_in
-
-def test_scalar_subtractor():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_subtractor.peripheral_scalar_subtractor(data_a_in, data_b_in) == data_a_in - data_b_in
-
-def test_scalar_multiplier():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_multiplier.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_a_in * data_b_in
-
-def test_scalar_divider():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_divider.peripheral_scalar_divider(data_a_in, data_b_in) == data_a_in / data_b_in
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "library" / "core" / "bb"))
+from peripheral_design import PeripheralDesign
 
 
-test_scalar_adder()
-test_scalar_subtractor()
-test_scalar_multiplier()
-test_scalar_divider()
+def run_case(model, common, steps):
+    for cycle, (drive, expected) in enumerate(steps, 1):
+        signals = dict(common, **drive)
+        preview = model.evaluate(**signals)
+        actual = model.tick(**signals)
+        assert preview == actual, f"Cycle {cycle}: evaluate changed the routing state"
+        for pin, value in expected.items():
+            assert actual[pin] == value, (
+                f"Cycle {cycle}, {pin}: expected {value}, got {actual[pin]}"
+            )
+    return len(steps)
+
+
+def main():
+    total = 0
+
+    # Default port configuration.
+    model = PeripheralDesign(masters=2, targets=2)
+    common = dict(target_mask=(0x3f00, 0x3f00), target_enable=(1, 1))
+    steps = [
+
+        # Reset the routing state and check idle outputs.
+        (dict(puc_rst=1, target_base=(0, 0x100)),
+         dict(s_per_dout=(0, 0), m_per_addr=(0, 0), m_per_en=(0, 0), m_per_we=(0, 0), m_per_din=(0, 0),
+             s_per_ready=(0, 0), s_per_error=(0, 0))),
+        (dict(target_base=(0, 0x100)),
+         dict()),
+
+        # Rotate grants, return the selected read data, and reject invalid address windows.
+        (dict(target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef), s_per_en=(1, 1), s_per_addr=(0, 0x104),
+            s_per_we=(3, 0), s_per_din=(0x1234, 0)),
+         dict(s_per_ready=(1, 0), m_per_en=(1, 0), s_per_dout=(0xcafe, 0), m_per_din=(0x1234, 0), m_per_we=(3,
+             0))),
+        (dict(target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef), s_per_en=(1, 1), s_per_addr=(0, 0x104),
+            s_per_we=(3, 0), s_per_din=(0x1234, 0)),
+         dict(s_per_ready=(0, 1), m_per_en=(0, 1), s_per_dout=(0, 0xbeef), m_per_din=(0, 0), m_per_we=(0, 0))),
+        (dict(target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef), s_per_en=(1, 1), s_per_addr=(0, 0x104),
+            s_per_we=(3, 0), s_per_din=(0x1234, 0)),
+         dict(s_per_ready=(1, 0), m_per_en=(1, 0), s_per_dout=(0xcafe, 0), m_per_din=(0x1234, 0), m_per_we=(3,
+             0))),
+        (dict(target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef), s_per_en=(0, 1), s_per_addr=(0, 0x205)),
+         dict(s_per_ready=(0, 1), s_per_error=(0, 1), m_per_en=(0, 0))),
+        (dict(m_per_dout=(0xcafe, 0xbeef), s_per_en=(1, 0)),
+         dict(s_per_ready=(1, 0), s_per_error=(1, 0), m_per_en=(0, 0))),
+        (dict(puc_rst=1, target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef)),
+         dict(s_per_dout=(0, 0), m_per_addr=(0, 0), m_per_en=(0, 0), m_per_we=(0, 0), m_per_din=(0, 0),
+             s_per_ready=(0, 0), s_per_error=(0, 0))),
+        (dict(target_base=(0, 0x100), m_per_dout=(0xcafe, 0xbeef)),
+         dict(s_per_ready=(0, 0))),
+    ]
+    total += run_case(model, common, steps)
+
+    # MASTERS = 3, TARGETS = 1
+    model = PeripheralDesign(masters=3, targets=1)
+    common = dict(target_mask=(0x3f00,), target_enable=(1,))
+    steps = [
+
+        # Reset the routing state and check idle outputs.
+        (dict(puc_rst=1),
+         dict(s_per_dout=(0, 0, 0), m_per_addr=(0,), m_per_en=(0,), m_per_we=(0,), m_per_din=(0,),
+             s_per_ready=(0, 0, 0), s_per_error=(0, 0, 0))),
+        (dict(),
+         dict()),
+
+        # Rotate grants, return the selected read data, and reject invalid address windows.
+        (dict(m_per_dout=(0xcafe,), s_per_en=(1, 1, 1), s_per_we=(3, 0, 0), s_per_din=(0x1234, 0, 0)),
+         dict(s_per_ready=(1, 0, 0), m_per_en=(1,), s_per_dout=(0xcafe, 0, 0), m_per_din=(0x1234,),
+             m_per_we=(3,))),
+        (dict(m_per_dout=(0xcafe,), s_per_en=(1, 1, 1), s_per_we=(3, 0, 0), s_per_din=(0x1234, 0, 0)),
+         dict(s_per_ready=(0, 1, 0), m_per_en=(1,), s_per_dout=(0, 0xcafe, 0), m_per_din=(0,), m_per_we=(0,))),
+        (dict(m_per_dout=(0xcafe,), s_per_en=(1, 1, 1), s_per_we=(3, 0, 0), s_per_din=(0x1234, 0, 0)),
+         dict(s_per_ready=(0, 0, 1), m_per_en=(1,), s_per_dout=(0, 0, 0xcafe), m_per_din=(0,), m_per_we=(0,))),
+        (dict(m_per_dout=(0xcafe,), s_per_en=(1, 1, 1), s_per_we=(3, 0, 0), s_per_din=(0x1234, 0, 0)),
+         dict(s_per_ready=(1, 0, 0), m_per_en=(1,), s_per_dout=(0xcafe, 0, 0), m_per_din=(0x1234,),
+             m_per_we=(3,))),
+        (dict(m_per_dout=(0xcafe,), s_per_en=(0, 1, 0), s_per_addr=(0, 0x205, 0)),
+         dict(s_per_ready=(0, 1, 0), s_per_error=(0, 1, 0), m_per_en=(0,))),
+        (dict(puc_rst=1, m_per_dout=(0xcafe,)),
+         dict(s_per_dout=(0, 0, 0), m_per_addr=(0,), m_per_en=(0,), m_per_we=(0,), m_per_din=(0,),
+             s_per_ready=(0, 0, 0), s_per_error=(0, 0, 0))),
+        (dict(m_per_dout=(0xcafe,)),
+         dict(s_per_ready=(0, 0, 0))),
+    ]
+    total += run_case(model, common, steps)
+
+    print(f"BackBone MSI passed {total} cycles.")
+
+
+if __name__ == "__main__":
+    main()
