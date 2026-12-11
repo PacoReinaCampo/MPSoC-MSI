@@ -1,22 +1,35 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "BB_MSI_Composite structure diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB MSI | Composite structure diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+m0 [label="m0 : Master"];
+s0 [label="s0 : Slave"];
+s1 [label="s1 : Slave"];
+s2 [label="s2 : Slave"];
+clk [label="MCLK / PUC_RST",shape=plaintext];
+subgraph cluster_msi { label="msi : MSIInterconnect"; color="#AABBCD"; style=rounded;
+p0 [label="up[0] : BBTarget\nPER_ADDR[13:0], PER_EN, PER_WE[1:0], PER_DIN[15:0]\nPER_DOUT[15:0]",fontsize=9];
+dec [label="decoder : AddressDecoder\nPER_EN + PER_ADDR*2"];
+gate [label="gate : OneHotEnable[3]"];
+pout [label="down[0..2] : BBInitiator\nPER_ADDR[13:0], PER_EN, PER_WE[1:0], PER_DIN[15:0]\nPER_DOUT[15:0]",fontsize=9];
+rsp [label="readback : GatedOR16"];
+p0 -> dec [label="address / enable"];
+p0 -> gate [label="PER_WE / PER_DIN"];
+dec -> gate [label="hit[2:0]"];
+gate -> pout [label="PER_EN one-hot; address/data/WE"];
+pout -> rsp [label="PER_DOUT[3][16]"];
+rsp -> p0 [label="selected read only"];
+}
+m0 -> p0 [label="openMSP430 BackBone",dir=both];
+pout -> s0 [label="port 0",dir=both];
+pout -> s1 [label="port 1",dir=both];
+pout -> s2 [label="port 2",dir=both];
+clk -> p0 [label="common clock/reset",style=dashed];
+pins [label="Port bundle (per link)\nPER_ADDR[13:0], PER_EN, PER_WE[1:0], PER_DIN[15:0]\nPER_DOUT[15:0]",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="4" BGCOLOR="#DCE8F3"><B>Static address map (example; not configuration registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Target</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Base (inclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>End (exclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Example</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S0</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0100</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0140</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Timer</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S1</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0140</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0180</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">GPIO / example R/W latch</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S2</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0180</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x01C0</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Memory window</TD></TR></TABLE>>];
+n [label="Exactly one upstream master. Pure combinational address decode and gated OR readback;\nsynchronous target writes. No arbitration, buffering, CDC, backpressure or bus error.\nMap fits default 512-byte peripheral aperture. PER_DOUT forced zero outside selected\nread.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+s1 -> pins [label="",style=invis,weight=5];
+pins -> map [label="",style=invis,weight=5];
+map -> n [label="",style=invis,weight=5];
+
 }

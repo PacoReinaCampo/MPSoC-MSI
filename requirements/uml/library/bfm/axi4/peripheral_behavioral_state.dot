@@ -1,78 +1,55 @@
-digraph behavioral_state_axi4 {
-  node [shape = circle, style=filled, fillcolor=lightblue];
+digraph "AXI4_MSI_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AXI4 MSI | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_proto { label="Protocol adapter: AMBA AXI4"; color="#AABBCD"; style=rounded;
+proto_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+proto_init -> proto_EMPTY [label=""];
+proto_EMPTY [label="EMPTY"];
+proto_COLLECT_W [label="COLLECT_W"];
+proto_QUEUED [label="QUEUED"];
+proto_ISSUE [label="ISSUE"];
+proto_HOLD_RSP [label="HOLD_RSP"];
+proto_WAIT_RSP [label="WAIT_RSP"];
+proto_EMPTY -> proto_COLLECT_W [label="AW or W accepted"];
+proto_COLLECT_W -> proto_COLLECT_W [label="wait for missing AW/W"];
+proto_COLLECT_W -> proto_QUEUED [label="both captured"];
+proto_EMPTY -> proto_QUEUED [label="AR accepted; no AW/W priority conflict"];
+proto_QUEUED -> proto_ISSUE [label="grant and valid hit"];
+proto_QUEUED -> proto_HOLD_RSP [label="local DECERR/SLVERR"];
+proto_ISSUE -> proto_ISSUE [label="AW/W/AR independently stalled"];
+proto_ISSUE -> proto_WAIT_RSP [label="all required handshakes"];
+proto_WAIT_RSP -> proto_HOLD_RSP [label="B or R handshake"];
+proto_HOLD_RSP -> proto_HOLD_RSP [label="upstream !READY; stable response"];
+proto_HOLD_RSP -> proto_EMPTY [label="upstream response handshake"];
+}
+subgraph cluster_fabric { label="Global ownership (one transaction)"; color="#AABBCD"; style=rounded;
+fabric_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+fabric_init -> fabric_FREE [label=""];
+fabric_FREE [label="FREE"];
+fabric_OWNED [label="OWNED"];
+fabric_RETURN [label="RETURN"];
+fabric_FREE -> fabric_OWNED [label="eligible slot / latch owner and target or miss"];
+fabric_OWNED -> fabric_OWNED [label="target request or response outstanding"];
+fabric_OWNED -> fabric_RETURN [label="target done or local error"];
+fabric_RETURN -> fabric_RETURN [label="owner has not completed"];
+fabric_RETURN -> fabric_FREE [label="owner terminal handshake / free; advance pointer"];
+}
+subgraph cluster_slot { label="Per-requester slot (abstract)"; color="#AABBCD"; style=rounded;
+slot_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+slot_init -> slot_EMPTY [label=""];
+slot_EMPTY [label="EMPTY"];
+slot_ASSEMBLE [label="ASSEMBLE"];
+slot_PENDING [label="PENDING"];
+slot_ACTIVE [label="ACTIVE"];
+slot_RESP [label="RESP"];
+slot_EMPTY -> slot_ASSEMBLE [label="request begins"];
+slot_ASSEMBLE -> slot_PENDING [label="complete request"];
+slot_PENDING -> slot_ACTIVE [label="round-robin grant"];
+slot_ACTIVE -> slot_RESP [label="target result / local error"];
+slot_RESP -> slot_EMPTY [label="upstream completion"];
+}
+n [label="M configurable (example 2), N configurable (example 3). One request slot per master.\nSingle shared fabric: at most one active target transaction globally.\nRound-robin over complete eligible requests; pointer initially M0.\nRetain owner and target until upstream terminal handshake. Advance pointer to (owner+1)\nmod M.\nDo not issue target request on decode miss; route local error to owner.\nStatic nonoverlapping aligned windows; entire word must lie within selected range;\nforward absolute address and byte lanes unchanged.\nExample S1 is a readable/writable latch; no specific peripheral register map assumed.\nReset drops local state; coordinated reset of all endpoints required; no rollback of\nwrites.\nSingle clock, no CDC, no timeout, no transaction conversion. Fairness assumes eventual\ntarget and owner progress.\nAXI4 single-beat subset: AxLEN=0, AxSIZE=2, aligned, AxLOCK=0, WLAST=1. No bursts,\natomics or exclusives. No ID remap needed with one global outstanding downstream and\nsame ID width. AW/W priority over AR at empty slot. *Grant can use newly completed slot.\nUnmapped single-beat access: DECERR. Invalid aligned-word profile attributes: SLVERR\nwhere a single-beat response is legal. Bursts/exclusives outside supported contract.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+proto_HOLD_RSP -> n [label="",style=invis,weight=5];
 
-  // Estados
-  IDLE [label="IDLE"];
-  READ_ADDRESS_PHASE [label="READ ADDRESS\nPHASE"];
-  WRITE_ADDRESS_PHASE [label="WRITE ADDRESS\nPHASE"];
-  READ_DATA_PHASE [label="READ DATA\nPHASE"];
-  WRITE_DATA_PHASE [label="WRITE DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
-
-  // Transiciones
-  IDLE -> READ_ADDRESS_PHASE [label="Read\nAddress\nRequest"];
-  IDLE -> WRITE_ADDRESS_PHASE [label="Write\nAddress\nRequest"];
-  READ_ADDRESS_PHASE -> READ_DATA_PHASE [label="Read\nAddress\nAcknowledge"];
-  READ_ADDRESS_PHASE -> ERROR [label="Read\nAddress\nError"];
-  WRITE_ADDRESS_PHASE -> WRITE_DATA_PHASE [label="Write\nAddress\nAcknowledge"];
-  WRITE_ADDRESS_PHASE -> ERROR [label="Write\nAddress\nError"];
-  READ_DATA_PHASE -> RESPONSE [label="Read\nAcknowledge"];
-  READ_DATA_PHASE -> ERROR [label="Read\nError"];
-  WRITE_DATA_PHASE -> RESPONSE [label="Write\nAcknowledge"];
-  WRITE_DATA_PHASE -> ERROR [label="Write\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-
-  // Subestados de la fase de dirección de lectura
-  subgraph cluster_read_address_phase {
-    label = "READ ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_ADDRESS [label="WAIT"];
-    READ_ADDRESS_REQUEST [label="READ ADDRESS\nREQUEST"];
-    WAIT_READ_ADDRESS -> READ_ADDRESS_REQUEST [label="Start"];
-    READ_ADDRESS_REQUEST -> READ_ADDRESS_PHASE [label="Address\nRequest"];
-    READ_ADDRESS_PHASE -> WAIT_READ_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de dirección de escritura
-  subgraph cluster_write_address_phase {
-    label = "WRITE ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_ADDRESS [label="WAIT"];
-    WRITE_ADDRESS_REQUEST [label="WRITE ADDRESS\nREQUEST"];
-    WAIT_WRITE_ADDRESS -> WRITE_ADDRESS_REQUEST [label="Start"];
-    WRITE_ADDRESS_REQUEST -> WRITE_ADDRESS_PHASE [label="Address\nRequest"];
-    WRITE_ADDRESS_PHASE -> WAIT_WRITE_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de lectura
-  subgraph cluster_read_data_phase {
-    label = "READ DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_DATA [label="WAIT"];
-    DATA_REQUEST [label="READ DATA\nREQUEST"];
-    WAIT_READ_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> READ_DATA_PHASE [label="Data\nRequest"];
-    READ_DATA_PHASE -> WAIT_READ_DATA [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de escritura
-  subgraph cluster_write_data_phase {
-    label = "WRITE DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_DATA [label="WAIT"];
-    DATA_RESPONSE [label="WRITE DATA\nREQUEST"];
-    WAIT_WRITE_DATA -> DATA_RESPONSE [label="Start"];
-    DATA_RESPONSE -> WRITE_DATA_PHASE [label="Data\nRequest"];
-    WRITE_DATA_PHASE -> WAIT_WRITE_DATA [label="Reset"];
-  }
 }

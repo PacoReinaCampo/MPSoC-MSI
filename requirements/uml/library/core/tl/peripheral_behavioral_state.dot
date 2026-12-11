@@ -1,47 +1,51 @@
-digraph behavioral_state_tl {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  REQUEST [label="REQUEST"];
-  ADDRESS_PHASE [label="ADDRESS\nPHASE"];
-  DATA_PHASE [label="DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
+digraph "TL_MSI_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="TL MSI | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_proto { label="Protocol adapter: TileLink TL-UL"; color="#AABBCD"; style=rounded;
+proto_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+proto_init -> proto_EMPTY [label=""];
+proto_EMPTY [label="EMPTY"];
+proto_QUEUED [label="QUEUED"];
+proto_ISSUE_A [label="ISSUE_A"];
+proto_HOLD_D [label="HOLD_D"];
+proto_WAIT_D [label="WAIT_D"];
+proto_EMPTY -> proto_QUEUED [label="A valid & ready"];
+proto_QUEUED -> proto_ISSUE_A [label="grant + hit"];
+proto_QUEUED -> proto_HOLD_D [label="local denied"];
+proto_ISSUE_A -> proto_ISSUE_A [label="!a_ready; hold A"];
+proto_ISSUE_A -> proto_WAIT_D [label="A handshake"];
+proto_WAIT_D -> proto_HOLD_D [label="D handshake"];
+proto_HOLD_D -> proto_HOLD_D [label="!d_ready; stable D"];
+proto_HOLD_D -> proto_EMPTY [label="upstream D handshake"];
+}
+subgraph cluster_fabric { label="Global ownership (one transaction)"; color="#AABBCD"; style=rounded;
+fabric_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+fabric_init -> fabric_FREE [label=""];
+fabric_FREE [label="FREE"];
+fabric_OWNED [label="OWNED"];
+fabric_RETURN [label="RETURN"];
+fabric_FREE -> fabric_OWNED [label="eligible slot / latch owner and target or miss"];
+fabric_OWNED -> fabric_OWNED [label="target request or response outstanding"];
+fabric_OWNED -> fabric_RETURN [label="target done or local error"];
+fabric_RETURN -> fabric_RETURN [label="owner has not completed"];
+fabric_RETURN -> fabric_FREE [label="owner terminal handshake / free; advance pointer"];
+}
+subgraph cluster_slot { label="Per-requester slot (abstract)"; color="#AABBCD"; style=rounded;
+slot_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+slot_init -> slot_EMPTY [label=""];
+slot_EMPTY [label="EMPTY"];
+slot_ASSEMBLE [label="ASSEMBLE"];
+slot_PENDING [label="PENDING"];
+slot_ACTIVE [label="ACTIVE"];
+slot_RESP [label="RESP"];
+slot_EMPTY -> slot_ASSEMBLE [label="request begins"];
+slot_ASSEMBLE -> slot_PENDING [label="complete request"];
+slot_PENDING -> slot_ACTIVE [label="round-robin grant"];
+slot_ACTIVE -> slot_RESP [label="target result / local error"];
+slot_RESP -> slot_EMPTY [label="upstream completion"];
+}
+n [label="M configurable (example 2), N configurable (example 3). One request slot per master.\nSingle shared fabric: at most one active target transaction globally.\nRound-robin over complete eligible requests; pointer initially M0.\nRetain owner and target until upstream terminal handshake. Advance pointer to (owner+1)\nmod M.\nDo not issue target request on decode miss; route local error to owner.\nStatic nonoverlapping aligned windows; entire word must lie within selected range;\nforward absolute address and byte lanes unchanged.\nExample S1 is a readable/writable latch; no specific peripheral register map assumed.\nReset drops local state; coordinated reset of all endpoints required; no rollback of\nwrites.\nSingle clock, no CDC, no timeout, no transaction conversion. Fairness assumes eventual\ntarget and owner progress.\nTL-UL single aligned 32-bit beat only (a_size=2); Get/PutFull mask=F, PutPartial mask\nsubset; a_param=0. Unsupported multibeat or coherent requests are outside contract; no\nmalformed traffic recovery. Source IDs forwarded unchanged with one global outstanding\nand equal ID widths. *Grant may use newly accepted request.\nMiss: synthesize D denied=1, echo source/size; Get returns AccessAckData with corrupt=1;\nPut returns AccessAck with corrupt=0.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+proto_HOLD_D -> n [label="",style=invis,weight=5];
 
-  // Transiciones
-  IDLE -> REQUEST [label="Request\nFrom CPU"];
-  REQUEST -> ADDRESS_PHASE [label="Address\nPhase"];
-  ADDRESS_PHASE -> DATA_PHASE [label="Address\nAcknowledge"];
-  ADDRESS_PHASE -> ERROR [label="Address\nError"];
-  DATA_PHASE -> RESPONSE [label="Data\nAcknowledge"];
-  DATA_PHASE -> ERROR [label="Data\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-  
-  // Subestados de la fase de dirección
-  subgraph cluster_address_phase {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS_REQUEST [label="ADDRESS\nREQUEST"];
-    WAIT_ADDRESS -> ADDRESS_REQUEST [label="Start"];
-    ADDRESS_REQUEST -> ADDRESS_PHASE [label="Address\nRequest"];
-    ADDRESS_PHASE -> WAIT_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos
-  subgraph cluster_data_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_DATA [label="WAIT"];
-    DATA_REQUEST [label="DATA\nREQUEST"];
-    WAIT_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> DATA_PHASE [label="Data\nRequest"];
-    DATA_PHASE -> WAIT_DATA [label="Reset"];
-  }
 }

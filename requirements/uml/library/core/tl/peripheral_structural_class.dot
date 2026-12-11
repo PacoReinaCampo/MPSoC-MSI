@@ -1,24 +1,36 @@
-digraph structural_class_tl {
-  // tl bus node
-  biu_bus [label="{tl bus|+ ClockFrequency : int|+ DataWidth : int|+ SupportsBurst : bool|+ SupportsMultiMaster : bool|+ SupportsProtocols : bool}" shape=record];
-  
-  // tl Master node
-  biuMaster [label="{biuMaster|+ ID : int|+ Priority : int}" shape=record];
-  
-  // tl Slave node
-  biuSlave [label="{biuSlave|+ ID : int}" shape=record];
-  
-  // tl bus to tl Master relationship
-  biu_bus -> biuMaster [label="Controls"];
-  
-  // tl bus to tl Slave relationship
-  biu_bus -> biuSlave [label="Connected to"];
-  
-  // Additional attributes for tl Master
-  biuMaster -> biu_Arbitration [label="Uses"];
-  biu_Arbitration [label="{biu_Arbitration|+ ArbitrationType : string}" shape=record];
-  
-  // Additional attributes for tl Slave
-  biuSlave -> biu_Protocol [label="Uses"];
-  biu_Protocol [label="{biu_Protocol|+ ProtocolVersion : string}" shape=record];
+digraph "TL_MSI_Class diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="TL MSI | Class diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+msi [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>MSIInterconnect</B></TD></TR><TR><TD ALIGN="LEFT">masters : Integer = 2<BR ALIGN="LEFT"/>slaves : Integer = 3<BR ALIGN="LEFT"/>dataWidth : Integer = 32</TD></TR><TR><TD ALIGN="LEFT">+ reset()<BR ALIGN="LEFT"/>+ evaluate()<BR ALIGN="LEFT"/>+ tick()</TD></TR></TABLE>>];
+port [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BusPort</B></TD></TR><TR><TD ALIGN="LEFT">role : MasterFacing / SlaveFacing<BR ALIGN="LEFT"/>width : Integer</TD></TR><TR><TD ALIGN="LEFT">+ sample()<BR ALIGN="LEFT"/>+ drive()</TD></TR></TABLE>>];
+spec [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>TLPort</B></TD></TR><TR><TD ALIGN="LEFT">TileLink TL-UL<BR ALIGN="LEFT"/>addressWidth : Integer = 32</TD></TR><TR><TD ALIGN="LEFT">+ protocolDecode()<BR ALIGN="LEFT"/>+ encodeResponse()</TD></TR></TABLE>>];
+dec [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressDecoder</B></TD></TR><TR><TD ALIGN="LEFT">regions : AddressRegion[N]</TD></TR><TR><TD ALIGN="LEFT">+ decode(address)<BR ALIGN="LEFT"/>+ validateDisjoint()</TD></TR></TABLE>>];
+region [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressRegion</B></TD></TR><TR><TD ALIGN="LEFT">base : Address<BR ALIGN="LEFT"/>limit : Address (exclusive)<BR ALIGN="LEFT"/>target : Integer</TD></TR><TR><TD ALIGN="LEFT">+ contains(address)</TD></TR></TABLE>>];
+mux [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>RequestRouter</B></TD></TR><TR><TD ALIGN="LEFT">select : BitVector[N]</TD></TR><TR><TD ALIGN="LEFT">+ route(request,target)</TD></TR></TABLE>>];
+return [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>ResponseRouter</B></TD></TR><TR><TD ALIGN="LEFT">dataWidth : Integer</TD></TR><TR><TD ALIGN="LEFT">+ selectResponse()</TD></TR></TABLE>>];
+req [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>Request</B></TD></TR><TR><TD ALIGN="LEFT">address : Address<BR ALIGN="LEFT"/>write : Boolean<BR ALIGN="LEFT"/>data : Word<BR ALIGN="LEFT"/>byteEnable : Mask</TD></TR><TR><TD ALIGN="LEFT">+ validate()</TD></TR></TABLE>>];
+slot [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>IngressSlot</B></TD></TR><TR><TD ALIGN="LEFT">pending : Optional&lt;Request&gt;<BR ALIGN="LEFT"/>assembly / response state</TD></TR><TR><TD ALIGN="LEFT">+ accept()<BR ALIGN="LEFT"/>+ eligible()<BR ALIGN="LEFT"/>+ retire()</TD></TR></TABLE>>];
+arb [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>RoundRobinArbiter</B></TD></TR><TR><TD ALIGN="LEFT">next : Integer<BR ALIGN="LEFT"/>owner : Optional&lt;Integer&gt;</TD></TR><TR><TD ALIGN="LEFT">+ choose(eligible)<BR ALIGN="LEFT"/>+ retire(owner)</TD></TR></TABLE>>];
+ctx [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>ActiveContext</B></TD></TR><TR><TD ALIGN="LEFT">owner : Integer<BR ALIGN="LEFT"/>target : Optional&lt;Integer&gt;<BR ALIGN="LEFT"/>request : Request<BR ALIGN="LEFT"/>response : Optional&lt;Response&gt;</TD></TR><TR><TD ALIGN="LEFT">+ latch()<BR ALIGN="LEFT"/>+ release()</TD></TR></TABLE>>];
+resp [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>Response</B></TD></TR><TR><TD ALIGN="LEFT">data : Word<BR ALIGN="LEFT"/>status : ProtocolStatus<BR ALIGN="LEFT"/>id/source : optional</TD></TR><TR><TD ALIGN="LEFT">+ holdUntilAccepted()</TD></TR></TABLE>>];
+spec -> port [label="generalization",arrowhead=empty];
+msi -> port [label="M+N",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> dec [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> mux [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> return [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> slot [label="M",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> arb [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> ctx [label="0..1",dir=both,arrowtail=diamond,arrowhead=none];
+dec -> region [label="N",dir=both,arrowtail=diamond,arrowhead=none];
+mux -> req [label="routes",style=dashed];
+slot -> req [label="0..1",dir=both,arrowtail=diamond,arrowhead=none];
+ctx -> resp [label="0..1",dir=both,arrowtail=diamond,arrowhead=none];
+arb -> slot [label="eligible",style=dashed];
+return -> ctx [label="owner",style=dashed];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="4" BGCOLOR="#DCE8F3"><B>Static address map (example; not configuration registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Target</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Base (inclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>End (exclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Example</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S0</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40000000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40001000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Timer</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S1</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40001000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40002000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">GPIO / example R/W latch</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S2</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40002000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40003000</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Memory window</TD></TR></TABLE>>];
+dec -> map [label="static configuration",style=dashed,arrowhead=none];
+n [label="M configurable (example 2), N configurable (example 3). One request slot per master.\nSingle shared fabric: at most one active target transaction globally.\nRound-robin over complete eligible requests; pointer initially M0.\nRetain owner and target until upstream terminal handshake. Advance pointer to (owner+1)\nmod M.\nDo not issue target request on decode miss; route local error to owner.\nStatic nonoverlapping aligned windows; entire word must lie within selected range;\nforward absolute address and byte lanes unchanged.\nExample S1 is a readable/writable latch; no specific peripheral register map assumed.\nReset drops local state; coordinated reset of all endpoints required; no rollback of\nwrites.\nSingle clock, no CDC, no timeout, no transaction conversion. Fairness assumes eventual\ntarget and owner progress.\nTL-UL single aligned 32-bit beat only (a_size=2); Get/PutFull mask=F, PutPartial mask\nsubset; a_param=0. Unsupported multibeat or coherent requests are outside contract; no\nmalformed traffic recovery. Source IDs forwarded unchanged with one global outstanding\nand equal ID widths. *Grant may use newly accepted request.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map -> n [label="",style=invis,weight=5];
+
 }

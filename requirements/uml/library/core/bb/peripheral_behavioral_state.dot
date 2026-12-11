@@ -1,76 +1,32 @@
-digraph behavioral_state_bb {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  ADDRESS [label="ADDRESS"];
-  WRITE [label="WRITE"];
-  READ [label="READ"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
+digraph "BB_MSI_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB MSI | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_proto { label="Combinational mode classification (not a registered FSM): openMSP430 BackBone"; color="#AABBCD"; style=rounded;
+proto_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+proto_init -> proto_DISABLED [label=""];
+proto_DISABLED [label="DISABLED"];
+proto_READ [label="READ"];
+proto_WRITE [label="WRITE"];
+proto_MISS [label="MISS"];
+proto_DISABLED -> proto_READ [label="PER_EN & hit & PER_WE=00"];
+proto_DISABLED -> proto_WRITE [label="PER_EN & hit & PER_WE!=00"];
+proto_DISABLED -> proto_MISS [label="PER_EN & no hit"];
+proto_READ -> proto_READ [label="next selected read"];
+proto_READ -> proto_WRITE [label="next selected write"];
+proto_WRITE -> proto_READ [label="next selected read"];
+proto_WRITE -> proto_WRITE [label="each selected MCLK edge writes once"];
+proto_READ -> proto_DISABLED [label="!PER_EN"];
+proto_WRITE -> proto_DISABLED [label="!PER_EN"];
+proto_READ -> proto_MISS [label="no hit"];
+proto_WRITE -> proto_MISS [label="no hit"];
+proto_MISS -> proto_MISS [label="PER_EN & no hit"];
+proto_DISABLED -> proto_DISABLED [label="!PER_EN or reset"];
+proto_MISS -> proto_DISABLED [label="!PER_EN"];
+proto_MISS -> proto_READ [label="next selected read"];
+proto_MISS -> proto_WRITE [label="next selected write"];
+}
+n [label="M=1; N configurable (example N=3). Static disjoint byte address windows.\nDecode one-hot, no arbitration. PER_ADDR is a 14-bit word address.\nOnly selected reads contribute to gated OR return; no response channel.\nEach selected write edge is one transfer; preserve PER_WE byte enables.\nReset gates all target enables and readback; no access during reset.\nAll endpoints share MCLK; no CDC or bus conversion.\nExactly one upstream master. Pure combinational address decode and gated OR readback;\nsynchronous target writes. No arbitration, buffering, CDC, backpressure or bus error.\nMap fits default 512-byte peripheral aperture. PER_DOUT forced zero outside selected\nread.\nUnmapped/disabled address: no target enable, zero read data, writes ignored. No in-band\nerror or wait.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+proto_MISS -> n [label="",style=invis,weight=5];
 
-  // Transiciones
-  IDLE -> ADDRESS [label="Address\nRequest"];
-  ADDRESS -> WRITE [label="Write\nRequest"];
-  ADDRESS -> READ [label="Read\nRequest"];
-  ADDRESS -> RESPONSE [label="Address\nAcknowledge"];
-  ADDRESS -> ERROR [label="Address\nError"];
-  WRITE -> RESPONSE [label="Write\nAcknowledge"];
-  WRITE -> ERROR [label="Write\nError"];
-  READ -> RESPONSE [label="Read\nResponse"];
-  READ -> ERROR [label="Read\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-  
-  // Subestados para la fase de respuesta
-  subgraph cluster_response {
-    label = " RESPONSE PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_RESPONSE [label="WAIT"];
-    ACKNOWLEDGE [label="ACKNOWLEDGE"];
-    WAIT_RESPONSE -> ACKNOWLEDGE [label="Response\nAcknowledge"];
-    ACKNOWLEDGE -> IDLE [label="ACK"];
-    ACKNOWLEDGE -> ERROR [label="Error"];
-  }
-
-  // Subestados para la fase de dirección
-  subgraph cluster_address {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS_REQUEST [label="ADDRESS\nREQUEST"];
-    WAIT_ADDRESS -> ADDRESS_REQUEST [label="Start"];
-    ADDRESS_REQUEST -> ADDRESS [label="Address\nRequest"];
-    ADDRESS -> WAIT_ADDRESS [label="Reset"];
-  }
-
-  // Subestados para la fase de escritura
-  subgraph cluster_write {
-    label = " WRITE PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE [label="WAIT"];
-    WRITE_REQUEST [label="WRITE\nREQUEST"];
-    WAIT_WRITE -> WRITE_REQUEST [label="Start"];
-    WRITE_REQUEST -> WRITE [label="Write\nRequest"];
-    WRITE -> WAIT_WRITE [label="Reset"];
-  }
-
-  // Subestados para la fase de lectura
-  subgraph cluster_read {
-    label = " READ PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ [label="WAIT"];
-    READ_REQUEST [label="READ\nREQUEST"];
-    WAIT_READ -> READ_REQUEST [label="Start"];
-    READ_REQUEST -> READ [label="Read\nRequest"];
-    READ -> WAIT_READ [label="Reset"];
-  }
 }

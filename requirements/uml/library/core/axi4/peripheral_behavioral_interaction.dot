@@ -1,22 +1,32 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "AXI4_MSI_Interaction overview diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AXI4 MSI | Interaction overview diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+start [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+fork [label="",shape=box,width=2,height=.07,fixedsize=true,fillcolor="#40566D"];
+m0 [label="ref Accept M0 request"];
+m1 [label="ref Accept M1 request"];
+arb [label="ref Arbitrate eligible slots"];
+hit [label="Valid mapped access?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+target [label="ref Forward to selected slave"];
+error [label="ref Construct protocol error"];
+return [label="ref Return only to saved owner"];
+again [label="More queued requests?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+end [label="",shape=doublecircle,width=.2,height=.2,label="",fillcolor="#40566D",fixedsize=true];
+start -> fork [label=""];
+fork -> m0 [label=""];
+fork -> m1 [label=""];
+m0 -> arb [label="when eligible"];
+m1 -> arb [label="when eligible"];
+arb -> hit [label=""];
+hit -> target [label="yes"];
+hit -> error [label="no"];
+target -> return [label=""];
+error -> return [label=""];
+return -> again [label="retire"];
+again -> arb [label="yes"];
+again -> end [label="no"];
+n [label="M configurable (example 2), N configurable (example 3). One request slot per master.\nSingle shared fabric: at most one active target transaction globally.\nRound-robin over complete eligible requests; pointer initially M0.\nRetain owner and target until upstream terminal handshake. Advance pointer to (owner+1)\nmod M.\nDo not issue target request on decode miss; route local error to owner.\nStatic nonoverlapping aligned windows; entire word must lie within selected range;\nforward absolute address and byte lanes unchanged.\nExample S1 is a readable/writable latch; no specific peripheral register map assumed.\nReset drops local state; coordinated reset of all endpoints required; no rollback of\nwrites.\nSingle clock, no CDC, no timeout, no transaction conversion. Fairness assumes eventual\ntarget and owner progress.\nAXI4 single-beat subset: AxLEN=0, AxSIZE=2, aligned, AxLOCK=0, WLAST=1. No bursts,\natomics or exclusives. No ID remap needed with one global outstanding downstream and\nsame ID width. AW/W priority over AR at empty slot. *Grant can use newly completed slot.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+end -> n [label="",style=invis,weight=5];
+
 }

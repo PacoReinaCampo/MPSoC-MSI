@@ -1,21 +1,3 @@
------------------------------------------------------------------------------------
---                                            __ _      _     _                  --
---                                           / _(_)    | |   | |                 --
---                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 --
---               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 --
---              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 --
---               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 --
---                  | |                                                          --
---                  |_|                                                          --
---                                                                               --
---                                                                               --
---              Peripheral-NTM for MPSoC                                         --
---              Neural Turing Machine for MPSoC                                  --
---                                                                               --
------------------------------------------------------------------------------------
-
------------------------------------------------------------------------------------
---                                                                               --
 -- Copyright (c) 2020-2024 by the author(s)                                      --
 --                                                                               --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy  --
@@ -40,71 +22,49 @@
 -- Author(s):                                                                    --
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           --
 --                                                                               --
------------------------------------------------------------------------------------
 
 with Ada.Text_IO;
-use Ada.Text_IO;
+with Peripheral_Design; use Peripheral_Design;
 
-with System.Assertions;
+procedure Peripheral_Test is
+   use type Word;
 
-with peripheral_design;
-use peripheral_design;
+   Device : Model (2, 2);
+   Inputs, Requests : Request_Array (1 .. 2);
+   Targets, Replies : Response_Array (1 .. 2);
+   Empty_Requests : constant Request_Array (1 .. 2) := (others => (others => <>));
+   Windows : constant Window_Array (1 .. 2) :=
+     (1 => (Base => 16#100#, Mask => 16#FFFF_FF00#, Enabled => True),
+      2 => (Base => 16#200#, Mask => 16#FFFF_FF00#, Enabled => True));
 
-procedure peripheral_test is
+   procedure Check (Condition : Boolean; Message : String) is
+   begin
+      if not Condition then
+         raise Program_Error with Message;
+      end if;
+   end Check;
 
-  data_a_in : float := 48.0;
-  data_b_in : float := 16.0;
- 
-  data_out : float;
-
+   procedure Step is
+   begin
+      Tick (Device, Inputs, Targets, Windows, False, Requests, Replies);
+   end Step;
 begin
+   Initialize (Device);
 
-  peripheral_design.peripheral_scalar_adder(
-    data_a_in => data_a_in,
-    data_b_in => data_b_in,
-    data_out  => data_out
-  );
-
-  pragma Assert (data_a_in + data_b_in = data_out, "Scalar Adder");
-
-  Put(float'Image(data_out));
-
-  New_Line;
-
-  peripheral_design.peripheral_scalar_substractor(
-    data_a_in => data_a_in,
-    data_b_in => data_b_in,
-    data_out  => data_out
-  );
-
-  pragma Assert (data_a_in - data_b_in = data_out, "Scalar Substractor");
-
-  Put(float'Image(data_out));
-
-  New_Line;
-
-  peripheral_design.peripheral_scalar_multiplier(
-    data_a_in => data_a_in,
-    data_b_in => data_b_in,
-    data_out  => data_out
-  );
-
-  pragma Assert (data_a_in * data_b_in = data_out, "Scalar Multiplier");
-
-  Put(float'Image(data_out));
-
-  New_Line;
-
-  peripheral_design.peripheral_scalar_divider(
-    data_a_in => data_a_in,
-    data_b_in => data_b_in,
-    data_out  => data_out
-  );
-
-  pragma Assert (data_a_in / data_b_in = data_out, "Scalar Divider");
-
-  Put(float'Image(data_out));
-
-  New_Line;
-
-end peripheral_test;
+   Inputs (1) := (Cyc_I => True, Stb_I => True, Adr_I => 16#100#, others => <>);
+   Inputs (2) := (Cyc_I => True, Stb_I => True, Adr_I => 16#200#, others => <>);
+   Evaluate (Device, Inputs, Targets, Windows, False, Requests, Replies);
+   Check (Requests (1).Cyc_I and not Requests (2).Cyc_I, "combinational first grant");
+   Step;
+   Check (Requests (1).Cyc_I and not Replies (1).Ack_O, "first grant waits for target");
+   Targets (1) := (Ack_O => True, Dat_O => 16#FACE#, others => <>);
+   Step;
+   Check (Replies (1).Ack_O and Replies (1).Dat_O = 16#FACE#, "response returns to owner");
+   Targets (2).Ack_O := True;
+   Step;
+   Check (Requests (2).Cyc_I and Replies (2).Ack_O, "round-robin grant");
+   Inputs (1).Adr_I := 16#300#;
+   Step;
+   Check (Replies (1).Err_O and Requests = Empty_Requests, "unmapped address");
+   Ada.Text_IO.Put_Line ("MSI WB tests passed");
+end Peripheral_Test;

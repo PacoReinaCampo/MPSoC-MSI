@@ -1,24 +1,25 @@
-digraph structural_class_bb {
-  // bb bus node
-  bb_bus [label="{bb bus|+ ClockFrequency : int|+ DataWidth : int|+ SupportsBurst : bool|+ SupportsMultiMaster : bool|+ SupportsProtocols : bool}" shape=record];
-  
-  // bb Master node
-  bbMaster [label="{bbMaster|+ ID : int|+ Priority : int}" shape=record];
-  
-  // bb Slave node
-  bbSlave [label="{bbSlave|+ ID : int}" shape=record];
-  
-  // bb bus to bb Master relationship
-  bb_bus -> bbMaster [label="Controls"];
-  
-  // bb bus to bb Slave relationship
-  bb_bus -> bbSlave [label="Connected to"];
-  
-  // Additional attributes for bb Master
-  bbMaster -> bb_Arbitration [label="Uses"];
-  bb_Arbitration [label="{bb_Arbitration|+ ArbitrationType : string}" shape=record];
-  
-  // Additional attributes for bb Slave
-  bbSlave -> bb_Protocol [label="Uses"];
-  bb_Protocol [label="{bb_Protocol|+ ProtocolVersion : string}" shape=record];
+digraph "BB_MSI_Class diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB MSI | Class diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+msi [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>MSIInterconnect</B></TD></TR><TR><TD ALIGN="LEFT">masters : Integer = 1<BR ALIGN="LEFT"/>slaves : Integer = 3<BR ALIGN="LEFT"/>dataWidth : Integer = 16</TD></TR><TR><TD ALIGN="LEFT">+ reset()<BR ALIGN="LEFT"/>+ evaluate()<BR ALIGN="LEFT"/>+ tick()</TD></TR></TABLE>>];
+port [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BusPort</B></TD></TR><TR><TD ALIGN="LEFT">role : MasterFacing / SlaveFacing<BR ALIGN="LEFT"/>width : Integer</TD></TR><TR><TD ALIGN="LEFT">+ sample()<BR ALIGN="LEFT"/>+ drive()</TD></TR></TABLE>>];
+spec [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BBPort</B></TD></TR><TR><TD ALIGN="LEFT">openMSP430 BackBone<BR ALIGN="LEFT"/>addressWidth : Integer = 14</TD></TR><TR><TD ALIGN="LEFT">+ protocolDecode()<BR ALIGN="LEFT"/>+ encodeResponse()</TD></TR></TABLE>>];
+dec [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressDecoder</B></TD></TR><TR><TD ALIGN="LEFT">regions : AddressRegion[N]</TD></TR><TR><TD ALIGN="LEFT">+ decode(address)<BR ALIGN="LEFT"/>+ validateDisjoint()</TD></TR></TABLE>>];
+region [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressRegion</B></TD></TR><TR><TD ALIGN="LEFT">base : Address<BR ALIGN="LEFT"/>limit : Address (exclusive)<BR ALIGN="LEFT"/>target : Integer</TD></TR><TR><TD ALIGN="LEFT">+ contains(address)</TD></TR></TABLE>>];
+mux [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>RequestRouter</B></TD></TR><TR><TD ALIGN="LEFT">select : BitVector[N]</TD></TR><TR><TD ALIGN="LEFT">+ route(request,target)</TD></TR></TABLE>>];
+return [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>ResponseRouter</B></TD></TR><TR><TD ALIGN="LEFT">dataWidth : Integer</TD></TR><TR><TD ALIGN="LEFT">+ selectResponse()</TD></TR></TABLE>>];
+req [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>Request</B></TD></TR><TR><TD ALIGN="LEFT">address : Address<BR ALIGN="LEFT"/>write : Boolean<BR ALIGN="LEFT"/>data : Word<BR ALIGN="LEFT"/>byteEnable : Mask</TD></TR><TR><TD ALIGN="LEFT">+ validate()</TD></TR></TABLE>>];
+spec -> port [label="generalization",arrowhead=empty];
+msi -> port [label="M+N",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> dec [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> mux [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+msi -> return [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+dec -> region [label="N",dir=both,arrowtail=diamond,arrowhead=none];
+mux -> req [label="routes",style=dashed];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="4" BGCOLOR="#DCE8F3"><B>Static address map (example; not configuration registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Target</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Base (inclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>End (exclusive)</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Example</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S0</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0100</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0140</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Timer</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S1</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0140</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0180</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">GPIO / example R/W latch</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">S2</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0180</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x01C0</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">Memory window</TD></TR></TABLE>>];
+dec -> map [label="static configuration",style=dashed,arrowhead=none];
+n [label="M=1; N configurable (example N=3). Static disjoint byte address windows.\nDecode one-hot, no arbitration. PER_ADDR is a 14-bit word address.\nOnly selected reads contribute to gated OR return; no response channel.\nEach selected write edge is one transfer; preserve PER_WE byte enables.\nReset gates all target enables and readback; no access during reset.\nAll endpoints share MCLK; no CDC or bus conversion.\nExactly one upstream master. Pure combinational address decode and gated OR readback;\nsynchronous target writes. No arbitration, buffering, CDC, backpressure or bus error.\nMap fits default 512-byte peripheral aperture. PER_DOUT forced zero outside selected\nread.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map -> n [label="",style=invis,weight=5];
+
 }

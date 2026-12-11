@@ -1,22 +1,29 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "AXI4_MSI_Profile diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AXI4 MSI | Profile diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_meta { label="UML metamodel"; color="#AABBCD"; style=rounded;
+meta_component [label="<<metaclass>>\nComponent"];
+meta_class [label="<<metaclass>>\nClass"];
+meta_port [label="<<metaclass>>\nPort"];
+meta_property [label="<<metaclass>>\nProperty"];
+meta_constraint [label="<<metaclass>>\nConstraint"];
+}
+subgraph cluster_profile { label="<<profile>> MSIHardwareProfile"; color="#AABBCD"; style=rounded;
+msi [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; Interconnect</B></TD></TR><TR><TD ALIGN="LEFT">masterCount : Integer<BR ALIGN="LEFT"/>slaveCount : Integer<BR ALIGN="LEFT"/>dataWidth : Integer = 32</TD></TR><TR><TD ALIGN="LEFT">{static map; one-hot target}</TD></TR></TABLE>>];
+port [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; BusPort</B></TD></TR><TR><TD ALIGN="LEFT">protocol : String = AXI4<BR ALIGN="LEFT"/>addressWidth : Integer = 32<BR ALIGN="LEFT"/>role : Target / Initiator</TD></TR><TR><TD ALIGN="LEFT">{same protocol on all ports}</TD></TR></TABLE>>];
+region [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; AddressRegion</B></TD></TR><TR><TD ALIGN="LEFT">base : Integer<BR ALIGN="LEFT"/>limit : Integer<BR ALIGN="LEFT"/>target : Integer</TD></TR><TR><TD ALIGN="LEFT">{base &lt; limit; disjoint ranges}</TD></TR></TABLE>>];
+decode [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; DecodeRule</B></TD></TR><TR><TD ALIGN="LEFT">missPolicy : String = protocol error</TD></TR><TR><TD ALIGN="LEFT">{at most one target select}</TD></TR></TABLE>>];
+arb [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; Arbiter</B></TD></TR><TR><TD ALIGN="LEFT">policy : String = RoundRobin<BR ALIGN="LEFT"/>maxActive : Integer = 1</TD></TR><TR><TD ALIGN="LEFT">{pointer advances on retirement}</TD></TR></TABLE>>];
+own [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>&lt;&lt;stereotype&gt;&gt; OwnershipRule</B></TD></TR><TR><TD ALIGN="LEFT">owner : Integer<BR ALIGN="LEFT"/>target : Integer</TD></TR><TR><TD ALIGN="LEFT">{response only to saved owner}<BR ALIGN="LEFT"/>{hold until upstream completion}</TD></TR></TABLE>>];
+}
+msi -> meta_component [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+port -> meta_port [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+region -> meta_property [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+decode -> meta_constraint [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+arb -> meta_class [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+own -> meta_constraint [label="<<extension>>",arrowhead=normal,penwidth=1.4];
+n [label="M configurable (example 2), N configurable (example 3). One request slot per master.\nSingle shared fabric: at most one active target transaction globally.\nRound-robin over complete eligible requests; pointer initially M0.\nRetain owner and target until upstream terminal handshake. Advance pointer to (owner+1)\nmod M.\nDo not issue target request on decode miss; route local error to owner.\nStatic nonoverlapping aligned windows; entire word must lie within selected range;\nforward absolute address and byte lanes unchanged.\nExample S1 is a readable/writable latch; no specific peripheral register map assumed.\nReset drops local state; coordinated reset of all endpoints required; no rollback of\nwrites.\nSingle clock, no CDC, no timeout, no transaction conversion. Fairness assumes eventual\ntarget and owner progress.\nAXI4 single-beat subset: AxLEN=0, AxSIZE=2, aligned, AxLOCK=0, WLAST=1. No bursts,\natomics or exclusives. No ID remap needed with one global outstanding downstream and\nsame ID width. AW/W priority over AR at empty slot. *Grant can use newly completed slot.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+meta_constraint -> n [label="",style=invis,weight=5];
+
 }
