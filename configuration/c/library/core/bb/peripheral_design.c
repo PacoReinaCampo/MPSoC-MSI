@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -44,25 +26,136 @@
 
 #include "peripheral_design.h"
 
-#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-double peripheral_scalar_adder(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in + data_b_in;
+typedef struct {
+    int next_master;
+} bus_state;
+
+struct peripheral_design {
+    int masters, targets;
+    unsigned id_width;
+
+    bus_state state;
+};
+
+peripheral_design *peripheral_create(int masters, int targets, unsigned id_width,
+                                     bool word_addressed)
+{
+    if (masters < 1 || targets < 1 || masters > INT32_MAX / 2 || id_width < 1 || id_width > 16 ||
+        (size_t)masters > SIZE_MAX / sizeof(peripheral_initiator_output) ||
+        (size_t)targets > SIZE_MAX / sizeof(peripheral_target_output))
+        return NULL;
+    peripheral_design *m = (peripheral_design *)calloc(1, sizeof(*m));
+    if (!m)
+        return NULL;
+    m->masters = masters;
+    m->targets = targets;
+    m->id_width = id_width;
+    (void)word_addressed;
+
+    return m;
 }
 
-double peripheral_scalar_subtractor(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in - data_b_in;
+void peripheral_destroy(peripheral_design *m)
+{
+    if (m) {
+
+        free(m);
+    }
 }
 
-double peripheral_scalar_multiplier(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in * data_b_in;
+/* The entire transfer must belong to one enabled, power-of-two address window. */
+static int decode_range(const peripheral_design *m, uint64_t first_addr, uint64_t last_addr,
+                        const peripheral_target_input *t)
+{
+    int selected = -1;
+    for (int target = 0; target < m->targets; ++target) {
+        if (!t[target].enable)
+            continue;
+        uint64_t mask = t[target].mask;
+        uint64_t span = UINT64_C(16383) ^ mask;
+        uint64_t low = t[target].base & mask;
+        uint64_t high = low | span;
+        if (first_addr <= high && last_addr >= low) {
+            if (selected >= 0 || (span & (span + 1)) || span + 1 < 1 || first_addr < low ||
+                last_addr > high)
+                return -1;
+            selected = target;
+        }
+    }
+    return selected;
 }
 
-double peripheral_scalar_divider(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in / data_b_in;
+static bool cycle(peripheral_design *m, bool reset, bool commit,
+                  const peripheral_initiator_input *s, const peripheral_target_input *t,
+                  peripheral_initiator_output *s_out, peripheral_target_output *t_out)
+{
+    if (!m || !s || !t || !s_out || !t_out)
+        return false;
+    for (int index = 0; index < m->masters; ++index) {
+        if (s[index].per_en > UINT32_C(1) || s[index].per_addr > UINT32_C(16383) ||
+            s[index].per_din > UINT32_C(65535) || s[index].per_we > UINT32_C(3))
+            return false;
+    }
+    for (int index = 0; index < m->targets; ++index) {
+        if (t[index].per_dout > UINT32_C(65535) || t[index].base > UINT32_C(16383) ||
+            t[index].mask > UINT32_C(16383) || t[index].enable > UINT32_C(1))
+            return false;
+    }
+    memset(s_out, 0, m->masters * sizeof(*s_out));
+    memset(t_out, 0, m->targets * sizeof(*t_out));
+    if (reset) {
+        if (commit) {
+            memset(&m->state, 0, sizeof(m->state));
+        }
+        return true;
+    }
+    const bus_state current = m->state;
+    bus_state next_state = current;
+
+    int masters = m->masters;
+    /* Search the initiators in round-robin order, starting at the next priority. */
+    int winner = -1;
+    for (int offset = 0; offset < masters; ++offset) {
+        int index = ((current.next_master + offset) % masters);
+        if (s[index].per_en == 1) {
+            winner = index;
+            break;
+        }
+    }
+    if (winner >= 0) {
+        int route = decode_range(m, s[winner].per_addr, s[winner].per_addr, t);
+        s_out[winner].per_ready = 1;
+        if (route < 0) {
+            s_out[winner].per_error = 1;
+        } else {
+            t_out[route].per_en = s[winner].per_en;
+            t_out[route].per_addr = s[winner].per_addr;
+            t_out[route].per_we = s[winner].per_we;
+            t_out[route].per_din = s[winner].per_din;
+            s_out[winner].per_dout = t[route].per_dout;
+        }
+        next_state.next_master = ((winner + 1) % masters);
+    }
+
+    if (commit) {
+        m->state = next_state;
+    }
+    return true;
+}
+
+bool peripheral_evaluate(peripheral_design *m, bool reset, const peripheral_initiator_input *s,
+                         const peripheral_target_input *t, peripheral_initiator_output *s_out,
+                         peripheral_target_output *t_out)
+{
+    return cycle(m, reset, false, s, t, s_out, t_out);
+}
+
+bool peripheral_tick(peripheral_design *m, bool reset, const peripheral_initiator_input *s,
+                     const peripheral_target_input *t, peripheral_initiator_output *s_out,
+                     peripheral_target_output *t_out)
+{
+    return cycle(m, reset, true, s, t, s_out, t_out);
 }

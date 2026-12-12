@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,54 +24,222 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-extern crate core_library_bb;
-extern crate rand;
-
 use core_library_bb::code::peripheral_design::*;
-use rand::random;
 
 fn main() {
-    let data_a_input: f64 = random();
-    let data_b_input: f64 = random();
+    let mut invalid = Config::default();
+    invalid.masters = 0;
+    assert!(Model::new(invalid).is_err());
 
-    let data_addition_output: f64 = data_a_input + data_b_input;
-    let data_subtraction_output: f64 = data_a_input - data_b_input;
-    let data_multiplication_output: f64 = data_a_input * data_b_input;
-    let data_division_output: f64 = data_a_input / data_b_input;
+    let mut model = Model::new(Config::default()).expect("valid configuration");
 
-    let addition = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_addition_output
-    };
-
-    assert_eq!(addition.peripheral_scalar_adder(), addition.data_out);
-
-    let subtraction = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_subtraction_output
-    };
-
-    assert_eq!(subtraction.peripheral_scalar_subtractor(), subtraction.data_out);
-
-    let multiplication = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_multiplication_output
-    };
-
-    assert_eq!(multiplication.peripheral_scalar_multiplier(), multiplication.data_out);
-
-    let division = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_division_output
-    };
-
-    assert_eq!(division.peripheral_scalar_divider(), division.data_out);
+    let mut initiators: [InitiatorInput; 2];
+    let mut targets: [TargetInput; 2];
+    let mut master: [InitiatorOutput; 2] = [InitiatorOutput::default(); 2];
+    let mut preview_master: [InitiatorOutput; 2] = [InitiatorOutput::default(); 2];
+    let mut target: [TargetOutput; 2] = [TargetOutput::default(); 2];
+    let mut preview_target: [TargetOutput; 2] = [TargetOutput::default(); 2];
+    // Reset and verify the routed transaction.
+    initiators = [InitiatorInput::default(); 2];
+    targets = [TargetInput::default(); 2];
+    assert!(model
+        .evaluate(
+            true,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(true, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    initiators = [InitiatorInput::default(); 2];
+    targets = [TargetInput::default(); 2];
+    targets[0].enable = 0x1;
+    targets[1].enable = 0x1;
+    targets[0].base = 0x100;
+    targets[1].base = 0x200;
+    targets[0].mask = 0x3f00;
+    targets[1].mask = 0x3f00;
+    initiators[0].per_en = 0x1;
+    initiators[0].per_addr = 0x204;
+    targets[1].per_d_out = 0x1234;
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_d_out, 0x1234);
+    assert_eq!(target[1].per_addr, 0x204);
+    assert_eq!(target[1].per_en, 0x1);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_d_out, 0x1234);
+    assert_eq!(target[1].per_addr, 0x204);
+    assert_eq!(target[1].per_en, 0x1);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_d_out, 0x1234);
+    assert_eq!(target[1].per_addr, 0x204);
+    assert_eq!(target[1].per_en, 0x1);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_d_out, 0x1234);
+    assert_eq!(target[1].per_addr, 0x204);
+    assert_eq!(target[1].per_en, 0x1);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_d_out, 0x1234);
+    assert_eq!(target[1].per_addr, 0x204);
+    assert_eq!(target[1].per_en, 0x1);
+    assert_eq!(master[0].per_ready, 0x1);
+    // Reset and verify the response to an unmapped address.
+    initiators = [InitiatorInput::default(); 2];
+    targets = [TargetInput::default(); 2];
+    assert!(model
+        .evaluate(
+            true,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(true, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    initiators = [InitiatorInput::default(); 2];
+    targets = [TargetInput::default(); 2];
+    targets[0].enable = 0x1;
+    targets[1].enable = 0x1;
+    targets[0].base = 0x100;
+    targets[1].base = 0x200;
+    targets[0].mask = 0x3f00;
+    targets[1].mask = 0x3f00;
+    initiators[0].per_en = 0x1;
+    initiators[0].per_addr = 0x304;
+    targets[1].per_d_out = 0x1234;
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert_eq!(master[0].per_error, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert_eq!(master[0].per_error, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert_eq!(master[0].per_error, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert_eq!(master[0].per_error, 0x1);
+    assert!(model
+        .evaluate(
+            false,
+            &initiators[..],
+            &targets[..],
+            &mut preview_master[..],
+            &mut preview_target[..],
+        )
+        .is_ok());
+    assert!(model.tick(false, &initiators[..], &targets[..], &mut master[..], &mut target[..]).is_ok());
+    assert_eq!(master, preview_master);
+    assert_eq!(target, preview_target);
+    assert_eq!(master[0].per_ready, 0x1);
+    assert_eq!(master[0].per_error, 0x1);
+    println!("MSI / BB passed");
 }

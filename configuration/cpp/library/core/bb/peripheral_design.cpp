@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,28 +24,161 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
+
 #include "peripheral_design.hpp"
 
-#include <iostream>
+#include <algorithm>
+#include <stdexcept>
+#include <vector>
 
-using namespace std;
+namespace mpsoc
+{
+namespace msi
+{
+namespace bb
+{
 
-double ScalarArithmetic::peripheral_scalar_adder(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in + data_b_in;
+namespace detail
+{
+struct BusState {
+    int next_master;
+};
+
+struct ModelState {
+    int masters, targets;
+    unsigned id_width;
+
+    BusState state;
+};
+
+/* The entire transfer must belong to one enabled, power-of-two address window. */
+static int decode_range(const ModelState *m, std::uint64_t first_addr, std::uint64_t last_addr,
+                        const TargetInput *t)
+{
+    int selected = -1;
+    for (int target = 0; target < m->targets; ++target) {
+        if (!t[target].enable)
+            continue;
+        std::uint64_t mask = t[target].mask;
+        std::uint64_t span = UINT64_C(16383) ^ mask;
+        std::uint64_t low = t[target].base & mask;
+        std::uint64_t high = low | span;
+        if (first_addr <= high && last_addr >= low) {
+            if (selected >= 0 || (span & (span + 1)) || span + 1 < 1 || first_addr < low ||
+                last_addr > high)
+                return -1;
+            selected = target;
+        }
+    }
+    return selected;
 }
 
-double ScalarArithmetic::peripheral_scalar_subtract(double data_a_in, double data_b_in) {
-  // calculating addition
-  return data_a_in - data_b_in;
+static bool cycle(ModelState *m, bool reset, bool commit, const InitiatorInput *s,
+                  const TargetInput *t, InitiatorOutput *s_out, TargetOutput *t_out)
+{
+    if (!m || !s || !t || !s_out || !t_out)
+        return false;
+    for (int index = 0; index < m->masters; ++index) {
+        if (s[index].per_en > UINT32_C(1) || s[index].per_addr > UINT32_C(16383) ||
+            s[index].per_din > UINT32_C(65535) || s[index].per_we > UINT32_C(3))
+            return false;
+    }
+    for (int index = 0; index < m->targets; ++index) {
+        if (t[index].per_dout > UINT32_C(65535) || t[index].base > UINT32_C(16383) ||
+            t[index].mask > UINT32_C(16383) || t[index].enable > UINT32_C(1))
+            return false;
+    }
+    std::fill_n(s_out, m->masters, InitiatorOutput{});
+    std::fill_n(t_out, m->targets, TargetOutput{});
+    if (reset) {
+        if (commit) {
+            m->state = BusState{};
+        }
+        return true;
+    }
+    const BusState current = m->state;
+    BusState next_state = current;
+
+    int masters = m->masters;
+    /* Search the initiators in round-robin order, starting at the next priority. */
+    int winner = -1;
+    for (int offset = 0; offset < masters; ++offset) {
+        int index = ((current.next_master + offset) % masters);
+        if (s[index].per_en == 1) {
+            winner = index;
+            break;
+        }
+    }
+    if (winner >= 0) {
+        int route = decode_range(m, s[winner].per_addr, s[winner].per_addr, t);
+        s_out[winner].per_ready = 1;
+        if (route < 0) {
+            s_out[winner].per_error = 1;
+        } else {
+            t_out[route].per_en = s[winner].per_en;
+            t_out[route].per_addr = s[winner].per_addr;
+            t_out[route].per_we = s[winner].per_we;
+            t_out[route].per_din = s[winner].per_din;
+            s_out[winner].per_dout = t[route].per_dout;
+        }
+        next_state.next_master = ((winner + 1) % masters);
+    }
+
+    if (commit) {
+        m->state = next_state;
+    }
+    return true;
 }
 
-double ScalarArithmetic::peripheral_scalar_multiplier(double data_a_in, double data_b_in) {
-  // calculating multiplication
-  return data_a_in * data_b_in;
+} // namespace detail
+
+PeripheralDesign::PeripheralDesign(int masters, int targets, unsigned id_width, bool word_addressed)
+    : state_(new detail::ModelState{})
+{
+    if (masters < 1 || targets < 1 || masters > INT32_MAX / 2 || id_width < 1 || id_width > 16 ||
+        static_cast<std::size_t>(masters) > SIZE_MAX / sizeof(InitiatorOutput) ||
+        static_cast<std::size_t>(targets) > SIZE_MAX / sizeof(TargetOutput))
+        throw std::invalid_argument("Invalid interconnect configuration");
+
+    auto *m = state_.get();
+    m->masters = masters;
+    m->targets = targets;
+    m->id_width = id_width;
+    (void)word_addressed;
 }
 
-double ScalarArithmetic::peripheral_scalar_divider(double data_a_in, double data_b_in) {
-  // calculating division
-  return data_a_in / data_b_in;
+PeripheralDesign::~PeripheralDesign() = default;
+
+bool PeripheralDesign::tick(bool reset, const std::vector<InitiatorInput> &initiators,
+                            const std::vector<TargetInput> &targets,
+                            std::vector<InitiatorOutput> &initiator_out,
+                            std::vector<TargetOutput> &target_out)
+{
+    if (initiators.size() != static_cast<std::size_t>(state_->masters) ||
+        targets.size() != static_cast<std::size_t>(state_->targets))
+        return false;
+
+    initiator_out.resize(initiators.size());
+    target_out.resize(targets.size());
+    return detail::cycle(state_.get(), reset, true, initiators.data(), targets.data(),
+                         initiator_out.data(), target_out.data());
 }
+
+bool PeripheralDesign::evaluate(bool reset, const std::vector<InitiatorInput> &initiators,
+                                const std::vector<TargetInput> &targets,
+                                std::vector<InitiatorOutput> &initiator_out,
+                                std::vector<TargetOutput> &target_out) const
+{
+    if (initiators.size() != static_cast<std::size_t>(state_->masters) ||
+        targets.size() != static_cast<std::size_t>(state_->targets))
+        return false;
+
+    initiator_out.resize(initiators.size());
+    target_out.resize(targets.size());
+    return detail::cycle(state_.get(), reset, false, initiators.data(), targets.data(),
+                         initiator_out.data(), target_out.data());
+}
+
+} // namespace bb
+} // namespace msi
+} // namespace mpsoc

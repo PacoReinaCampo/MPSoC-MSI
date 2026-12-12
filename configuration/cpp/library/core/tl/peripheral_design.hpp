@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,20 +24,107 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <iostream>
+#ifndef MPSOC_MSI_TL_PERIPHERAL_DESIGN_HPP
+#define MPSOC_MSI_TL_PERIPHERAL_DESIGN_HPP
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <vector>
 
-using namespace std;
+namespace mpsoc
+{
+namespace msi
+{
+namespace tl
+{
 
-double peripheral_scalar_adder(double, double);
-double peripheral_scalar_subtract(double, double);
-double peripheral_scalar_multiplier(double, double);
-double peripheral_scalar_divider(double, double);
-
-class ScalarArithmetic {
- public:
-  double peripheral_scalar_adder(double data_a_in, double data_b_in);
-  double peripheral_scalar_subtract(double data_a_in, double data_b_in);
-  double peripheral_scalar_multiplier(double data_a_in, double data_b_in);
-  double peripheral_scalar_divider(double data_a_in, double data_b_in);
+struct InitiatorInput {
+    std::uint32_t a_valid{};
+    std::uint32_t a_opcode{};
+    std::uint32_t a_param{};
+    std::uint32_t a_size{};
+    std::uint32_t a_source{};
+    std::uint32_t a_address{};
+    std::uint32_t a_mask{};
+    std::uint32_t a_data{};
+    std::uint32_t a_corrupt{};
+    std::uint32_t d_ready{};
 };
+
+struct TargetInput {
+    std::uint32_t a_ready{};
+    std::uint32_t d_valid{};
+    std::uint32_t d_opcode{};
+    std::uint32_t d_param{};
+    std::uint32_t d_size{};
+    std::uint32_t d_source{};
+    std::uint32_t d_sink{};
+    std::uint32_t d_denied{};
+    std::uint32_t d_data{};
+    std::uint32_t d_corrupt{};
+    std::uint32_t base{};
+    std::uint32_t mask{};
+    std::uint32_t enable{};
+};
+
+struct InitiatorOutput {
+    std::uint32_t a_ready{};
+    std::uint32_t d_valid{};
+    std::uint32_t d_opcode{};
+    std::uint32_t d_param{};
+    std::uint32_t d_size{};
+    std::uint32_t d_source{};
+    std::uint32_t d_sink{};
+    std::uint32_t d_denied{};
+    std::uint32_t d_data{};
+    std::uint32_t d_corrupt{};
+};
+
+struct TargetOutput {
+    std::uint32_t a_valid{};
+    std::uint32_t a_opcode{};
+    std::uint32_t a_param{};
+    std::uint32_t a_size{};
+    std::uint32_t a_source{};
+    std::uint32_t a_address{};
+    std::uint32_t a_mask{};
+    std::uint32_t a_data{};
+    std::uint32_t a_corrupt{};
+    std::uint32_t d_ready{};
+};
+
+namespace detail
+{
+struct ModelState;
+}
+
+/* A cycle-based interconnect with configurable initiator and target counts. */
+class PeripheralDesign
+{
+  public:
+    // The ID width applies to AXI4 and TileLink. Word addressing applies to Wishbone.
+    explicit PeripheralDesign(int masters = 2, int targets = 2, unsigned id_width = 4,
+                              bool word_addressed = false);
+    ~PeripheralDesign();
+
+    // Drive one entry per configured port. Output vectors are sized by the model.
+    // Reset is active high. A false return reports a port count or signal width error.
+    bool tick(bool reset, const std::vector<InitiatorInput> &initiators,
+              const std::vector<TargetInput> &targets, std::vector<InitiatorOutput> &initiator_out,
+              std::vector<TargetOutput> &target_out);
+
+    // Sample the same outputs without advancing arbitration or channel state.
+    bool evaluate(bool reset, const std::vector<InitiatorInput> &initiators,
+                  const std::vector<TargetInput> &targets,
+                  std::vector<InitiatorOutput> &initiator_out,
+                  std::vector<TargetOutput> &target_out) const;
+
+  private:
+    std::unique_ptr<detail::ModelState> state_;
+};
+
+} // namespace tl
+} // namespace msi
+} // namespace mpsoc
+
+#endif // MPSOC_MSI_TL_PERIPHERAL_DESIGN_HPP

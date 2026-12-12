@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,16 +24,73 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <stdio.h>
-#include <stdlib.h>
 
-#define SIZE_IN 3
+#ifndef MPSOC_MSI_APB4_PERIPHERAL_DESIGN_H
+#define MPSOC_MSI_APB4_PERIPHERAL_DESIGN_H
+#include <stdbool.h>
+#include <stdint.h>
 
-#define SIZE_I_IN 3
-#define SIZE_J_IN 3
-#define SIZE_K_IN 3
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-double peripheral_scalar_adder(double, double);
-double peripheral_scalar_subtractor(double, double);
-double peripheral_scalar_multiplier(double, double);
-double peripheral_scalar_divider(double, double);
+typedef struct peripheral_design peripheral_design;
+
+typedef struct {
+    uint32_t psel;
+    uint32_t penable;
+    uint32_t paddr;
+    uint32_t pwrite;
+    uint32_t pwdata;
+    uint32_t pstrb;
+    uint32_t pprot;
+} peripheral_initiator_input;
+
+typedef struct {
+    uint32_t prdata;
+    uint32_t pready;
+    uint32_t pslverr;
+    uint32_t base;
+    uint32_t mask;
+    uint32_t enable;
+} peripheral_target_input;
+
+typedef struct {
+    uint32_t prdata;
+    uint32_t pready;
+    uint32_t pslverr;
+} peripheral_initiator_output;
+
+typedef struct {
+    uint32_t psel;
+    uint32_t penable;
+    uint32_t paddr;
+    uint32_t pwrite;
+    uint32_t pprot;
+    uint32_t pwdata;
+    uint32_t pstrb;
+} peripheral_target_output;
+
+/* Allocate a configurable interconnect. ID width is used for AXI4 and TileLink. */
+peripheral_design *peripheral_create(int masters, int targets, unsigned id_width,
+                                     bool word_addressed);
+void peripheral_destroy(peripheral_design *model);
+
+/* Supply one input and output entry per configured initiator and target.
+ * The reset argument is active high. Evaluate leaves arbitration and channel state unchanged.
+ * False reports an invalid signal width or missing input/output storage. */
+bool peripheral_evaluate(peripheral_design *model, bool reset,
+                         const peripheral_initiator_input *initiators,
+                         const peripheral_target_input *targets,
+                         peripheral_initiator_output *initiator_out,
+                         peripheral_target_output *target_out);
+bool peripheral_tick(peripheral_design *model, bool reset,
+                     const peripheral_initiator_input *initiators,
+                     const peripheral_target_input *targets,
+                     peripheral_initiator_output *initiator_out,
+                     peripheral_target_output *target_out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* MPSOC_MSI_APB4_PERIPHERAL_DESIGN_H */

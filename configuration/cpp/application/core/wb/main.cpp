@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,42 +24,169 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <cassert>
-#include <iostream>
-#include <random>
+#include "../../../library/core/wb/peripheral_design.hpp"
 
-#include "../../../library/bfm/ahb4/peripheral_design.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+#include <vector>
 
-using namespace std;
+using namespace mpsoc::msi::wb;
 
-int main() {
+#define CHECK(expr)                                                                                \
+    do {                                                                                           \
+        if (!(expr)) {                                                                             \
+            std::fprintf(stderr, "MSI / WB:%d: %s\n", __LINE__, #expr);                            \
+            return EXIT_FAILURE;                                                                   \
+        }                                                                                          \
+    } while (0)
 
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  std::uniform_real_distribution<double> dis(0.0, 1.0);
+static bool same_master_signals(const InitiatorOutput &a, const InitiatorOutput &b)
+{
+    return a.dat_o == b.dat_o && a.ack_o == b.ack_o && a.err_o == b.err_o;
+}
 
-  double data_a_in = dis(gen);
-  double data_b_in = dis(gen);
+static bool same_target_signals(const TargetOutput &a, const TargetOutput &b)
+{
+    return a.adr_i == b.adr_i && a.dat_i == b.dat_i && a.sel_i == b.sel_i && a.we_i == b.we_i &&
+           a.cyc_i == b.cyc_i && a.stb_i == b.stb_i;
+}
 
-  double data_out;
+int main()
+{
+    bool rejected = false;
+    try {
+        PeripheralDesign invalid(0, 2);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
+    }
+    CHECK(rejected);
 
-  ScalarArithmetic Arithmetic;
+    PeripheralDesign model;
+    std::vector<InitiatorInput> initiators(2);
+    std::vector<TargetInput> targets(2);
+    std::vector<InitiatorOutput> master(2), preview_master(2);
+    std::vector<TargetOutput> target(2), preview_target(2);
 
-  data_out = data_a_in + data_b_in;
+    /* Reset and verify the routed transaction. */
+    std::fill(initiators.begin(), initiators.end(), InitiatorInput{});
+    std::fill(targets.begin(), targets.end(), TargetInput{});
+    CHECK(model.evaluate(true, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(true, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    std::fill(initiators.begin(), initiators.end(), InitiatorInput{});
+    std::fill(targets.begin(), targets.end(), TargetInput{});
+    targets[0].enable = UINT32_C(1);
+    targets[1].enable = UINT32_C(1);
+    targets[0].base = UINT32_C(256);
+    targets[1].base = UINT32_C(512);
+    targets[0].mask = UINT32_C(4294967040);
+    targets[1].mask = UINT32_C(4294967040);
+    initiators[0].cyc_i = UINT32_C(1);
+    initiators[0].stb_i = UINT32_C(1);
+    initiators[0].adr_i = UINT32_C(516);
+    initiators[0].sel_i = UINT32_C(15);
+    targets[1].ack_o = UINT32_C(1);
+    targets[1].dat_o = UINT32_C(4660);
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].dat_o == UINT32_C(4660));
+    CHECK(master[0].ack_o == UINT32_C(1));
+    CHECK(target[1].adr_i == UINT32_C(516));
+    CHECK(target[1].sel_i == UINT32_C(15));
+    CHECK(target[1].cyc_i == UINT32_C(1));
+    CHECK(target[1].stb_i == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].dat_o == UINT32_C(4660));
+    CHECK(master[0].ack_o == UINT32_C(1));
+    CHECK(target[1].adr_i == UINT32_C(516));
+    CHECK(target[1].sel_i == UINT32_C(15));
+    CHECK(target[1].cyc_i == UINT32_C(1));
+    CHECK(target[1].stb_i == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].dat_o == UINT32_C(4660));
+    CHECK(master[0].ack_o == UINT32_C(1));
+    CHECK(target[1].adr_i == UINT32_C(516));
+    CHECK(target[1].sel_i == UINT32_C(15));
+    CHECK(target[1].cyc_i == UINT32_C(1));
+    CHECK(target[1].stb_i == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].dat_o == UINT32_C(4660));
+    CHECK(master[0].ack_o == UINT32_C(1));
+    CHECK(target[1].adr_i == UINT32_C(516));
+    CHECK(target[1].sel_i == UINT32_C(15));
+    CHECK(target[1].cyc_i == UINT32_C(1));
+    CHECK(target[1].stb_i == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].dat_o == UINT32_C(4660));
+    CHECK(master[0].ack_o == UINT32_C(1));
+    CHECK(target[1].adr_i == UINT32_C(516));
+    CHECK(target[1].sel_i == UINT32_C(15));
+    CHECK(target[1].cyc_i == UINT32_C(1));
+    CHECK(target[1].stb_i == UINT32_C(1));
 
-  assert(Arithmetic.peripheral_scalar_adder(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in - data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_subtract(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in * data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in / data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_divider(data_a_in, data_b_in) == data_out);
-
-  return 0;
+    /* Reset and verify the response to an unmapped address. */
+    std::fill(initiators.begin(), initiators.end(), InitiatorInput{});
+    std::fill(targets.begin(), targets.end(), TargetInput{});
+    CHECK(model.evaluate(true, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(true, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    std::fill(initiators.begin(), initiators.end(), InitiatorInput{});
+    std::fill(targets.begin(), targets.end(), TargetInput{});
+    targets[0].enable = UINT32_C(1);
+    targets[1].enable = UINT32_C(1);
+    targets[0].base = UINT32_C(256);
+    targets[1].base = UINT32_C(512);
+    targets[0].mask = UINT32_C(4294967040);
+    targets[1].mask = UINT32_C(4294967040);
+    initiators[0].cyc_i = UINT32_C(1);
+    initiators[0].stb_i = UINT32_C(1);
+    initiators[0].adr_i = UINT32_C(772);
+    initiators[0].sel_i = UINT32_C(15);
+    targets[1].ack_o = UINT32_C(1);
+    targets[1].dat_o = UINT32_C(4660);
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].err_o == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].err_o == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].err_o == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].err_o == UINT32_C(1));
+    CHECK(model.evaluate(false, initiators, targets, preview_master, preview_target));
+    CHECK(model.tick(false, initiators, targets, master, target));
+    CHECK(std::equal(master.begin(), master.end(), preview_master.begin(), same_master_signals));
+    CHECK(std::equal(target.begin(), target.end(), preview_target.begin(), same_target_signals));
+    CHECK(master[0].err_o == UINT32_C(1));
+    std::puts("MSI / WB passed");
+    return EXIT_SUCCESS;
 }
