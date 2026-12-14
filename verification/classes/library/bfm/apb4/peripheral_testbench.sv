@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Testbench                                         //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,46 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-`include "peripheral_interface.sv"
-`include "peripheral_test.sv"
-
-import peripheral_apb4_pkg::*;
+`include "peripheral_model.sv"
 
 module peripheral_testbench;
-  bit pclk;
+  bit PCLK;
 
-  // Clock declaration
-  always #1 pclk = ~pclk;
+  always #5 PCLK = ~PCLK;
 
-  initial begin
-    pclk = 0;
-  end
+  peripheral_design_if vif (PCLK);
 
-  // Interface instantiation
-  peripheral_design_if vif (pclk);
-
-  // DUT instantiation
   peripheral_design dut (
-    .pclk   (vif.pclk),
-    .presetn(vif.presetn),
-
-    .paddr  (vif.paddr),
-    .pstrb  (vif.pstrb),
-    .pwrite (vif.pwrite),
-    .pready (vif.pready),
-    .psel   (vif.psel),
-    .pwdata (vif.pwdata),
-    .prdata (vif.prdata),
-    .penable(vif.penable),
-    .pslverr(vif.pslverr)
+    .PCLK     (vif.PCLK),
+    .PRESETn     (vif.PRESETn),
+    .req_valid(vif.req_valid),
+    .req_write(vif.req_write),
+    .req_addr (vif.req_addr),
+    .req_wdata(vif.req_wdata),
+    .req_strb (vif.req_strb),
+    .req_ready(vif.req_ready),
+    .rsp_valid(vif.rsp_valid),
+    .rsp_rdata(vif.rsp_rdata),
+    .rsp_err  (vif.rsp_err)
   );
 
-  // Calling TestCase
   peripheral_test t1 (vif);
 
   initial begin
-    // Enable wave dump
     $dumpfile("dump.vcd");
-    $dumpvars(0);
+    $dumpvars(0, peripheral_testbench);
   end
 endmodule

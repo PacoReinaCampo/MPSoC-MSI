@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Design Wrapper                                    //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,48 +38,76 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_bb_pkg::*;
-
 module peripheral_design #(
-  parameter AW = 32,  // Address bus
-  parameter DW = 32,  // Data bus
-
-  parameter MEMORY_SIZE = 256  // Memory Size
+  parameter PLEN      = 32,
+  parameter XLEN      = 32,
+  parameter MEM_DEPTH = 256
 ) (
-  input  wire          mclk,  // RAM clock
-  input  wire          rst,   // Asynchronous Reset - active low
+  input  logic              mclk,
+  input  logic              puc_rst,
 
-  input  wire [AW-1:0] addr,  // RAM address
-  output reg  [DW-1:0] dout,  // RAM data input
-  input  wire [DW-1:0] din,   // RAM data output
-  input  wire          cen,   // RAM chip enable (low active)
-  input  wire [   1:0] wen    // RAM write enable (low active)
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [  PLEN-1:0] req_addr,
+  input  logic [  XLEN-1:0] req_wdata,
+  input  logic [XLEN/8-1:0] req_strb,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [  XLEN-1:0] rsp_rdata,
+  output logic              rsp_err
 );
+  import peripheral_bb_pkg::*;
 
-  // RAM Memory
+  logic [  PLEN-1:0] per_addr;
+  logic              per_en;
+  logic [XLEN/8-1:0] per_we;
+  logic [  XLEN-1:0] per_din;
+  logic [  XLEN-1:0] per_dout_slv;
+  logic [  XLEN-1:0] per_dout;
+  logic              per_ready;
+  logic              per_error;
+  logic              addr_oob;
 
-  reg  [DW-1:0] memory [0:(MEMORY_SIZE/2)-1];
+  assign addr_oob  = (per_addr[PLEN-1:10] != '0);
+  assign per_ready = 1'b1;
+  assign per_error = (per_en && addr_oob) ? BB_RESP_ERROR : BB_RESP_OKAY;
+  assign per_dout  = addr_oob ? '0 : per_dout_slv;
 
-  reg  [AW-1:0] ram_address_register;
+  peripheral_bfm_master_bb #(
+    .PLEN(PLEN),
+    .XLEN(XLEN)
+  ) u_bfm_master (
+    .puc_rst  (puc_rst),
+    .mclk     (mclk),
+    .req_valid(req_valid),
+    .req_write(req_write),
+    .req_addr (req_addr),
+    .req_wdata(req_wdata),
+    .req_strb (req_strb),
+    .req_ready(req_ready),
+    .rsp_valid(rsp_valid),
+    .rsp_rdata(rsp_rdata),
+    .rsp_err  (rsp_err),
+    .per_addr (per_addr),
+    .per_en   (per_en),
+    .per_we   (per_we),
+    .per_din  (per_din),
+    .per_dout (per_dout),
+    .per_ready(per_ready),
+    .per_error(per_error)
+  );
 
-  wire [DW-1:0] memory_value = memory[addr];
-
-  always @(posedge mclk) begin
-    if (~rst) begin
-      memory[addr] <= 0;
-    end else if (~cen & addr < (MEMORY_SIZE/2)) begin
-      if (wen == 2'b00) begin
-        memory[addr] <= din;
-      end else if (wen == 2'b01) begin
-        memory[addr] <= {din[DW-1:DW/2], memory_value[DW/2-1:0]};
-      end else if (wen == 2'b10) begin
-        memory[addr] <= {memory_value[DW-1:DW/2], din[DW/2-1:0]};
-      end
-
-      ram_address_register <= addr;
-    end
-  end
-
-  assign dout = memory[ram_address_register];
-
-endmodule  // peripheral_design
+  peripheral_bfm_slave_bb #(
+    .PLEN     (PLEN),
+    .XLEN     (XLEN),
+    .MEM_DEPTH(MEM_DEPTH)
+  ) u_bfm_slave (
+    .puc_rst (puc_rst),
+    .mclk    (mclk),
+    .per_addr(per_addr),
+    .per_en  (per_en && !addr_oob),
+    .per_we  (per_we),
+    .per_din (per_din),
+    .per_dout(per_dout_slv)
+  );
+endmodule

@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Transaction Class                                 //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,22 +38,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_apb4_pkg::*;
-
 class peripheral_transaction;
-  bit                       presetn;
+  rand bit          is_write;
+  rand logic [31:0] addr;
+  rand logic [31:0] wdata;
+  rand logic [ 3:0] strb;
+  logic      [31:0] rdata;
+  bit               err;
 
-  rand bit [PADDR_SIZE-1:0] paddr;
-  bit      [           1:0] pstrb;
-  bit                       pwrite;
-  bit                       pready;
-  bit                       psel;
-  rand bit [PDATA_SIZE-1:0] pwdata;
-  bit      [PDATA_SIZE-1:0] prdata;
-  bit                       penable;
-  bit                       pslverr;
+  constraint c_addr {
+    addr[31:10] == 22'h0; addr[1:0] == 2'b00;
+  }
 
-  // Constraints
-  constraint paddr_c {paddr inside {[32'h00000000 : 32'hFFFFFFFF]};}
-  constraint pwdata_c {pwdata inside {[32'h00000000 : 32'hFFFFFFFF]};}
+  constraint c_strb {
+    strb inside {4'b1111, 4'b0101, 4'b1010, 4'b0011, 4'b1100};
+  }
 endclass

@@ -46,6 +46,6 @@
 call ../../../../../../../settings64_vivado.bat
 
 xvhdl -prj system.prj
-xelab peripheral_msi_testbench
-xsim -R peripheral_msi_testbench
+xelab peripheral_types_testbench
+xsim -R peripheral_types_testbench
 pause

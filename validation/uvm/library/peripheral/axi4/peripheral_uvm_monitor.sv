@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              UVM PERIPHERAL Monitor Class                                  //
+//              AMBA4 AXI4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,108 +39,61 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_monitor extends uvm_monitor;
-  // Virtual Interface
+  `uvm_component_utils(peripheral_uvm_monitor)
   virtual peripheral_design_if vif;
-
-  // UVM analysis port
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  // Sequence Item method instantiation
-  peripheral_uvm_sequence_item monitor_item;
-
-  // Utility declaration
-  `uvm_component_utils(peripheral_uvm_monitor)
-
-  // Constructor
   function new(string name = "monitor", uvm_component parent = null);
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
-    monitor_item      = new();
   endfunction
 
-  // Build phase
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif)) begin
-      `uvm_fatal(get_type_name(), "Not set at top level");
-    end
+    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
+      `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  // Run phase
   task run_phase(uvm_phase phase);
+    peripheral_uvm_sequence_item obs;
+    logic [31:0] aw_addr_q = 32'h0;
+    logic [31:0] w_data_q  = 32'h0;
+    logic [ 3:0] w_strb_q  = 4'h0;
+    logic [31:0] ar_addr_q = 32'h0;
     forever begin
-      // Single Write Transaction
-      write_phase_single();
-
-      // Single Read Transaction
-      read_phase_single();
-
-      item_collect_port.write(monitor_item);
-    end
-  endtask
-
-  // Task: Single Write Transaction
-  task write_phase_single;
-    begin
-      // Operate in a synchronous manner
-      @(posedge vif.aclk);
-
-      // Address Phase
-      monitor_item.awid    <= vif.awid;
-      monitor_item.awadr   <= vif.awadr;
-      monitor_item.awvalid <= vif.awvalid;
-      monitor_item.awlen   <= vif.awlen;
-      monitor_item.awsize  <= vif.awsize;
-      monitor_item.awburst <= vif.awburst;
-      monitor_item.awlock  <= vif.awlock;
-      monitor_item.awcache <= vif.awcache;
-      monitor_item.awprot  <= vif.awprot;
-      @(posedge vif.awready);
-
-      // Data Phase
-      monitor_item.awvalid <= vif.awvalid;
-      monitor_item.awadr   <= vif.awadr;
-      monitor_item.wid     <= vif.wid;
-      monitor_item.wvalid  <= vif.wvalid;
-      monitor_item.wrdata  <= vif.wrdata;
-      monitor_item.wstrb   <= vif.wstrb;
-      monitor_item.wlast   <= vif.wlast;
-      @(posedge vif.wready);
-
-      // Response Phase
-      monitor_item.wid    <= vif.wid;
-      monitor_item.wvalid <= vif.wvalid;
-      monitor_item.wrdata <= vif.wrdata;
-      monitor_item.wstrb  <= vif.wstrb;
-      monitor_item.wlast  <= vif.wlast;
-    end
-  endtask
-
-  // Task: Single Read Transaction
-  task read_phase_single;
-    begin
-      // Address Phase
-      monitor_item.arid    <= vif.arid;
-      monitor_item.araddr  <= vif.awadr;
-      monitor_item.arvalid <= vif.arvalid;
-      monitor_item.arlen   <= vif.arlen;
-      monitor_item.arsize  <= vif.arsize;
-      monitor_item.arlock  <= vif.arlock;
-      monitor_item.arcache <= vif.arcache;
-      monitor_item.arprot  <= vif.arprot;
-      monitor_item.rready  <= vif.rready;
-      @(posedge vif.arready);
-
-      // Data Phase
-      monitor_item.arvalid <= vif.arvalid;
-      monitor_item.rready  <= vif.rready;
-      @(posedge vif.rvalid);
-
-      monitor_item.rready <= vif.rready;
-      monitor_item.rdata <= vif.rdata;
-      @(negedge vif.rvalid);
-
-      monitor_item.araddr <= vif.araddr;
+      @(posedge vif.ACLK);
+      if (vif.ARESETn) begin
+        if (vif.AWVALID && vif.AWREADY) begin
+          aw_addr_q = vif.AWADDR;
+        end
+        if (vif.WVALID && vif.WREADY) begin
+          w_data_q = vif.WDATA;
+          w_strb_q = vif.WSTRB;
+        end
+        if (vif.BVALID && vif.BREADY) begin
+          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+          obs.addr     = aw_addr_q;
+          obs.is_write = 1'b1;
+          obs.strb     = w_strb_q;
+          obs.wdata    = w_data_q;
+          obs.rdata    = 32'h0;
+          obs.err      = (vif.BRESP != AXI_RESPONSE_OKAY);
+          item_collect_port.write(obs);
+        end
+        if (vif.ARVALID && vif.ARREADY) begin
+          ar_addr_q = vif.ARADDR;
+        end
+        if (vif.RVALID && vif.RREADY) begin
+          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+          obs.addr     = ar_addr_q;
+          obs.is_write = 1'b0;
+          obs.strb     = 4'b1111;
+          obs.wdata    = 32'h0;
+          obs.rdata    = vif.RDATA;
+          obs.err      = (vif.RRESP != AXI_RESPONSE_OKAY);
+          item_collect_port.write(obs);
+        end
+      end
     end
   endtask
 endclass

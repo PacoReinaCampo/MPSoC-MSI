@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              UVM BFM Sequence Item Class                                   //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,42 +39,31 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
+  rand bit          is_write;
+  rand logic [31:0] addr;
+  rand logic [31:0] wdata;
+  rand logic [ 3:0] strb;
+  logic      [31:0] rdata;
+  bit               err;
 
-  bit                       presetn;
+  `uvm_object_utils_begin(peripheral_uvm_sequence_item)
+    `uvm_field_int(is_write, UVM_ALL_ON)
+    `uvm_field_int(addr,     UVM_ALL_ON)
+    `uvm_field_int(wdata,    UVM_ALL_ON)
+    `uvm_field_int(strb,     UVM_ALL_ON)
+    `uvm_field_int(rdata,    UVM_ALL_ON)
+    `uvm_field_int(err,      UVM_ALL_ON)
+  `uvm_object_utils_end
 
-  rand bit [PADDR_SIZE-1:0] paddr;
-  bit      [           1:0] pstrb;
-  bit                       pwrite;
-  bit                       pready;
-  bit                       psel;
-  rand bit [PDATA_SIZE-1:0] pwdata;
-  bit      [PDATA_SIZE-1:0] prdata;
-  bit                       penable;
-  bit                       pslverr;
+  constraint c_addr {
+    addr[31:10] == 22'h0; addr[1:0] == 2'b00;
+  }
 
-  // Constructor
+  constraint c_strb {
+    strb inside {4'b1111, 4'b0101, 4'b1010, 4'b0011, 4'b1100};
+  }
+
   function new(string name = "peripheral_uvm_sequence_item");
     super.new(name);
   endfunction
-
-  // Utility and Field declarations
-  `uvm_object_utils_begin(peripheral_uvm_sequence_item)
-
-  `uvm_field_int(presetn, UVM_ALL_ON)
-
-  `uvm_field_int(paddr, UVM_ALL_ON)
-  `uvm_field_int(pstrb, UVM_ALL_ON)
-  `uvm_field_int(pwrite, UVM_ALL_ON)
-  `uvm_field_int(pready, UVM_ALL_ON)
-  `uvm_field_int(psel, UVM_ALL_ON)
-  `uvm_field_int(pwdata, UVM_ALL_ON)
-  `uvm_field_int(prdata, UVM_ALL_ON)
-  `uvm_field_int(penable, UVM_ALL_ON)
-  `uvm_field_int(pslverr, UVM_ALL_ON)
-
-  `uvm_object_utils_end
-
-  // Constraints
-  constraint paddr_c {paddr inside {[32'h00000000 : 32'hFFFFFFFF]};}
-  constraint pwdata_c {pwdata inside {[32'h00000000 : 32'hFFFFFFFF]};}
 endclass

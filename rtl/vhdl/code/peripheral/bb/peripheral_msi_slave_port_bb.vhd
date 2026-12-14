@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-RISCV CPU                                               --
 --              Master Slave Interface Slave Port                             --
---              AMBA4 AHB-Lite Bus Interface                                  --
+--              BackBone Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -42,54 +42,35 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use ieee.math_real.all;
 
 use work.vhdl_pkg.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_msi_slave_port_bb is
   generic (
-    PLEN    : integer := 64;
-    XLEN    : integer := 64;
+    PLEN    : integer := 32;
+    XLEN    : integer := 32;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
     );
   port (
-    HCLK    : in std_logic;
-    HRESETn : in std_logic;
+    puc_rst : in std_logic;
+    mclk    : in std_logic;
 
-    -- AHB Slave Interfaces (receive data from AHB Masters)
-    -- AHB Masters conect to these ports
+    -- Crossbar Master-facing Ports
     mstpriority  : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mstHSEL      : in  std_logic_vector(MASTERS-1 downto 0);
-    mstHADDR     : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-    mstHWDATA    : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mstHRDATA    : out std_logic_vector(XLEN-1 downto 0);
-    mstHWRITE    : in  std_logic_vector(MASTERS-1 downto 0);
-    mstHSIZE     : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mstHBURST    : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mstHPROT     : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mstHTRANS    : in  std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-    mstHMASTLOCK : in  std_logic_vector(MASTERS-1 downto 0);
-    mstHREADY    : in  std_logic_vector(MASTERS-1 downto 0);  -- HREADY input from master-bus
-    mstHREADYOUT : out std_logic;       -- HREADYOUT output to master-bus
-    mstHRESP     : out std_logic;
+    mst_per_en   : in  std_logic_vector(MASTERS-1 downto 0);
+    mst_per_addr : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
+    mst_per_we   : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
+    mst_per_din  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
+    mst_per_dout : out std_logic_vector(XLEN-1 downto 0);
 
-    -- AHB Master Interfaces (send data to AHB slaves)
-    -- AHB Slaves connect to these ports
-    slv_HSEL      : out std_logic;
-    slv_HADDR     : out std_logic_vector(PLEN-1 downto 0);
-    slv_HWDATA    : out std_logic_vector(PLEN-1 downto 0);
-    slv_HRDATA    : in  std_logic_vector(PLEN-1 downto 0);
-    slv_HWRITE    : out std_logic;
-    slv_HSIZE     : out std_logic_vector(2 downto 0);
-    slv_HBURST    : out std_logic_vector(2 downto 0);
-    slv_HPROT     : out std_logic_vector(3 downto 0);
-    slv_HTRANS    : out std_logic_vector(1 downto 0);
-    slv_HMASTLOCK : out std_logic;
-    slv_HREADYOUT : out std_logic;
-    slv_HREADY    : in  std_logic;
-    slv_HRESP     : in  std_logic;
+    -- BackBone Target Port
+    slv_per_en   : out std_logic;
+    slv_per_addr : out std_logic_vector(PLEN-1 downto 0);
+    slv_per_we   : out std_logic_vector(XLEN/8-1 downto 0);
+    slv_per_din  : out std_logic_vector(XLEN-1 downto 0);
+    slv_per_dout : in  std_logic_vector(XLEN-1 downto 0);
 
     can_switch     : in  std_logic_vector(MASTERS-1 downto 0);
     granted_master : out std_logic_vector(MASTERS-1 downto 0)
@@ -97,100 +78,83 @@ entity peripheral_msi_slave_port_bb is
 end peripheral_msi_slave_port_bb;
 
 architecture rtl of peripheral_msi_slave_port_bb is
+
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
-  constant MASTER_BITS : integer := integer(log2(real(MASTERS)));
+
+  constant MASTER_BITS : integer := sel_bits(MASTERS);
 
   ------------------------------------------------------------------------------
   -- Variables
   ------------------------------------------------------------------------------
-  signal requested_priority_lvl : std_logic_vector(2 downto 0);  -- requested priority level
-  signal priority_masters       : std_logic_vector(MASTERS-1 downto 0);  -- all masters at this priority level
 
-  signal pending_master       : std_logic_vector(MASTERS-1 downto 0);  -- next master waiting to be served
-  signal last_granted_master  : std_logic_vector(MASTERS-1 downto 0);  -- for requested priority level
-  signal last_granted_masters : std_logic_matrix(2 downto 0)(MASTERS-1 downto 0);  -- per priority level, for round-robin
-
-  signal granted_master_idx     : std_logic_vector(MASTER_BITS-1 downto 0);  -- granted master as index
-  signal granted_master_idx_dly : std_logic_vector(MASTER_BITS-1 downto 0);  -- deleayed granted master index (for HWDATA)
-
-  signal can_switch_master : std_logic;  -- Slave may switch to a new master
-
-  signal granted_master_sgn : std_logic_vector(MASTERS-1 downto 0);
-
-  ------------------------------------------------------------------------------
-  -- Tasks
-  --
+  signal requested_priority_lvl : std_logic_vector(2 downto 0);
+  signal priority_masters       : std_logic_vector(MASTERS-1 downto 0);
+  signal winner_onehot          : std_logic_vector(MASTERS-1 downto 0);
+  signal last_granted_masters   : std_logic_matrix(7 downto 0)(MASTERS-1 downto 0);
+  signal winner_idx             : std_logic_vector(MASTER_BITS-1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Functions
   ------------------------------------------------------------------------------
+
   function onehot2int (
     onehot : std_logic_vector(MASTERS-1 downto 0)
     ) return integer is
-    variable onehot2int_return : integer := -1;
-
-    variable onehot_return : std_logic_vector(MASTERS-1 downto 0) := onehot;
+    variable res : integer := 0;
   begin
-    while (reduce_or(onehot) = '1') loop
-      onehot2int_return := onehot2int_return + 1;
-      onehot_return     := std_logic_vector(unsigned(onehot_return) srl 1);
+    for i in 0 to MASTERS - 1 loop
+      if (onehot(i) = '1') then
+        res := i;
+      end if;
     end loop;
-    return onehot2int_return;
-  end onehot2int;  -- onehot2int
+    return res;
+  end onehot2int;
 
   function highest_requested_priority (
-    hsel       : std_logic_vector(MASTERS-1 downto 0);
+    req        : std_logic_vector(MASTERS-1 downto 0);
     priorities : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0)
     ) return std_logic_vector is
-    variable highest_requested_priority_return : std_logic_vector (2 downto 0);
+    variable res : std_logic_vector(2 downto 0) := (others => '0');
   begin
-    highest_requested_priority_return := (others => '0');
     for n in 0 to MASTERS - 1 loop
-      if (hsel(n) = '1' and unsigned(priorities(n)) > unsigned(highest_requested_priority_return)) then
-        highest_requested_priority_return := priorities(n);
+      if (req(n) = '1' and unsigned(priorities(n)) > unsigned(res)) then
+        res := priorities(n);
       end if;
     end loop;
-    return highest_requested_priority_return;
-  end highest_requested_priority;  -- highest_requested_priority
+    return res;
+  end highest_requested_priority;
 
   function requesters (
-    hsel            : std_logic_vector(MASTERS-1 downto 0);
+    req             : std_logic_vector(MASTERS-1 downto 0);
     priorities      : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
     priority_select : std_logic_vector(2 downto 0)
-
     ) return std_logic_vector is
-    variable requesters_return : std_logic_vector (MASTERS-1 downto 0);
+    variable res : std_logic_vector(MASTERS-1 downto 0);
   begin
     for n in 0 to MASTERS - 1 loop
-      requesters_return(n) := to_stdlogic(priorities(n) = priority_select) and hsel(n);
+      res(n) := to_stdlogic(priorities(n) = priority_select) and req(n);
     end loop;
-    return requesters_return;
-  end requesters;  -- requesters
+    return res;
+  end requesters;
 
   function nxt_master (
-    pending_masters : std_logic_vector(MASTERS-1 downto 0);  -- pending masters for the requesed priority level
-    last_master     : std_logic_vector(MASTERS-1 downto 0);  -- last granted master for the priority level
-    current_master  : std_logic_vector(MASTERS-1 downto 0)  -- current granted master (indpendent of priority level)
+    pending_masters : std_logic_vector(MASTERS-1 downto 0);
+    last_master     : std_logic_vector(MASTERS-1 downto 0)
     ) return std_logic_vector is
-    variable offset            : integer;
-    variable sr                : std_logic_vector(MASTERS*2-1 downto 0);
-    variable nxt_master_return : std_logic_vector (MASTERS-1 downto 0);
+    variable offset : integer;
+    variable sr     : std_logic_vector(MASTERS*2-1 downto 0);
+    variable zero_v : std_logic_vector(MASTERS-1 downto 0) := (others => '0');
   begin
-    -- default value, don't switch if not needed
-    nxt_master_return := current_master;
-
-    -- implement round-robin
-    offset := onehot2int(last_master)+1;
-
-    sr := (pending_masters & pending_masters);
+    offset := onehot2int(last_master) + 1;
+    sr     := pending_masters & pending_masters;
     for n in 0 to MASTERS - 1 loop
-      if (sr(n+offset) = '1') then
-        return std_logic_vector(to_unsigned(2**((n+offset) mod MASTERS), MASTERS));
+      if (sr(n + offset) = '1') then
+        return std_logic_vector(to_unsigned(2**((n + offset) mod MASTERS), MASTERS));
       end if;
     end loop;
-    return nxt_master_return;
+    return zero_v;
   end nxt_master;
 
 begin
@@ -198,104 +162,27 @@ begin
   -- Module Body
   ------------------------------------------------------------------------------
 
-  --  * Select which master to service
-  --  * 1. Priority
-  --  * 2. Round-Robin
+  requested_priority_lvl <= highest_requested_priority(mst_per_en, mstpriority);
+  priority_masters       <= requesters(mst_per_en, mstpriority, requested_priority_lvl);
+  winner_onehot          <= nxt_master(priority_masters, last_granted_masters(to_integer(unsigned(requested_priority_lvl))));
+  winner_idx             <= std_logic_vector(to_unsigned(onehot2int(winner_onehot), MASTER_BITS));
 
-  -- get highest priority from selected masters
-  requested_priority_lvl <= highest_requested_priority(mstHSEL, mstpriority);
-
-  -- get pending masters for the highest priority requested
-  priority_masters <= requesters(mstHSEL, mstpriority, requested_priority_lvl);
-
-  -- get last granted master for the priority requested
-  last_granted_master <= last_granted_masters(to_integer(unsigned(requested_priority_lvl)));
-
-  -- get next master to serve
-  pending_master <= nxt_master(priority_masters, last_granted_master, granted_master_sgn);
-
-  -- Master port signals when it can be switched
-  can_switch_master <= can_switch(to_integer(unsigned(granted_master_idx)));
-
-  -- select new master
-  processing_0 : process (HCLK, HRESETn)
+  processing_0 : process (mclk, puc_rst)
   begin
-    if (HRESETn = '0') then
-      granted_master_sgn <= std_logic_vector(to_unsigned(1, MASTERS));
-    elsif (rising_edge(HCLK)) then
-      -- else if (!slv_HSEL    ) granted_master <= pending_master;
-      if (slv_HREADY = '1') then
-        if (can_switch_master = '1') then
-          granted_master_sgn <= pending_master;
-        end if;
+    if (puc_rst = '1') then
+      last_granted_masters <= (others => std_logic_vector(to_unsigned(1, MASTERS)));
+    elsif (rising_edge(mclk)) then
+      if (reduce_or(winner_onehot) = '1') then
+        last_granted_masters(to_integer(unsigned(requested_priority_lvl))) <= winner_onehot;
       end if;
     end if;
   end process;
 
-  granted_master <= granted_master_sgn;
+  granted_master <= winner_onehot;
+  slv_per_en     <= reduce_or(winner_onehot);
+  slv_per_addr   <= mst_per_addr(to_integer(unsigned(winner_idx)));
+  slv_per_we     <= mst_per_we(to_integer(unsigned(winner_idx)));
+  slv_per_din    <= mst_per_din(to_integer(unsigned(winner_idx)));
+  mst_per_dout   <= slv_per_dout;
 
-  -- store current master (for this priority level)
-  processing_1 : process (HCLK, HRESETn)
-  begin
-    if (HRESETn = '0') then
-      last_granted_masters(to_integer(unsigned(requested_priority_lvl))) <= std_logic_vector(to_unsigned(1, MASTERS));
-    elsif (rising_edge(HCLK)) then
-      -- else if (!slv_HSEL    ) last_granted_masters[requested_priority_lvl] <= pending_master;
-      if (slv_HREADY = '1') then
-        if (can_switch_master = '1') then
-          last_granted_masters(to_integer(unsigned(requested_priority_lvl))) <= pending_master;
-        end if;
-      end if;
-    end if;
-  end process;
-
-  -- Get signals from current requester
-  processing_2 : process (HCLK, HRESETn)
-    variable current_requester : std_logic_vector(MASTERS-1 downto 0);
-  begin
-    if (HRESETn = '0') then
-      granted_master_idx <= (others => '0');
-    elsif (rising_edge(HCLK)) then
-      -- else if (!slv_HSEL) granted_master_idx <= onehot2int( pending_master );
-      if (slv_HREADY = '1') then
-        granted_master_idx <= std_logic_vector(to_unsigned(onehot2int(current_requester), MASTER_BITS));
-        if (can_switch_master = '1') then
-          current_requester := pending_master;
-        else
-          current_requester := granted_master_sgn;
-        end if;
-      end if;
-    end if;
-  end process;
-
-  processing_3 : process (HCLK)
-  begin
-    if (rising_edge(HCLK)) then
-      if (slv_HREADY = '1') then
-        granted_master_idx_dly <= granted_master_idx;
-      end if;
-    end if;
-  end process;
-
-  --  * If first granted access from slave-port and HTRANS = SEQ, then change to NONSEQ
-  --  * as this is most likely a burst going over a slave boundary
-  --  * If it's not, then this was a bad access to start with and we're in a mess anyways
-  --  *
-  --  * Do NOT switch when HMASTLOCK is asserted
-  --  * It is allowed to switch in the middle of a burst ... but that will get ugly pretty quick
-
-  slv_HSEL      <= mstHSEL(to_integer(unsigned(granted_master_idx)));
-  slv_HADDR     <= mstHADDR(to_integer(unsigned(granted_master_idx)));
-  slv_HWDATA    <= mstHWDATA(to_integer(unsigned(granted_master_idx_dly)));
-  slv_HWRITE    <= mstHWRITE(to_integer(unsigned(granted_master_idx)));
-  slv_HSIZE     <= mstHSIZE(to_integer(unsigned(granted_master_idx)));
-  slv_HBURST    <= mstHBURST(to_integer(unsigned(granted_master_idx)));
-  slv_HPROT     <= mstHPROT(to_integer(unsigned(granted_master_idx)));
-  slv_HTRANS    <= mstHTRANS(to_integer(unsigned(granted_master_idx)));
-  slv_HREADYOUT <= mstHREADY(to_integer(unsigned(granted_master_idx)));  -- Slave Ports HREADYOUT connects to Master Port's HREADY
-  slv_HMASTLOCK <= mstHMASTLOCK(to_integer(unsigned(granted_master_idx)));
-
-  mstHRDATA    <= slv_HRDATA;
-  mstHREADYOUT <= slv_HREADY;  -- Master Port's HREADYOUT is driven by Slave Port's (local) HREADY signal
-  mstHRESP     <= slv_HRESP;
 end rtl;

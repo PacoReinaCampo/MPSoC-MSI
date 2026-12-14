@@ -40,18 +40,9 @@ code
 │   │   ├── peripheral_msi_master_port_tl.sv
 │   │   └── peripheral_msi_slave_port_tl.sv
 │   └── wb
-│       ├── arbiter
-│       │   └── peripheral_msi_arbiter.sv
-│       ├── cdc
-│       │   ├── peripheral_msi_cc561_wb.sv
-│       │   ├── peripheral_msi_cdc_wb.sv
-│       │   └── peripheral_msi_sync2_pgen_wb.sv
-│       └── main
-│           ├── peripheral_msi_arbiter_wb.sv
-│           ├── peripheral_msi_data_resize_wb.sv
-│           ├── peripheral_msi_interface_wb.sv
-│           ├── peripheral_msi_mux_wb.sv
-│           └── peripheral_msi_upsizer_wb.sv
+│       ├── peripheral_msi_interface_wb.sv
+│       ├── peripheral_msi_master_port_wb.sv
+│       └── peripheral_msi_slave_port_wb.sv
 └── pkg
     └── peripheral
         ├── ahb4
@@ -67,4 +58,4 @@ code
         └── wb
             └── peripheral_wb_pkg.sv
 
-25 directories, 42 files
+22 directories, 36 files

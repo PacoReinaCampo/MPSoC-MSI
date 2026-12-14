@@ -10,8 +10,8 @@
 //                                                                            //
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
-//              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              Bus Functional Model Master                                   //
+//              WishBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -38,53 +38,120 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_bfm_master_wb (
-
+module peripheral_bfm_master_wb #(
+  parameter PLEN = 32,
+  parameter XLEN = 32
+) (
   // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
+  input logic wb_rst_i,
+  input logic wb_clk_i,
 
-  // Write Address Channel
-  output reg  [ 3:0] awid,     // Address Write ID
-  output reg  [31:0] awadr,    // Write Address
-  output reg  [ 3:0] awlen,    // Burst Length
-  output reg  [ 2:0] awsize,   // Burst Size
-  output reg  [ 1:0] awburst,  // Burst Type
-  output reg  [ 1:0] awlock,   // Lock Type
-  output reg  [ 3:0] awcache,  // Cache Type
-  output reg  [ 2:0] awprot,   // Protection Type
-  output reg         awvalid,  // Write Address Valid   
-  input  wire        awready,  // Write Address Ready
+  // Host Command Interface
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [  PLEN-1:0] req_addr,
+  input  logic [  XLEN-1:0] req_wdata,
+  input  logic [XLEN/8-1:0] req_sel,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [  XLEN-1:0] rsp_rdata,
+  output logic              rsp_err,
 
-  // Write Data Channel
-  output reg  [ 3:0] wid,     // Write ID
-  output reg  [31:0] wrdata,  // Write Data
-  output reg  [ 3:0] wstrb,   // Write Strobes
-  output reg         wlast,   // Write Last
-  output reg         wvalid,  // Write Valid   
-  input  wire        wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid   
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  output reg  [ 3:0] arid,     // Read Address ID
-  output reg  [31:0] araddr,   // Read Address
-  output reg  [ 3:0] arlen,    // Burst Length
-  output reg  [ 2:0] arsize,   // Burst Size
-  output reg  [ 1:0] arlock,   // Lock Type
-  output reg  [ 3:0] arcache,  // Cache Type
-  output reg  [ 2:0] arprot,   // Protection Type
-  output reg         arvalid,  // Read Address Valid   
-  input  wire        arready,  // Read Address Ready
-  input  wire [ 3:0] rid,      // Read ID
-  input  wire [31:0] rdata,    // Read Data
-  input  wire [ 1:0] rresp,    // Read Response
-  input  wire        rlast,    // Read Last
-  input  wire        rvalid,   // Read Valid
-  output reg         rready    // Read Ready
+  // Wishbone Master Interface
+  output logic [  PLEN-1:0] wb_adr_o,
+  output logic [  XLEN-1:0] wb_dat_o,
+  input  logic [  XLEN-1:0] wb_dat_i,
+  output logic [XLEN/8-1:0] wb_sel_o,
+  output logic              wb_we_o,
+  output logic              wb_cyc_o,
+  output logic              wb_stb_o,
+  output logic [       2:0] wb_cti_o,
+  output logic [       1:0] wb_bte_o,
+  input  logic              wb_ack_i,
+  input  logic              wb_err_i,
+  input  logic              wb_rty_i
 );
-endmodule  // peripheral_bfm_master_generic_wb
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  import peripheral_wb_pkg::*;
+
+  localparam [1:0] ST_IDLE   = 2'd0;
+  localparam [1:0] ST_ACTIVE = 2'd1;
+  localparam [1:0] ST_RETRY  = 2'd2;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Variables
+  //////////////////////////////////////////////////////////////////////////////
+
+  logic [1:0] state;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  assign req_ready = (state == ST_IDLE);
+
+  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin
+    if (wb_rst_i) begin
+      state     <= ST_IDLE;
+      wb_adr_o  <= '0;
+      wb_dat_o  <= '0;
+      wb_sel_o  <= '0;
+      wb_we_o   <= 1'b0;
+      wb_cyc_o  <= 1'b0;
+      wb_stb_o  <= 1'b0;
+      wb_cti_o  <= CTI_CLASSIC;
+      wb_bte_o  <= BTE_LINEAR;
+      rsp_valid <= 1'b0;
+      rsp_rdata <= '0;
+      rsp_err   <= 1'b0;
+    end else begin
+      rsp_valid <= 1'b0;
+
+      case (state)
+        ST_IDLE: begin
+          if (req_valid) begin
+            wb_adr_o <= req_addr;
+            wb_dat_o <= req_wdata;
+            wb_sel_o <= req_sel;
+            wb_we_o  <= req_write;
+            wb_cyc_o <= 1'b1;
+            wb_stb_o <= 1'b1;
+            wb_cti_o <= CTI_CLASSIC;
+            wb_bte_o <= BTE_LINEAR;
+            state    <= ST_ACTIVE;
+          end
+        end
+
+        ST_ACTIVE: begin
+          if (wb_ack_i || wb_err_i) begin
+            wb_cyc_o  <= 1'b0;
+            wb_stb_o  <= 1'b0;
+            rsp_valid <= 1'b1;
+            rsp_rdata <= wb_dat_i;
+            rsp_err   <= wb_err_i;
+            state     <= ST_IDLE;
+          end else if (wb_rty_i) begin
+            wb_stb_o <= 1'b0;
+            state    <= ST_RETRY;
+          end
+        end
+
+        ST_RETRY: begin
+          wb_stb_o <= 1'b1;
+          state    <= ST_ACTIVE;
+        end
+
+        default: begin
+          wb_cyc_o <= 1'b0;
+          wb_stb_o <= 1'b0;
+          state    <= ST_IDLE;
+        end
+      endcase
+    end
+  end
+
+endmodule

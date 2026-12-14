@@ -42,12 +42,14 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_biu_pkg.sv
++incdir+../../../../../../../verification/tasks/library/peripheral/tl
 
-../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_interface_tl.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_tl_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/tl/peripheral_bfm_master_tl.sv
+../../../../../../../rtl/verilog/code/bfm/tl/peripheral_bfm_slave_tl.sv
 ../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_master_port_tl.sv
 ../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_slave_port_tl.sv
+../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_interface_tl.sv
 
-../../../../../../../verification/tasks/library/peripheral/tl/peripheral_bfm_tl.sv
-../../../../../../../verification/tasks/library/peripheral/tl/peripheral_bfm_master_tl.sv
-../../../../../../../verification/tasks/library/peripheral/tl/peripheral_msi_testbench.sv
+../../../../../../../verification/tasks/application/peripheral/tl/peripheral_design.sv
+../../../../../../../verification/tasks/library/peripheral/tl/peripheral_testbench.sv

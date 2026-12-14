@@ -44,14 +44,14 @@
 
 ../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
 ../../../../../../../rtl/vhdl/code/pkg/peripheral/wb/peripheral_wb_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_master_wb.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_slave_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_master_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_slave_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_interface_wb.vhd
 
-../../../../../../../rtl/vhdl/code/peripheral/wb/arbiter/peripheral_msi_arbiter.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/cdc/peripheral_msi_cc561_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/cdc/peripheral_msi_cdc_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/cdc/peripheral_msi_sync2_pgen_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/main/peripheral_msi_arbiter_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/main/peripheral_msi_data_resize_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/main/peripheral_msi_interface_wb.vhd
-../../../../../../../rtl/vhdl/code/peripheral/wb/main/peripheral_msi_mux_wb.vhd
+../../../../../../../verification/procedures/application/peripheral/wb/peripheral_design.vhd
 
-../../../../../../../verification/procedures/library/peripheral/wb/peripheral_msi_testbench.vhd
+../../../../../../../verification/procedures/library/peripheral/wb/peripheral_model.vhd
+
+../../../../../../../verification/procedures/library/peripheral/wb/peripheral_testbench.vhd

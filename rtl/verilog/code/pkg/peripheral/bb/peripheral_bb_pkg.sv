@@ -11,7 +11,7 @@
 //                                                                            //
 //              Package                                                       //
 //              Bus Functional Model                                          //
-//              WishBone Bus Interface                                        //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -50,7 +50,11 @@ package peripheral_bb_pkg;
   // Data bus
   localparam DW = 32;
 
+  // Response status
+  localparam BB_RESP_OKAY  = 1'b0;
+  localparam BB_RESP_ERROR = 1'b1;
+
   // Memory size in bytes
-  localparam MEMORY_SIZE = 32'hFFFFFFFF;
+  localparam [31:0] MEMORY_SIZE = 32'hFFFFFFFF;
 
 endpackage

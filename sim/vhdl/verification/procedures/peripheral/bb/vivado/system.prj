@@ -44,9 +44,14 @@
 
 vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
 vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/bb/peripheral_bb_pkg.vhd
-
-vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_interface_bb.vhd
-vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_slave_port_bb.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/bfm/bb/peripheral_bfm_master_bb.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/bfm/bb/peripheral_bfm_slave_bb.vhd
 vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_master_port_bb.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_slave_port_bb.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_interface_bb.vhd
 
-vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/bb/peripheral_msi_testbench.vhd
+vhdl2008 work ../../../../../../../verification/procedures/application/peripheral/bb/peripheral_design.vhd
+
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/bb/peripheral_model.vhd
+
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/bb/peripheral_testbench.vhd

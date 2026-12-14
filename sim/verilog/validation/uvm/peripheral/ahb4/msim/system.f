@@ -42,10 +42,18 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
++incdir+../../../../../../../validation/uvm/library/peripheral/ahb4
 +incdir+../../../../../../../validation/uvm/src
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+../../../../../../../validation/uvm/src/uvm_pkg.sv
 
-../../../../../../../validation/uvm/library/peripheral/ahb4/peripheral_uvm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/ahb4/peripheral_bfm_master_ahb4.sv
+../../../../../../../rtl/verilog/code/bfm/ahb4/peripheral_bfm_slave_ahb4.sv
+../../../../../../../rtl/verilog/code/peripheral/ahb4/peripheral_msi_master_port_ahb4.sv
+../../../../../../../rtl/verilog/code/peripheral/ahb4/peripheral_msi_slave_port_ahb4.sv
+../../../../../../../rtl/verilog/code/peripheral/ahb4/peripheral_msi_interface_ahb4.sv
 
 ../../../../../../../validation/uvm/application/peripheral/ahb4/peripheral_design.sv
+../../../../../../../validation/uvm/library/peripheral/ahb4/peripheral_testbench.sv

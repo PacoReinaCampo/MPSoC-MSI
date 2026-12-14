@@ -189,8 +189,8 @@ architecture rtl of peripheral_msi_interface_ahb4 is
       -- AHB Slaves connect to these ports
       slv_HSEL      : out std_logic;
       slv_HADDR     : out std_logic_vector(PLEN-1 downto 0);
-      slv_HWDATA    : out std_logic_vector(PLEN-1 downto 0);
-      slv_HRDATA    : in  std_logic_vector(PLEN-1 downto 0);
+      slv_HWDATA    : out std_logic_vector(XLEN-1 downto 0);
+      slv_HRDATA    : in  std_logic_vector(XLEN-1 downto 0);
       slv_HWRITE    : out std_logic;
       slv_HSIZE     : out std_logic_vector(2 downto 0);
       slv_HBURST    : out std_logic_vector(2 downto 0);

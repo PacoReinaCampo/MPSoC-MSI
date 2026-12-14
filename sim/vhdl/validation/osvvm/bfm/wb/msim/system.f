@@ -42,10 +42,13 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/osvvm/application/bfm/wb/peripheral_osvvm_design.vhd
-../../../../../../../validation/osvvm/application/bfm/wb/peripheral_osvvm_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/wb/peripheral_wb_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_master_wb.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_slave_wb.vhd
 
-../../../../../../../validation/osvvm/library/bfm/wb/peripheral_osvvm_model.vhd
-../../../../../../../validation/osvvm/library/bfm/wb/peripheral_osvvm_model_pkg.vhd
+../../../../../../../validation/osvvm/application/bfm/wb/peripheral_design.vhd
 
-../../../../../../../validation/osvvm/library/bfm/wb/peripheral_osvvm_testbench.vhd
+../../../../../../../validation/osvvm/library/bfm/wb/peripheral_model.vhd
+
+../../../../../../../validation/osvvm/library/bfm/wb/peripheral_testbench.vhd

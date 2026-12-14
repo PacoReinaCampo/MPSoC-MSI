@@ -42,8 +42,11 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
++incdir+../../../../../../../verification/classes/library/bfm/ahb4
+
+../../../../../../../rtl/verilog/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/ahb4/peripheral_bfm_master_ahb4.sv
+../../../../../../../rtl/verilog/code/bfm/ahb4/peripheral_bfm_slave_ahb4.sv
 
 ../../../../../../../verification/classes/application/bfm/ahb4/peripheral_design.sv
-
 ../../../../../../../verification/classes/library/bfm/ahb4/peripheral_testbench.sv

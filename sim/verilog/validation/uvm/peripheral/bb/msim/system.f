@@ -42,10 +42,18 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
++incdir+../../../../../../../validation/uvm/library/peripheral/bb
 +incdir+../../../../../../../validation/uvm/src
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/bb/peripheral_bb_pkg.sv
+../../../../../../../validation/uvm/src/uvm_pkg.sv
 
-../../../../../../../validation/uvm/library/peripheral/bb/peripheral_uvm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/bb/peripheral_bb_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/bb/peripheral_bfm_master_bb.sv
+../../../../../../../rtl/verilog/code/bfm/bb/peripheral_bfm_slave_bb.sv
+../../../../../../../rtl/verilog/code/peripheral/bb/peripheral_msi_master_port_bb.sv
+../../../../../../../rtl/verilog/code/peripheral/bb/peripheral_msi_slave_port_bb.sv
+../../../../../../../rtl/verilog/code/peripheral/bb/peripheral_msi_interface_bb.sv
 
 ../../../../../../../validation/uvm/application/peripheral/bb/peripheral_design.sv
+../../../../../../../validation/uvm/library/peripheral/bb/peripheral_testbench.sv

@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-RISCV CPU                                               --
 --              Master Slave Interface Master Port                            --
---              AMBA4 AHB-Lite Bus Interface                                  --
+--              TileLink Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -42,323 +42,216 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use ieee.math_real.all;
 
 use work.vhdl_pkg.all;
-use work.peripheral_biu_pkg.all;
+use work.peripheral_tl_pkg.all;
 
 entity peripheral_msi_master_port_tl is
   generic (
-    PLEN    : integer := 64;
-    XLEN    : integer := 64;
-    MASTERS : integer := 5;
-    SLAVES  : integer := 5
+    PLEN     : integer := 32;
+    XLEN     : integer := 32;
+    TL_SRCW  : integer := 8;
+    TL_SINKW : integer := 1;
+    TL_SZW   : integer := 3;
+    MASTERS  : integer := 5;
+    SLAVES   : integer := 5
     );
   port (
-    -- Common signals
-    HCLK    : in std_logic;
-    HRESETn : in std_logic;
+    rst : in std_logic;
+    clk : in std_logic;
 
-    -- AHB Slave Interfaces (receive data from AHB Masters)
-    -- AHB Masters connect to these ports
-    mst_priority : in std_logic_vector(2 downto 0);
+    -- TileLink Initiator-facing Port
+    mst_priority  : in  std_logic_vector(2 downto 0);
+    mst_a_valid   : in  std_logic;
+    mst_a_ready   : out std_logic;
+    mst_a_opcode  : in  std_logic_vector(2 downto 0);
+    mst_a_param   : in  std_logic_vector(2 downto 0);
+    mst_a_size    : in  std_logic_vector(TL_SZW-1 downto 0);
+    mst_a_source  : in  std_logic_vector(TL_SRCW-1 downto 0);
+    mst_a_address : in  std_logic_vector(PLEN-1 downto 0);
+    mst_a_mask    : in  std_logic_vector(XLEN/8-1 downto 0);
+    mst_a_data    : in  std_logic_vector(XLEN-1 downto 0);
+    mst_a_corrupt : in  std_logic;
+    mst_d_valid   : out std_logic;
+    mst_d_ready   : in  std_logic;
+    mst_d_opcode  : out std_logic_vector(2 downto 0);
+    mst_d_param   : out std_logic_vector(1 downto 0);
+    mst_d_size    : out std_logic_vector(TL_SZW-1 downto 0);
+    mst_d_source  : out std_logic_vector(TL_SRCW-1 downto 0);
+    mst_d_sink    : out std_logic_vector(TL_SINKW-1 downto 0);
+    mst_d_denied  : out std_logic;
+    mst_d_data    : out std_logic_vector(XLEN-1 downto 0);
+    mst_d_corrupt : out std_logic;
 
-    mst_HSEL      : in  std_logic;
-    mst_HADDR     : in  std_logic_vector(PLEN-1 downto 0);
-    mst_HWDATA    : in  std_logic_vector(XLEN-1 downto 0);
-    mst_HRDATA    : out std_logic_vector(XLEN-1 downto 0);
-    mst_HWRITE    : in  std_logic;
-    mst_HSIZE     : in  std_logic_vector(2 downto 0);
-    mst_HBURST    : in  std_logic_vector(2 downto 0);
-    mst_HPROT     : in  std_logic_vector(3 downto 0);
-    mst_HTRANS    : in  std_logic_vector(1 downto 0);
-    mst_HMASTLOCK : in  std_logic;
-    mst_HREADYOUT : out std_logic;
-    mst_HREADY    : in  std_logic;
-    mst_HRESP     : out std_logic;
+    -- Crossbar Slave-facing Ports
+    slvADDRmask   : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
+    slvADDRbase   : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
+    slvpriority   : out std_logic_vector(2 downto 0);
+    slv_a_req     : out std_logic_vector(SLAVES-1 downto 0);
+    slv_a_valid   : out std_logic;
+    slv_a_ready   : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_a_opcode  : out std_logic_vector(2 downto 0);
+    slv_a_param   : out std_logic_vector(2 downto 0);
+    slv_a_size    : out std_logic_vector(TL_SZW-1 downto 0);
+    slv_a_source  : out std_logic_vector(TL_SRCW-1 downto 0);
+    slv_a_address : out std_logic_vector(PLEN-1 downto 0);
+    slv_a_mask    : out std_logic_vector(XLEN/8-1 downto 0);
+    slv_a_data    : out std_logic_vector(XLEN-1 downto 0);
+    slv_a_corrupt : out std_logic;
+    slv_d_valid   : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_d_ready   : out std_logic;
+    slv_d_opcode  : in  std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
+    slv_d_param   : in  std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
+    slv_d_size    : in  std_logic_matrix(SLAVES-1 downto 0)(TL_SZW-1 downto 0);
+    slv_d_source  : in  std_logic_matrix(SLAVES-1 downto 0)(TL_SRCW-1 downto 0);
+    slv_d_sink    : in  std_logic_matrix(SLAVES-1 downto 0)(TL_SINKW-1 downto 0);
+    slv_d_denied  : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_d_data    : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
+    slv_d_corrupt : in  std_logic_vector(SLAVES-1 downto 0);
 
-    -- AHB Master Interfaces; send data to AHB slaves
-    slvHADDRmask : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slvHADDRbase : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slvHSEL      : out std_logic_vector(SLAVES-1 downto 0);
-    slvHADDR     : out std_logic_vector(PLEN-1 downto 0);
-    slvHWDATA    : out std_logic_vector(XLEN-1 downto 0);
-    slvHRDATA    : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-    slvHWRITE    : out std_logic;
-    slvHSIZE     : out std_logic_vector(2 downto 0);
-    slvHBURST    : out std_logic_vector(2 downto 0);
-    slvHPROT     : out std_logic_vector(3 downto 0);
-    slvHTRANS    : out std_logic_vector(1 downto 0);
-    slvHMASTLOCK : out std_logic;
-    slvHREADY    : in  std_logic_vector(SLAVES-1 downto 0);
-    slvHREADYOUT : out std_logic;
-    slvHRESP     : in  std_logic_vector(SLAVES-1 downto 0);
-
-    -- Internal signals
     can_switch     : out std_logic;
-    slvpriority    : out std_logic_vector(2 downto 0);
     master_granted : in  std_logic_vector(SLAVES-1 downto 0)
     );
 end peripheral_msi_master_port_tl;
 
 architecture rtl of peripheral_msi_master_port_tl is
+
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
-  constant SLAVES_BITS : integer := integer(log2(real(SLAVES)));
 
-  constant NO_ACCESS      : std_logic_vector(1 downto 0) := "00";
-  constant ACCESS_PENDING : std_logic_vector(1 downto 0) := "01";
-  constant ACCESS_GRANTED : std_logic_vector(1 downto 0) := "10";
+  constant SLAVES_BITS : integer := sel_bits(SLAVES);
+
+  constant ST_IDLE   : std_logic_vector(1 downto 0) := "00";
+  constant ST_WAIT_D : std_logic_vector(1 downto 0) := "01";
+  constant ST_DENIED : std_logic_vector(1 downto 0) := "10";
 
   ------------------------------------------------------------------------------
   -- Variables
   ------------------------------------------------------------------------------
-  signal access_state : std_logic_vector(1 downto 0);
 
-  signal no_access_s      : std_logic;
-  signal access_pending_s : std_logic;
-  signal access_granted_s : std_logic;
+  signal state        : std_logic_vector(1 downto 0);
+  signal addr_match   : std_logic_vector(SLAVES-1 downto 0);
+  signal any_match    : std_logic;
+  signal slv_dec      : std_logic_vector(SLAVES_BITS-1 downto 0);
+  signal slv_q        : std_logic_vector(SLAVES_BITS-1 downto 0);
+  signal req_q        : std_logic_vector(SLAVES-1 downto 0);
+  signal slv_a_req_s  : std_logic_vector(SLAVES-1 downto 0);
+  signal is_granted   : std_logic;
 
-  signal current_HSEL : std_logic_vector(SLAVES-1 downto 0);
-  signal pending_HSEL : std_logic_vector(SLAVES-1 downto 0);
-
-  signal local_HREADYOUT : std_logic;
-
-  signal mux_sel : std_logic;
-
-  signal slave_sel  : std_logic_vector(SLAVES_BITS-1 downto 0);
-  signal slaves2int : std_logic_vector(SLAVES_BITS-1 downto 0);
-
-  signal burst_cnt : std_logic_vector(3 downto 0);
-
-  signal regpriority  : std_logic_vector(2 downto 0);
-  signal regHADDR     : std_logic_vector(PLEN-1 downto 0);
-  signal regHWDATA    : std_logic_vector(XLEN-1 downto 0);
-  signal regHTRANS    : std_logic_vector(1 downto 0);
-  signal regHWRITE    : std_logic;
-  signal regHSIZE     : std_logic_vector(2 downto 0);
-  signal regHBURST    : std_logic_vector(2 downto 0);
-  signal regHPROT     : std_logic_vector(3 downto 0);
-  signal regHMASTLOCK : std_logic;
-
-  signal slvHSEL_sgn : std_logic_vector(SLAVES-1 downto 0);
+  signal err_opcode_q : std_logic_vector(2 downto 0);
+  signal err_size_q   : std_logic_vector(TL_SZW-1 downto 0);
+  signal err_source_q : std_logic_vector(TL_SRCW-1 downto 0);
 
   ------------------------------------------------------------------------------
-  -- Tasks
-  --
-
+  -- Functions
   ------------------------------------------------------------------------------
-  -- functions
-  --
+
   function onehot2int (
     onehot : std_logic_vector(SLAVES-1 downto 0)
-    ) return integer is
-    variable onehot2int_return : integer := -1;
-
-    variable onehot_return : std_logic_vector(SLAVES-1 downto 0) := onehot;
+    ) return std_logic_vector is
+    variable res : std_logic_vector(SLAVES_BITS-1 downto 0) := (others => '0');
   begin
-    while (reduce_or(onehot) = '1') loop
-      onehot2int_return := onehot2int_return + 1;
-      onehot_return     := std_logic_vector(unsigned(onehot_return) srl 1);
+    for i in 0 to SLAVES - 1 loop
+      if (onehot(i) = '1') then
+        res := std_logic_vector(to_unsigned(i, SLAVES_BITS));
+      end if;
     end loop;
-    return onehot2int_return;
-  end onehot2int;  -- onehot2int
+    return res;
+  end onehot2int;
 
 begin
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  -- Register Address Phase Signals
-  processing_0 : process (HCLK, HRESETn)
-  begin
-    if (HRESETn = '0') then
-      regHTRANS <= HTRANS_IDLE;
-    elsif (rising_edge(HCLK)) then
-      if (mst_HREADY = '1') then
-        if (mst_HSEL = '1') then
-          regHTRANS <= mst_HTRANS;
-        else
-          regHTRANS <= HTRANS_IDLE;
-        end if;
-      end if;
-    end if;
-  end process;
+  generating_0 : for s in 0 to SLAVES - 1 generate
+    addr_match(s) <= to_stdlogic((mst_a_address and slvADDRmask(s)) = (slvADDRbase(s) and slvADDRmask(s)));
+  end generate;
 
-  processing_1 : process (HCLK)
-  begin
-    if (rising_edge(HCLK)) then
-      if (mst_HREADY = '1') then
-        regpriority  <= mst_priority;
-        regHADDR     <= mst_HADDR;
-        regHWDATA    <= mst_HWDATA;
-        regHWRITE    <= mst_HWRITE;
-        regHSIZE     <= mst_HSIZE;
-        regHBURST    <= mst_HBURST;
-        regHPROT     <= mst_HPROT;
-        regHMASTLOCK <= mst_HMASTLOCK;
-      end if;
-    end if;
-  end process;
+  any_match <= reduce_or(addr_match);
+  slv_dec   <= onehot2int(addr_match);
 
-  -- Generate local HREADY response
-  processing_2 : process (HCLK, HRESETn)
-  begin
-    if (HRESETn = '0') then
-      local_HREADYOUT <= '1';
-    elsif (rising_edge(HCLK)) then
-      if (mst_HREADY = '1') then
-        local_HREADYOUT <= to_stdlogic(mst_HTRANS = HTRANS_IDLE) or not mst_HSEL;
-      end if;
-    end if;
-  end process;
+  slv_a_req_s <= addr_match when (state = ST_IDLE and mst_a_valid = '1') else
+                 req_q      when state = ST_WAIT_D else
+                 (others => '0');
+  slv_a_req   <= slv_a_req_s;
+  is_granted  <= reduce_or(slv_a_req_s and master_granted);
 
-  --  * Access granted state machine
-  --  *
-  --  * NO_ACCESS     : reset state
-  --  *                 If there's no access requested, stay in this state
-  --  *                 If there's an access requested and we get an access-grant, go to ACCESS state
-  --  *                 else the access is pending
-  --  *
-  --  * ACCESS_PENDING: Intermediate state to hold bus-command (HTRANS, ...)
-  --  * ACCESS_GRANTED: while access requested and granted stay in this state
-  --  *                 else go to NO_ACCESS
-
-  processing_3 : process (HCLK, HRESETn)
+  processing_0 : process (clk, rst)
   begin
-    if (HRESETn = '0') then
-      access_state <= NO_ACCESS;
-    elsif (rising_edge(HCLK)) then
-      case (access_state) is
-        when NO_ACCESS =>
-          if (reduce_nor(current_HSEL) = '1' and reduce_nor(pending_HSEL) = '1') then
-            access_state <= NO_ACCESS;
-          elsif (reduce_or(current_HSEL and master_granted) = '1') then
-            access_state <= ACCESS_GRANTED;
-          else
-            access_state <= ACCESS_PENDING;
+    if (rst = '1') then
+      state        <= ST_IDLE;
+      slv_q        <= (others => '0');
+      req_q        <= (others => '0');
+      err_opcode_q <= (others => '0');
+      err_size_q   <= (others => '0');
+      err_source_q <= (others => '0');
+    elsif (rising_edge(clk)) then
+      case (state) is
+        when ST_IDLE =>
+          if (mst_a_valid = '1') then
+            if (any_match = '0') then
+              err_opcode_q <= mst_a_opcode;
+              err_size_q   <= mst_a_size;
+              err_source_q <= mst_a_source;
+              state        <= ST_DENIED;
+            elsif (is_granted = '1' and slv_a_ready(to_integer(unsigned(slv_dec))) = '1') then
+              slv_q <= slv_dec;
+              req_q <= addr_match;
+              state <= ST_WAIT_D;
+            end if;
           end if;
-        when ACCESS_PENDING =>
-          if (reduce_or(pending_HSEL and master_granted) = '1' and slvHREADY(to_integer(unsigned(slave_sel))) = '1') then
-            access_state <= ACCESS_GRANTED;
+
+        when ST_WAIT_D =>
+          if (slv_d_valid(to_integer(unsigned(slv_q))) = '1' and mst_d_ready = '1') then
+            req_q <= (others => '0');
+            state <= ST_IDLE;
           end if;
-        when ACCESS_GRANTED =>
-          if (mst_HREADY = '1' and reduce_nor(current_HSEL) = '1') then
-            access_state <= NO_ACCESS;
-          elsif (mst_HREADY = '1' and reduce_nor(current_HSEL and master_granted and slvHREADY) = '1') then
-            access_state <= ACCESS_PENDING;
+
+        when ST_DENIED =>
+          if (mst_d_ready = '1') then
+            state <= ST_IDLE;
           end if;
+
         when others =>
-          null;
+          state <= ST_IDLE;
       end case;
     end if;
   end process;
 
-  no_access_s      <= to_stdlogic(access_state = NO_ACCESS);
-  access_pending_s <= to_stdlogic(access_state = ACCESS_PENDING);
-  access_granted_s <= to_stdlogic(access_state = ACCESS_GRANTED);
+  can_switch <= '1' when ((state = ST_IDLE and is_granted = '0') or
+                          (state = ST_WAIT_D and slv_d_valid(to_integer(unsigned(slv_q))) = '1' and mst_d_ready = '1') or
+                          (state = ST_DENIED)) else '0';
 
-  -- Generate burst counter
-  processing_4 : process (HCLK)
-  begin
-    if (rising_edge(HCLK)) then
-      if (mst_HREADY = '1') then
-        if (mst_HTRANS = HTRANS_NONSEQ) then
-          case (mst_HBURST) is
-            when HBURST_WRAP4 =>
-              burst_cnt <= std_logic_vector(to_unsigned(2, 4));
-            when HBURST_INCR4 =>
-              burst_cnt <= std_logic_vector(to_unsigned(2, 4));
-            when HBURST_WRAP8 =>
-              burst_cnt <= std_logic_vector(to_unsigned(6, 4));
-            when HBURST_INCR8 =>
-              burst_cnt <= std_logic_vector(to_unsigned(6, 4));
-            when HBURST_WRAP16 =>
-              burst_cnt <= std_logic_vector(to_unsigned(14, 4));
-            when HBURST_INCR16 =>
-              burst_cnt <= std_logic_vector(to_unsigned(14, 4));
-            when others =>
-              burst_cnt <= std_logic_vector(to_unsigned(0, 4));
-          end case;
-        end if;
-      else
-        burst_cnt <= std_logic_vector(unsigned(burst_cnt)-to_unsigned(1, 4));
-      end if;
-    end if;
-  end process;
+  -- Outgoing Channel A
+  slvpriority   <= mst_priority;
+  slv_a_valid   <= (mst_a_valid and any_match) when state = ST_IDLE else '0';
+  slv_a_opcode  <= mst_a_opcode;
+  slv_a_param   <= mst_a_param;
+  slv_a_size    <= mst_a_size;
+  slv_a_source  <= mst_a_source;
+  slv_a_address <= mst_a_address;
+  slv_a_mask    <= mst_a_mask;
+  slv_a_data    <= mst_a_data;
+  slv_a_corrupt <= mst_a_corrupt;
+  slv_d_ready   <= mst_d_ready when state = ST_WAIT_D else '0';
 
-  -- Indicate that the slave may switch masters on the NEXT cycle
-  processing_5 : process (access_state)
-  begin
-    case (access_state) is
-      when NO_ACCESS =>
-        can_switch <= reduce_nor(current_HSEL and master_granted);
-      when ACCESS_PENDING =>
-        can_switch <= reduce_nor(pending_HSEL and master_granted);
-      when ACCESS_GRANTED =>
-        can_switch <= not mst_HSEL or (mst_HSEL and not mst_HMASTLOCK and mst_HREADY and (to_stdlogic(mst_HTRANS = HTRANS_IDLE) or (to_stdlogic(mst_HTRANS = HTRANS_NONSEQ) and to_stdlogic(mst_HBURST = HBURST_SINGLE)) or (to_stdlogic(mst_HTRANS = HTRANS_SEQ) and to_stdlogic(mst_HBURST /= HBURST_INCR) and reduce_nor(burst_cnt))));
-      when others =>
-        null;
-    end case;
-  end process;
+  -- Incoming Channel A ready & Channel D response
+  mst_a_ready <= '1'                                                       when (state = ST_IDLE and any_match = '0') else
+                 (is_granted and slv_a_ready(to_integer(unsigned(slv_dec)))) when state = ST_IDLE else '0';
 
-  --  * Decode slave-request; which AHB slave (master-port) to address?
-  --  *
-  --  * Send out connection request to slave-port
-  --  * Slave-port replies by asserting master_gnt
-  --  * TODO: check for illegal combinations (more than 1 slvHSEL asserted)
+  mst_d_valid   <= slv_d_valid(to_integer(unsigned(slv_q))) when state = ST_WAIT_D else
+                   '1'                                      when state = ST_DENIED else '0';
+  mst_d_opcode  <= TL_D_ACCESSACKDATA                       when (state = ST_DENIED and err_opcode_q = TL_A_GET) else
+                   TL_D_ACCESSACK                           when state = ST_DENIED else
+                   slv_d_opcode(to_integer(unsigned(slv_q)));
+  mst_d_param   <= (others => '0')                          when state = ST_DENIED else slv_d_param(to_integer(unsigned(slv_q)));
+  mst_d_size    <= err_size_q                               when state = ST_DENIED else slv_d_size(to_integer(unsigned(slv_q)));
+  mst_d_source  <= err_source_q                             when state = ST_DENIED else slv_d_source(to_integer(unsigned(slv_q)));
+  mst_d_sink    <= (others => '0')                          when state = ST_DENIED else slv_d_sink(to_integer(unsigned(slv_q)));
+  mst_d_denied  <= '1'                                      when state = ST_DENIED else slv_d_denied(to_integer(unsigned(slv_q)));
+  mst_d_data    <= (others => '0')                          when state = ST_DENIED else slv_d_data(to_integer(unsigned(slv_q)));
+  mst_d_corrupt <= to_stdlogic(err_opcode_q = TL_A_GET)     when state = ST_DENIED else slv_d_corrupt(to_integer(unsigned(slv_q)));
 
-  generating_0 : for s in 0 to SLAVES - 1 generate
-    current_HSEL(s) <= to_stdlogic(mst_HTRANS /= HTRANS_IDLE) and to_stdlogic((mst_HADDR and slvHADDRmask(s)) = (slvHADDRbase(s) and slvHADDRmask(s)));
-    pending_HSEL(s) <= to_stdlogic(regHTRANS /= HTRANS_IDLE) and to_stdlogic((regHADDR and slvHADDRmask(s)) = (slvHADDRbase(s) and slvHADDRmask(s)));
-    slvHSEL_sgn(s)  <= (pending_HSEL(s))
-                      when access_pending_s = '1' else (mst_HSEL and current_HSEL(s));
-  end generate;
-
-  slvHSEL <= slvHSEL_sgn;
-
-  -- Check if granted access
-  processing_6 : process (HCLK, HRESETn)
-  begin
-    if (HRESETn = '0') then
-      slave_sel <= (others => '0');
-    elsif (rising_edge(HCLK)) then
-      if (mst_HREADY = '1') then
-        slave_sel <= std_logic_vector(to_unsigned(onehot2int(slvHSEL_sgn), SLAVES_BITS));
-      end if;
-    end if;
-  end process;
-
-  -- Outgoing data (to slaves)
-  mux_sel <= not access_pending_s;
-
-  slvHADDR <= mst_HADDR
-              when mux_sel = '1' else regHADDR;
-  slvHWDATA <= mst_HWDATA
-               when mux_sel = '1' else regHWDATA;
-  slvHWRITE <= mst_HWRITE
-               when mux_sel = '1' else regHWRITE;
-  slvHSIZE <= mst_HSIZE
-              when mux_sel = '1' else regHSIZE;
-  slvHBURST <= mst_HBURST
-               when mux_sel = '1' else regHBURST;
-  slvHPROT <= mst_HPROT
-              when mux_sel = '1' else regHPROT;
-  slvHTRANS <= mst_HTRANS
-               when mux_sel = '1'                                      else HTRANS_NONSEQ
-               when regHTRANS = HTRANS_SEQ and regHBURST = HBURST_INCR else regHTRANS;
-  slvHMASTLOCK <= mst_HMASTLOCK
-                  when mux_sel = '1' else regHMASTLOCK;
-  slvHREADYOUT <= mst_HREADY and reduce_or(current_HSEL and slvHREADY)
-                  when mux_sel = '1' else slvHREADY(to_integer(unsigned(slave_sel)));  -- slave's HREADYOUT is driven by master's HREADY (mst_HREADY -> slv_HREADYOUT)
-  slvpriority <= mst_priority
-                 when mux_sel = '1' else regpriority;
-
-  -- Incoming data (to masters)
-  mst_HRDATA    <= slvHRDATA(to_integer(unsigned(slave_sel)));
-  mst_HREADYOUT <= slvHREADY(to_integer(unsigned(slave_sel)))
-                   when access_granted_s = '1' else local_HREADYOUT;  -- master's HREADYOUT is driven by slave's HREADY (slv_HREADY -> mst_HREADYOUT)
-  mst_HRESP <= slvHRESP(to_integer(unsigned(slave_sel)))
-               when access_granted_s = '1' else HRESP_OKAY;
 end rtl;

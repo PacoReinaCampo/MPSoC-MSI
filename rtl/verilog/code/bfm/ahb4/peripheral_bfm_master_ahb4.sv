@@ -10,8 +10,8 @@
 //                                                                            //
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
-//              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              Bus Functional Model Master                                   //
+//              AMBA4 AHB-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -38,53 +38,122 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_bfm_master_ahb4 (
-
+module peripheral_bfm_master_ahb4 #(
+  parameter PLEN = 64,
+  parameter XLEN = 64
+) (
   // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
+  input logic HRESETn,
+  input logic HCLK,
 
-  // Write Address Channel
-  output reg  [ 3:0] awid,     // Address Write ID
-  output reg  [31:0] awadr,    // Write Address
-  output reg  [ 3:0] awlen,    // Burst Length
-  output reg  [ 2:0] awsize,   // Burst Size
-  output reg  [ 1:0] awburst,  // Burst Type
-  output reg  [ 1:0] awlock,   // Lock Type
-  output reg  [ 3:0] awcache,  // Cache Type
-  output reg  [ 2:0] awprot,   // Protection Type
-  output reg         awvalid,  // Write Address Valid   
-  input  wire        awready,  // Write Address Ready
+  // Host Command Interface
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [PLEN-1:0]   req_addr,
+  input  logic [XLEN-1:0]   req_wdata,
+  input  logic [       2:0] req_size,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [XLEN-1:0]   rsp_rdata,
+  output logic              rsp_err,
 
-  // Write Data Channel
-  output reg  [ 3:0] wid,     // Write ID
-  output reg  [31:0] wrdata,  // Write Data
-  output reg  [ 3:0] wstrb,   // Write Strobes
-  output reg         wlast,   // Write Last
-  output reg         wvalid,  // Write Valid   
-  input  wire        wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid   
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  output reg  [ 3:0] arid,     // Read Address ID
-  output reg  [31:0] araddr,   // Read Address
-  output reg  [ 3:0] arlen,    // Burst Length
-  output reg  [ 2:0] arsize,   // Burst Size
-  output reg  [ 1:0] arlock,   // Lock Type
-  output reg  [ 3:0] arcache,  // Cache Type
-  output reg  [ 2:0] arprot,   // Protection Type
-  output reg         arvalid,  // Read Address Valid   
-  input  wire        arready,  // Read Address Ready
-  input  wire [ 3:0] rid,      // Read ID
-  input  wire [31:0] rdata,    // Read Data
-  input  wire [ 1:0] rresp,    // Read Response
-  input  wire        rlast,    // Read Last
-  input  wire        rvalid,   // Read Valid
-  output reg         rready    // Read Ready
+  // AHB4 Master Interface
+  output logic              HSEL,
+  output logic [PLEN-1:0]   HADDR,
+  output logic [XLEN-1:0]   HWDATA,
+  input  logic [XLEN-1:0]   HRDATA,
+  output logic              HWRITE,
+  output logic [       2:0] HSIZE,
+  output logic [       2:0] HBURST,
+  output logic [       3:0] HPROT,
+  output logic [       1:0] HTRANS,
+  output logic              HMASTLOCK,
+  input  logic              HREADY,
+  input  logic              HRESP
 );
-endmodule  // peripheral_bfm_master_generic_ahb4
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  import peripheral_ahb4_pkg::*;
+
+  localparam [1:0] ST_IDLE = 2'b00;
+  localparam [1:0] ST_ADDR = 2'b01;
+  localparam [1:0] ST_DATA = 2'b10;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Variables
+  //////////////////////////////////////////////////////////////////////////////
+
+  logic [     1:0] state;
+  logic [XLEN-1:0] wdata_q;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  assign req_ready = (state == ST_IDLE);
+
+  always_ff @(posedge HCLK or negedge HRESETn) begin
+    if (!HRESETn) begin
+      state     <= ST_IDLE;
+      HSEL      <= 1'b0;
+      HADDR     <= '0;
+      HWDATA    <= '0;
+      HWRITE    <= 1'b0;
+      HSIZE     <= HSIZE_WORD;
+      HBURST    <= HBURST_SINGLE;
+      HPROT     <= HPROT_DATA | HPROT_PRIVILEGED;
+      HTRANS    <= HTRANS_IDLE;
+      HMASTLOCK <= 1'b0;
+      wdata_q   <= '0;
+      rsp_valid <= 1'b0;
+      rsp_rdata <= '0;
+      rsp_err   <= 1'b0;
+    end else begin
+      rsp_valid <= 1'b0;
+
+      case (state)
+        ST_IDLE: begin
+          HSEL   <= 1'b0;
+          HTRANS <= HTRANS_IDLE;
+          if (req_valid) begin
+            HSEL    <= 1'b1;
+            HADDR   <= req_addr;
+            HWRITE  <= req_write;
+            HSIZE   <= req_size;
+            HBURST  <= HBURST_SINGLE;
+            HPROT   <= HPROT_DATA | HPROT_PRIVILEGED;
+            HTRANS  <= HTRANS_NONSEQ;
+            wdata_q <= req_wdata;
+            state   <= ST_ADDR;
+          end
+        end
+
+        ST_ADDR: begin
+          if (HREADY) begin
+            HSEL   <= 1'b0;
+            HTRANS <= HTRANS_IDLE;
+            HWDATA <= wdata_q;
+            state  <= ST_DATA;
+          end
+        end
+
+        ST_DATA: begin
+          if (HREADY) begin
+            rsp_valid <= 1'b1;
+            rsp_rdata <= HRDATA;
+            rsp_err   <= HRESP;
+            state     <= ST_IDLE;
+          end
+        end
+
+        default: begin
+          state <= ST_IDLE;
+        end
+      endcase
+    end
+  end
+
+endmodule

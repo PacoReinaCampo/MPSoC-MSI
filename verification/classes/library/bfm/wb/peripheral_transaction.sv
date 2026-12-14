@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Transaction Class                                 //
+//              WishBone B4 Bus Interface                                     //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,56 +39,18 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_transaction;
-  // Global Signals
-  bit             aresetn;  // Active LOW
+  rand bit          is_write;
+  rand logic [31:0] addr;
+  rand logic [31:0] wdata;
+  rand logic [ 3:0] strb;
+  logic      [31:0] rdata;
+  bit               err;
 
-  // Write Address Channel
-  bit      [ 3:0] awid;     // Address Write ID
-  rand bit [31:0] awadr;    // Write Address
-  bit      [ 3:0] awlen;    // Burst Length
-  bit      [ 2:0] awsize;   // Burst Size
-  bit      [ 1:0] awburst;  // Burst Type
-  bit      [ 1:0] awlock;   // Lock Type
-  bit      [ 3:0] awcache;  // Cache Type
-  bit      [ 2:0] awprot;   // Protection Type
-  bit             awvalid;  // Write Address Valid
-  bit             awready;  // Write Address Ready
+  constraint c_addr {
+    addr[31:10] == 22'h0; addr[1:0] == 2'b00;
+  }
 
-  // Write Data Channel
-  bit      [ 3:0] wid;     // Write ID
-  rand bit [31:0] wrdata;  // Write Data
-  bit      [ 3:0] wstrb;   // Write Strobes
-  bit             wlast;   // Write Last
-  bit             wvalid;  // Write Valid
-  bit             wready;  // Write Ready
-
-  // Write Response CHannel
-  bit       [3:0] bid;     // Response ID
-  bit       [1:0] bresp;   // Write Response
-  bit             bvalid;  // Write Response Valid
-  bit             bready;  // Response Ready
-
-  // Read Address Channel
-  bit      [ 3:0] arid;     // Read Address ID
-  rand bit [31:0] araddr;   // Read Address
-  bit      [ 3:0] arlen;    // Burst Length
-  bit      [ 2:0] arsize;   // Burst Size
-  bit      [ 1:0] arlock;   // Lock Type
-  bit      [ 3:0] arcache;  // Cache Type
-  bit      [ 2:0] arprot;   // Protection Type
-  bit             arvalid;  // Read Address Valid
-  bit             arready;  // Read Address Ready
-
-  // Read Data Channel
-  bit      [ 3:0] rid;     // Read ID
-  bit      [31:0] rdata;   // Read Data
-  bit      [ 1:0] rresp;   // Read Response
-  bit             rlast;   // Read Last
-  bit             rvalid;  // Read Valid
-  bit             rready;  // Read Ready
-
-  // Constraints
-  constraint awadr_c {awadr inside {[32'h00000000 : 32'hFFFFFFFF]};}
-  constraint wrdata_c {wrdata inside {[32'h00000000 : 32'hFFFFFFFF]};}
-  constraint araddr_c {araddr inside {[32'h00000000 : 32'hFFFFFFFF]};}
+  constraint c_strb {
+    strb inside {4'b1111, 4'b0101, 4'b1010, 4'b0011, 4'b1100};
+  }
 endclass

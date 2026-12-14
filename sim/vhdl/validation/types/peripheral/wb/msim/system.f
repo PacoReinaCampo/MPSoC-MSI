@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/types/application/peripheral/wb/peripheral_types_design.vhd
-../../../../../../../validation/types/application/peripheral/wb/peripheral_types_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/wb/peripheral_wb_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_master_wb.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_slave_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_master_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_slave_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_interface_wb.vhd
 
-../../../../../../../validation/types/library/peripheral/wb/peripheral_types_model.vhd
-../../../../../../../validation/types/library/peripheral/wb/peripheral_types_model_pkg.vhd
+../../../../../../../validation/types/application/peripheral/wb/peripheral_design.vhd
 
-../../../../../../../validation/types/library/peripheral/wb/peripheral_types_testbench.vhd
+../../../../../../../validation/types/library/peripheral/wb/peripheral_model.vhd
+
+../../../../../../../validation/types/library/peripheral/wb/peripheral_testbench.vhd

@@ -79,8 +79,8 @@ entity peripheral_msi_slave_port_ahb4 is
     -- AHB Slaves connect to these ports
     slv_HSEL      : out std_logic;
     slv_HADDR     : out std_logic_vector(PLEN-1 downto 0);
-    slv_HWDATA    : out std_logic_vector(PLEN-1 downto 0);
-    slv_HRDATA    : in  std_logic_vector(PLEN-1 downto 0);
+    slv_HWDATA    : out std_logic_vector(XLEN-1 downto 0);
+    slv_HRDATA    : in  std_logic_vector(XLEN-1 downto 0);
     slv_HWRITE    : out std_logic;
     slv_HSIZE     : out std_logic_vector(2 downto 0);
     slv_HBURST    : out std_logic_vector(2 downto 0);
@@ -100,7 +100,7 @@ architecture rtl of peripheral_msi_slave_port_ahb4 is
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
-  constant MASTER_BITS : integer := integer(log2(real(MASTERS)));
+  constant MASTER_BITS : integer := sel_bits(MASTERS);
 
   ------------------------------------------------------------------------------
   -- Variables
@@ -110,7 +110,7 @@ architecture rtl of peripheral_msi_slave_port_ahb4 is
 
   signal pending_master       : std_logic_vector(MASTERS-1 downto 0);  -- next master waiting to be served
   signal last_granted_master  : std_logic_vector(MASTERS-1 downto 0);  -- for requested priority level
-  signal last_granted_masters : std_logic_matrix(2 downto 0)(MASTERS-1 downto 0);  -- per priority level, for round-robin
+  signal last_granted_masters : std_logic_matrix(7 downto 0)(MASTERS-1 downto 0);  -- per priority level, for round-robin
 
   signal granted_master_idx     : std_logic_vector(MASTER_BITS-1 downto 0);  -- granted master as index
   signal granted_master_idx_dly : std_logic_vector(MASTER_BITS-1 downto 0);  -- deleayed granted master index (for HWDATA)
@@ -133,7 +133,7 @@ architecture rtl of peripheral_msi_slave_port_ahb4 is
 
     variable onehot_return : std_logic_vector(MASTERS-1 downto 0) := onehot;
   begin
-    while (reduce_or(onehot) = '1') loop
+    while (reduce_or(onehot_return) = '1') loop
       onehot2int_return := onehot2int_return + 1;
       onehot_return     := std_logic_vector(unsigned(onehot_return) srl 1);
     end loop;
@@ -238,7 +238,7 @@ begin
   processing_1 : process (HCLK, HRESETn)
   begin
     if (HRESETn = '0') then
-      last_granted_masters(to_integer(unsigned(requested_priority_lvl))) <= std_logic_vector(to_unsigned(1, MASTERS));
+      last_granted_masters <= (others => std_logic_vector(to_unsigned(1, MASTERS)));
     elsif (rising_edge(HCLK)) then
       -- else if (!slv_HSEL    ) last_granted_masters[requested_priority_lvl] <= pending_master;
       if (slv_HREADY = '1') then
@@ -252,17 +252,23 @@ begin
   -- Get signals from current requester
   processing_2 : process (HCLK, HRESETn)
     variable current_requester : std_logic_vector(MASTERS-1 downto 0);
+    variable mst_idx           : integer;
   begin
     if (HRESETn = '0') then
       granted_master_idx <= (others => '0');
     elsif (rising_edge(HCLK)) then
       -- else if (!slv_HSEL) granted_master_idx <= onehot2int( pending_master );
       if (slv_HREADY = '1') then
-        granted_master_idx <= std_logic_vector(to_unsigned(onehot2int(current_requester), MASTER_BITS));
         if (can_switch_master = '1') then
           current_requester := pending_master;
         else
           current_requester := granted_master_sgn;
+        end if;
+        mst_idx := onehot2int(current_requester);
+        if (mst_idx >= 0) then
+          granted_master_idx <= std_logic_vector(to_unsigned(mst_idx, MASTER_BITS));
+        else
+          granted_master_idx <= (others => '0');
         end if;
       end if;
     end if;

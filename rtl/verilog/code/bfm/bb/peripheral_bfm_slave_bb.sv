@@ -10,8 +10,8 @@
 //                                                                            //
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
-//              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              Bus Functional Model Slave                                    //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -38,53 +38,55 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_bfm_slave_bb (
-
+module peripheral_bfm_slave_bb #(
+  parameter PLEN      = 32,
+  parameter XLEN      = 32,
+  parameter MEM_DEPTH = 256
+) (
   // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
+  input logic puc_rst,
+  input logic mclk,
 
-  // Write Address Channel
-  input  wire [ 3:0] awid,     // Address Write ID
-  input  wire [31:0] awadr,    // Write Address
-  input  wire [ 3:0] awlen,    // Burst Length
-  input  wire [ 2:0] awsize,   // Burst Size
-  input  wire [ 1:0] awburst,  // Burst Type
-  input  wire [ 1:0] awlock,   // Lock Type
-  input  wire [ 3:0] awcache,  // Cache Type
-  input  wire [ 2:0] awprot,   // Protection Type
-  input  wire        awvalid,  // Write Address Valid
-  output reg         awready,  // Write Address Ready
-
-  // Write Data Channel
-  input  wire [ 3:0] wid,     // Write ID
-  input  wire [31:0] wrdata,  // Write Data
-  input  wire [ 3:0] wstrb,   // Write Strobes
-  input  wire        wlast,   // Write Last
-  input  wire        wvalid,  // Write Valid
-  output reg         wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  input  wire [ 3:0] arid,     // Read Address ID
-  input  wire [31:0] araddr,   // Read Address
-  input  wire [ 3:0] arlen,    // Burst Length
-  input  wire [ 2:0] arsize,   // Burst Size
-  input  wire [ 1:0] arlock,   // Lock Type
-  input  wire [ 3:0] arcache,  // Cache Type
-  input  wire [ 2:0] arprot,   // Protection Type
-  input  wire        arvalid,  // Read Address Valid
-  output reg         arready,  // Read Address Ready
-  output reg  [ 3:0] rid,      // Read ID
-  output reg  [31:0] rdata,    // Read Data
-  output reg  [ 1:0] rresp,    // Read Response
-  output reg         rlast,    // Read Last
-  output reg         rvalid,   // Read Valid
-  input  wire        rready    // Read Ready
+  // BackBone Target Interface
+  input  logic [  PLEN  -1:0] per_addr,
+  input  logic                per_en,
+  input  logic [XLEN/8  -1:0] per_we,
+  input  logic [  XLEN  -1:0] per_din,
+  output logic [  XLEN  -1:0] per_dout
 );
-endmodule  // peripheral_bfm_slave_bb
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  localparam BYTES_PER_WORD = XLEN / 8;
+  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
+  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Variables
+  //////////////////////////////////////////////////////////////////////////////
+
+  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  logic [IDX_BITS-1:0] addr_idx;
+  logic                unused_addr;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  assign unused_addr = puc_rst ^ (^per_addr);
+  assign addr_idx    = per_addr[WORD_SHIFT +: IDX_BITS];
+  assign per_dout    = (per_en && !(|per_we)) ? mem[addr_idx] : '0;
+
+  always_ff @(posedge mclk) begin
+    if (per_en && (|per_we)) begin
+      for (int b = 0; b < BYTES_PER_WORD; b++) begin
+        if (per_we[b]) begin
+          mem[addr_idx][b*8 +: 8] <= per_din[b*8 +: 8];
+        end
+      end
+    end
+  end
+
+endmodule

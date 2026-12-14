@@ -43,7 +43,11 @@
 ///////////////////////////////////////////////////////////////////////////////////
 
 sv work ../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
-
-sv work ../../../../../../../verification/uvm/library/peripheral/axi4/peripheral_uvm_testbench.sv
+sv work ../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_master_axi4.sv
+sv work ../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_slave_axi4.sv
+sv work ../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_master_port_axi4.sv
+sv work ../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_slave_port_axi4.sv
+sv work ../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_interface_axi4.sv
 
 sv work ../../../../../../../verification/uvm/application/peripheral/axi4/peripheral_design.sv
+sv work ../../../../../../../verification/uvm/library/peripheral/axi4/peripheral_testbench.sv

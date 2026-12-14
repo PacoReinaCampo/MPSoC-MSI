@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/types/application/peripheral/axi4/peripheral_types_design.vhd
-../../../../../../../validation/types/application/peripheral/axi4/peripheral_types_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/axi4/peripheral_bfm_master_axi4.vhd
+../../../../../../../rtl/vhdl/code/bfm/axi4/peripheral_bfm_slave_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_master_port_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_slave_port_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_interface_axi4.vhd
 
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_model.vhd
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_model_pkg.vhd
+../../../../../../../validation/types/application/peripheral/axi4/peripheral_design.vhd
 
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_testbench.vhd
+../../../../../../../validation/types/library/peripheral/axi4/peripheral_model.vhd
+
+../../../../../../../validation/types/library/peripheral/axi4/peripheral_testbench.vhd

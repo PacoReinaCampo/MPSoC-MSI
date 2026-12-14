@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Transaction Class                                 //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,19 +38,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_bb_pkg::*;
-
 class peripheral_transaction;
-  // Global Signals
-  bit               rst;  // Asynchronous reset active low
+  rand bit          is_write;
+  rand logic [31:0] addr;
+  rand logic [31:0] wdata;
+  rand logic [ 3:0] strb;
+  logic      [31:0] rdata;
+  bit               err;
 
-  rand bit [AW-1:0] addr;  // RAM address
-  bit      [DW-1:0] dout;  // RAM data input
-  rand bit [DW-1:0] din;   // RAM data output
-  bit               cen;   // RAM chip enable (low active)
-  bit      [   1:0] wen;   // RAM write enable (low active)
+  constraint c_addr {
+    addr[31:10] == 22'h0; addr[1:0] == 2'b00;
+  }
 
-  // Constraints
-  constraint addr_c {addr inside {[32'h00000000 : 32'hFFFFFFFF]};}
-  constraint din_c {din inside {[32'h00000000 : 32'hFFFFFFFF]};}
+  constraint c_strb {
+    strb inside {4'b1111, 4'b0101, 4'b1010, 4'b0011, 4'b1100};
+  }
 endclass

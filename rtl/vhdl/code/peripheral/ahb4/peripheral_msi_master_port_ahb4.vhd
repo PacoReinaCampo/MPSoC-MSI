@@ -105,7 +105,7 @@ architecture rtl of peripheral_msi_master_port_ahb4 is
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
-  constant SLAVES_BITS : integer := integer(log2(real(SLAVES)));
+  constant SLAVES_BITS : integer := sel_bits(SLAVES);
 
   constant NO_ACCESS      : std_logic_vector(1 downto 0) := "00";
   constant ACCESS_PENDING : std_logic_vector(1 downto 0) := "01";
@@ -158,7 +158,7 @@ architecture rtl of peripheral_msi_master_port_ahb4 is
 
     variable onehot_return : std_logic_vector(SLAVES-1 downto 0) := onehot;
   begin
-    while (reduce_or(onehot) = '1') loop
+    while (reduce_or(onehot_return) = '1') loop
       onehot2int_return := onehot2int_return + 1;
       onehot_return     := std_logic_vector(unsigned(onehot_return) srl 1);
     end loop;
@@ -260,9 +260,11 @@ begin
   access_granted_s <= to_stdlogic(access_state = ACCESS_GRANTED);
 
   -- Generate burst counter
-  processing_4 : process (HCLK)
+  processing_4 : process (HCLK, HRESETn)
   begin
-    if (rising_edge(HCLK)) then
+    if (HRESETn = '0') then
+      burst_cnt <= (others => '0');
+    elsif (rising_edge(HCLK)) then
       if (mst_HREADY = '1') then
         if (mst_HTRANS = HTRANS_NONSEQ) then
           case (mst_HBURST) is
@@ -281,15 +283,15 @@ begin
             when others =>
               burst_cnt <= std_logic_vector(to_unsigned(0, 4));
           end case;
+        elsif (mst_HTRANS = HTRANS_SEQ and unsigned(burst_cnt) /= 0) then
+          burst_cnt <= std_logic_vector(unsigned(burst_cnt) - to_unsigned(1, 4));
         end if;
-      else
-        burst_cnt <= std_logic_vector(unsigned(burst_cnt)-to_unsigned(1, 4));
       end if;
     end if;
   end process;
 
   -- Indicate that the slave may switch masters on the NEXT cycle
-  processing_5 : process (access_state)
+  processing_5 : process (all)
   begin
     case (access_state) is
       when NO_ACCESS =>
@@ -299,7 +301,7 @@ begin
       when ACCESS_GRANTED =>
         can_switch <= not mst_HSEL or (mst_HSEL and not mst_HMASTLOCK and mst_HREADY and (to_stdlogic(mst_HTRANS = HTRANS_IDLE) or (to_stdlogic(mst_HTRANS = HTRANS_NONSEQ) and to_stdlogic(mst_HBURST = HBURST_SINGLE)) or (to_stdlogic(mst_HTRANS = HTRANS_SEQ) and to_stdlogic(mst_HBURST /= HBURST_INCR) and reduce_nor(burst_cnt))));
       when others =>
-        null;
+        can_switch <= '0';
     end case;
   end process;
 
@@ -320,12 +322,18 @@ begin
 
   -- Check if granted access
   processing_6 : process (HCLK, HRESETn)
+    variable slv_idx : integer;
   begin
     if (HRESETn = '0') then
       slave_sel <= (others => '0');
     elsif (rising_edge(HCLK)) then
       if (mst_HREADY = '1') then
-        slave_sel <= std_logic_vector(to_unsigned(onehot2int(slvHSEL_sgn), SLAVES_BITS));
+        slv_idx := onehot2int(slvHSEL_sgn);
+        if (slv_idx >= 0) then
+          slave_sel <= std_logic_vector(to_unsigned(slv_idx, SLAVES_BITS));
+        else
+          slave_sel <= (others => '0');
+        end if;
       end if;
     end if;
   end process;

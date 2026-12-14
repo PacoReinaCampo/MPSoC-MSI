@@ -81,6 +81,7 @@ package vhdl_pkg is
   type xyz_std_logic_9array is array (natural range <>, natural range <>, natural range <>) of std_logic_9array;
 
   function to_stdlogic (input          : boolean) return std_logic;
+  function sel_bits (n                 : integer) return integer;
   function reduce_and (reduce_and_in   : std_logic_vector) return std_logic;
   function reduce_nand (reduce_nand_in : std_logic_vector) return std_logic;
   function reduce_nor (reduce_nor_in   : std_logic_vector) return std_logic;
@@ -104,10 +105,21 @@ package body vhdl_pkg is
     end if;
   end function to_stdlogic;
 
+  function sel_bits (
+    n : integer
+    ) return integer is
+  begin
+    if n > 1 then
+      return integer(ceil(log2(real(n))));
+    else
+      return 1;
+    end if;
+  end function sel_bits;
+
   function reduce_and (
     reduce_and_in : std_logic_vector
     ) return std_logic is
-    variable reduce_and_out : std_logic := '0';
+    variable reduce_and_out : std_logic := '1';
   begin
     for i in reduce_and_in'range loop
       reduce_and_out := reduce_and_out and reduce_and_in(i);
@@ -118,23 +130,15 @@ package body vhdl_pkg is
   function reduce_nand (
     reduce_nand_in : std_logic_vector
     ) return std_logic is
-    variable reduce_nand_out : std_logic := '0';
   begin
-    for i in reduce_nand_in'range loop
-      reduce_nand_out := reduce_nand_out nand reduce_nand_in(i);
-    end loop;
-    return reduce_nand_out;
+    return not reduce_and(reduce_nand_in);
   end reduce_nand;
 
   function reduce_nor (
     reduce_nor_in : std_logic_vector
     ) return std_logic is
-    variable reduce_nor_out : std_logic := '0';
   begin
-    for i in reduce_nor_in'range loop
-      reduce_nor_out := reduce_nor_out nor reduce_nor_in(i);
-    end loop;
-    return reduce_nor_out;
+    return not reduce_or(reduce_nor_in);
   end reduce_nor;
 
   function reduce_or (

@@ -42,10 +42,15 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
++incdir+../../../../../../../verification/uvm/library/bfm/apb4
 +incdir+../../../../../../../verification/uvm/src
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv
+../../../../../../../verification/uvm/src/uvm_pkg.sv
 
-../../../../../../../verification/uvm/library/bfm/apb4/peripheral_uvm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/apb4/peripheral_bfm_master_apb4.sv
+../../../../../../../rtl/verilog/code/bfm/apb4/peripheral_bfm_slave_apb4.sv
 
 ../../../../../../../verification/uvm/application/bfm/apb4/peripheral_design.sv
+../../../../../../../verification/uvm/library/bfm/apb4/peripheral_testbench.sv

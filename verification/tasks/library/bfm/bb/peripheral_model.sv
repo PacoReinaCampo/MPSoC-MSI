@@ -1,0 +1,115 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                            __ _      _     _               //
+//                                           / _(_)    | |   | |              //
+//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |              //
+//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |              //
+//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |              //
+//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|              //
+//                  | |                                                       //
+//                  |_|                                                       //
+//                                                                            //
+//                                                                            //
+//              MPSoC-MSI Verification                                        //
+//              Tasks BFM Model Interface                                     //
+//              BackBone Bus Interface                                        //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2022-2025 by the author(s)
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+//
+////////////////////////////////////////////////////////////////////////////////
+// Author(s):
+//   Paco Reina Campo <pacoreinacampo@queenfield.tech>
+
+interface peripheral_design_if (
+  input logic mclk
+);
+  logic        puc_rst;
+  logic        req_valid;
+  logic        req_write;
+  logic [31:0] req_addr;
+  logic [31:0] req_wdata;
+  logic [ 3:0] req_strb;
+  logic        req_ready;
+  logic        rsp_valid;
+  logic [31:0] rsp_rdata;
+  logic        rsp_err;
+
+  task automatic reset_bus;
+    puc_rst     = 1'b1;
+    req_valid = 1'b0;
+    req_write = 1'b0;
+    req_addr  = 32'h0;
+    req_wdata = 32'h0;
+    req_strb  = 4'h0;
+    repeat (3) @(negedge mclk);
+    puc_rst     = 1'b0;
+    repeat (2) @(negedge mclk);
+  endtask
+
+  task automatic host_access(
+    input logic [31:0] addr,
+    input logic [31:0] value,
+    input logic [ 3:0] strb,
+    input logic        is_write,
+    input bit          expect_err
+  );
+    int cycles;
+    bit done;
+
+    @(negedge mclk);
+    while (req_ready !== 1'b1) @(negedge mclk);
+    req_valid = 1'b1;
+    req_write = is_write;
+    req_addr  = addr;
+    req_wdata = value;
+    req_strb  = strb;
+    @(posedge mclk);
+    @(negedge mclk);
+    req_valid = 1'b0;
+
+    done = 1'b0;
+    for (cycles = 0; cycles < 32 && !done; cycles = cycles + 1) begin
+      @(posedge mclk);
+      #1;
+      if (rsp_valid === 1'b1) begin
+        done = 1'b1;
+        if (rsp_err !== expect_err)
+          $fatal(1, "BFM BB err mismatch at %h: got %b expected %b", addr, rsp_err, expect_err);
+        if (!expect_err && !is_write && rsp_rdata !== value)
+          $fatal(1, "BFM BB read mismatch at %h: got %h expected %h", addr, rsp_rdata, value);
+      end
+    end
+    if (!done) $fatal(1, "BFM BB timeout at %h", addr);
+  endtask
+
+  task automatic run;
+    reset_bus();
+    host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
+    host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);
+    host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b0, 1'b0);
+    host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b0, 1'b0);
+    // Partial byte-lane write & readback
+    host_access(32'h0000_0004, 32'h00de_ad00, 4'b0110, 1'b1, 1'b0);
+    host_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, 1'b0, 1'b0);
+    // Out-of-range error check
+    host_access(32'h0000_0400, 32'h0000_0000, 4'b1111, 1'b0, 1'b1);
+  endtask
+endinterface

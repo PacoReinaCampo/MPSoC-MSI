@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              UVM BFM Design Wrapper                                        //
+//              TileLink TL-UL Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,204 +38,168 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_tl_pkg::*;
-
 module peripheral_design #(
-  parameter MEMORY_SIZE       = 0,    // Memory in Bytes
-  parameter MEMORY_DEPTH      = 256,  // Memory depth
-  parameter HADDR_SIZE        = 8,
-  parameter HDATA_SIZE        = 32,
-  parameter TECHNOLOGY        = "GENERIC",
-  parameter REGISTERED_OUTPUT = "NO"
+  parameter PLEN      = 32,
+  parameter XLEN      = 32,
+  parameter TL_SRCW   = 8,
+  parameter TL_SINKW  = 1,
+  parameter TL_SZW    = 3,
+  parameter MEM_DEPTH = 256
 ) (
-  input hresetn,
-  input hclk,
+  input  logic              clk,
+  input  logic              rst,
 
-  // AHB Slave Interfaces (receive data from AHB Masters)
-  // AHB Masters connect to these ports
-  input                       hsel,
-  input      [HADDR_SIZE-1:0] haddr,
-  input      [HDATA_SIZE-1:0] hwdata,
-  output reg [HDATA_SIZE-1:0] hrdata,
-  input                       hwrite,
-  input      [           2:0] hsize,
-  input      [           2:0] hburst,
-  input      [           3:0] hprot,
-  input      [           1:0] htrans,
-  input                       hmastlock,
-  output reg                  hreadyout,
-  input                       hready,
-  output                      hresp
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [  PLEN-1:0] req_addr,
+  input  logic [  XLEN-1:0] req_wdata,
+  input  logic [XLEN/8-1:0] req_strb,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [  XLEN-1:0] rsp_rdata,
+  output logic              rsp_err
 );
+  import peripheral_tl_pkg::*;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+  logic                a_valid;
+  logic                a_ready_slv;
+  logic                a_ready;
+  logic [         2:0] a_opcode;
+  logic [         2:0] a_param;
+  logic [  TL_SZW-1:0] a_size;
+  logic [ TL_SRCW-1:0] a_source;
+  logic [    PLEN-1:0] a_address;
+  logic [  XLEN/8-1:0] a_mask;
+  logic [    XLEN-1:0] a_data;
+  logic                a_corrupt;
 
-  localparam BE_SIZE = (HADDR_SIZE + 7) / 8;
+  logic                d_valid_slv;
+  logic                d_valid;
+  logic                d_ready;
+  logic [         2:0] d_opcode_slv;
+  logic [         2:0] d_opcode;
+  logic [         1:0] d_param_slv;
+  logic [         1:0] d_param;
+  logic [  TL_SZW-1:0] d_size_slv;
+  logic [  TL_SZW-1:0] d_size;
+  logic [ TL_SRCW-1:0] d_source_slv;
+  logic [ TL_SRCW-1:0] d_source;
+  logic [TL_SINKW-1:0] d_sink_slv;
+  logic [TL_SINKW-1:0] d_sink;
+  logic                d_denied_slv;
+  logic                d_denied;
+  logic [    XLEN-1:0] d_data_slv;
+  logic [    XLEN-1:0] d_data;
+  logic                d_corrupt_slv;
+  logic                d_corrupt;
 
-  localparam MEMORY_SIZE_DEPTH = 8 * MEMORY_SIZE / HDATA_SIZE;
-  localparam REAL_MEMORY_DEPTH = MEMORY_DEPTH > MEMORY_SIZE_DEPTH ? MEMORY_DEPTH : MEMORY_SIZE_DEPTH;
-  localparam MEMORY_ABITS = $clog2(REAL_MEMORY_DEPTH);
-  localparam MEMORY_ABITS_LSB = $clog2(BE_SIZE);
+  logic                addr_oob;
+  logic                oob_valid_q;
+  logic [         2:0] oob_opcode_q;
+  logic [  TL_SZW-1:0] oob_size_q;
+  logic [ TL_SRCW-1:0] oob_source_q;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  assign addr_oob  = (a_address[PLEN-1:10] != '0);
+  assign a_ready   = addr_oob ? !oob_valid_q : a_ready_slv;
+  assign d_valid   = oob_valid_q ? 1'b1 : d_valid_slv;
+  assign d_opcode  = oob_valid_q ? oob_opcode_q : d_opcode_slv;
+  assign d_param   = oob_valid_q ? 2'd0 : d_param_slv;
+  assign d_size    = oob_valid_q ? oob_size_q : d_size_slv;
+  assign d_source  = oob_valid_q ? oob_source_q : d_source_slv;
+  assign d_sink    = oob_valid_q ? '0 : d_sink_slv;
+  assign d_denied  = oob_valid_q ? 1'b1 : d_denied_slv;
+  assign d_data    = oob_valid_q ? '0 : d_data_slv;
+  assign d_corrupt = oob_valid_q ? 1'b0 : d_corrupt_slv;
 
-  genvar i;
-
-  logic                  we;
-  logic [BE_SIZE   -1:0] be;
-  logic [HADDR_SIZE-1:0] waddr;
-  logic                  contention;
-  logic                  ready;
-
-  logic [HDATA_SIZE-1:0] dout;
-
-  // memory array
-  logic [HDATA_SIZE-1:0] memory_array[2**MEMORY_ABITS -1:0];
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function [BE_SIZE-1:0] gen_be;
-    input [2:0] hsize;
-    input [HADDR_SIZE-1:0] haddr;
-
-    logic [127:0] full_be;
-    logic [  6:0] haddr_masked;
-    logic [  6:0] address_offset;
-
-    // get number of active lanes for a 1024bit databus (max width) for this hsize
-    case (hsize)
-      HSIZE_B1024: full_be = 128'hffff_ffff_ffff_ffff_ffff_ffff_ffff_ffff;
-      HSIZE_B512:  full_be = 128'h0000_0000_0000_0000_ffff_ffff_ffff_ffff;
-      HSIZE_B256:  full_be = 128'h0000_0000_0000_0000_0000_0000_ffff_ffff;
-      HSIZE_B128:  full_be = 128'h0000_0000_0000_0000_0000_0000_0000_ffff;
-      HSIZE_DWORD: full_be = 128'h0000_0000_0000_0000_0000_0000_0000_00ff;
-      HSIZE_WORD:  full_be = 128'h0000_0000_0000_0000_0000_0000_0000_000f;
-      HSIZE_HWORD: full_be = 128'h0000_0000_0000_0000_0000_0000_0000_0003;
-      default:     full_be = 128'h0000_0000_0000_0000_0000_0000_0000_0001;
-    endcase
-
-    // What are the lesser bits in haddr?
-    case (HDATA_SIZE)
-      1024:    address_offset = 7'b111_1111;
-      0512:    address_offset = 7'b011_1111;
-      0256:    address_offset = 7'b001_1111;
-      0128:    address_offset = 7'b000_1111;
-      0064:    address_offset = 7'b000_0111;
-      0032:    address_offset = 7'b000_0011;
-      0016:    address_offset = 7'b000_0001;
-      default: address_offset = 7'b000_0000;
-    endcase
-
-    // generate masked address
-    haddr_masked = haddr & address_offset;
-
-    // create byte-enable
-    gen_be       = full_be[BE_SIZE-1:0] << haddr_masked;
-  endfunction  // gen_be
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // generate internal write signal
-  // This causes read/write contention, which is handled by memory
-  always @(posedge hclk) begin
-    if (hready) begin
-      we <= hsel & hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
+  always_ff @(posedge clk or posedge rst) begin
+    if (rst) begin
+      oob_valid_q  <= 1'b0;
+      oob_opcode_q <= TL_D_ACCESSACK;
+      oob_size_q   <= '0;
+      oob_source_q <= '0;
     end else begin
-      we <= 1'b0;
+      if (oob_valid_q && d_ready) begin
+        oob_valid_q <= 1'b0;
+      end
+      if (a_valid && addr_oob && !oob_valid_q) begin
+        oob_valid_q  <= 1'b1;
+        oob_opcode_q <= (a_opcode == TL_A_GET) ? TL_D_ACCESSACKDATA : TL_D_ACCESSACK;
+        oob_size_q   <= a_size;
+        oob_source_q <= a_source;
+      end
     end
   end
 
-  // decode Byte-Enables
-  always @(posedge hclk) begin
-    if (hready) begin
-      be <= gen_be(hsize, haddr);
-    end
-  end
+  peripheral_bfm_master_tl #(
+    .PLEN    (PLEN),
+    .XLEN    (XLEN),
+    .TL_SRCW (TL_SRCW),
+    .TL_SINKW(TL_SINKW),
+    .TL_SZW  (TL_SZW)
+  ) u_bfm_master (
+    .rst       (rst),
+    .clk       (clk),
+    .req_valid (req_valid),
+    .req_write (req_write),
+    .req_source({TL_SRCW{1'b0}}),
+    .req_addr  (req_addr),
+    .req_wdata (req_wdata),
+    .req_mask  (req_strb),
+    .req_ready (req_ready),
+    .rsp_valid (rsp_valid),
+    .rsp_rdata (rsp_rdata),
+    .rsp_err   (rsp_err),
+    .a_valid   (a_valid),
+    .a_ready   (a_ready),
+    .a_opcode  (a_opcode),
+    .a_param   (a_param),
+    .a_size    (a_size),
+    .a_source  (a_source),
+    .a_address (a_address),
+    .a_mask    (a_mask),
+    .a_data    (a_data),
+    .a_corrupt (a_corrupt),
+    .d_valid   (d_valid),
+    .d_ready   (d_ready),
+    .d_opcode  (d_opcode),
+    .d_param   (d_param),
+    .d_size    (d_size),
+    .d_source  (d_source),
+    .d_sink    (d_sink),
+    .d_denied  (d_denied),
+    .d_data    (d_data),
+    .d_corrupt (d_corrupt)
+  );
 
-  // store write address
-  always @(posedge hclk) begin
-    if (hready) begin
-      waddr <= haddr;
-    end
-  end
-
-  // Is there read/write contention on the memory?
-  assign contention = (waddr[MEMORY_ABITS_LSB +: MEMORY_ABITS] == haddr[MEMORY_ABITS_LSB +: MEMORY_ABITS]) & we & hsel & hready & ~hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
-
-  // if all bytes were written contention is/can be handled by memory
-  // otherwise stall a cycle (forced by N3S)
-  // We could do an exception for N3S here, but this file should be technology agnostic
-  assign ready      = ~(contention & ~&be);
-
-  // Hookup Memory Wrapper
-  // Use two-port memory, due to pipelined AHB bus;
-  //   the actual write to memory is 1 cycle late, causing read/write overlap
-  // This assumes there are input registers on the memory
-
-  // write side
-  generate
-    for (i = 0; i < (HDATA_SIZE + 7) / 8; i = i + 1) begin : write
-      if (i * 8 + 8 > HDATA_SIZE) begin
-        always @(posedge hclk) begin
-          if (we && be[i]) begin
-            memory_array[waddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]][HDATA_SIZE-1:i*8] <= hwdata[HDATA_SIZE-1:i*8];
-          end
-        end
-      end else begin
-        always @(posedge hclk) begin
-          if (we && be[i]) begin
-            memory_array[haddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]][i*8+:8] <= hwdata[i*8+:8];
-          end
-        end
-      end
-    end
-  endgenerate
-
-  // read side
-
-  // per Altera's recommendations. Prevents bypass logic
-  always @(posedge hclk) begin
-    dout <= memory_array[waddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]];
-  end
-
-  // AHB bus response
-  assign hresp = HRESP_OKAY;  // always OK
-
-  generate
-    if (REGISTERED_OUTPUT == "NO") begin
-      always @(posedge hclk, negedge hresetn) begin
-        if (!hresetn) begin
-          hreadyout <= 1'b1;
-        end else begin
-          hreadyout <= ready;
-        end
-      end
-      always @* begin
-        hrdata = dout;
-      end
-    end else begin
-      always @(posedge hclk, negedge hresetn) begin
-        if (!hresetn) begin
-          hreadyout <= 1'b1;
-        end else if (htrans == HTRANS_NONSEQ && !hwrite) begin
-          hreadyout <= 1'b0;
-        end else begin
-          hreadyout <= 1'b1;
-        end
-      end
-      always @(posedge hclk) begin
-        if (hready) begin
-          hrdata <= dout;
-        end
-      end
-    end
-  endgenerate
+  peripheral_bfm_slave_tl #(
+    .PLEN     (PLEN),
+    .XLEN     (XLEN),
+    .TL_SRCW  (TL_SRCW),
+    .TL_SINKW (TL_SINKW),
+    .TL_SZW   (TL_SZW),
+    .MEM_DEPTH(MEM_DEPTH)
+  ) u_bfm_slave (
+    .rst      (rst),
+    .clk      (clk),
+    .a_valid  (a_valid && !addr_oob),
+    .a_ready  (a_ready_slv),
+    .a_opcode (a_opcode),
+    .a_param  (a_param),
+    .a_size   (a_size),
+    .a_source (a_source),
+    .a_address(a_address),
+    .a_mask   (a_mask),
+    .a_data   (a_data),
+    .a_corrupt(a_corrupt),
+    .d_valid  (d_valid_slv),
+    .d_ready  (d_ready && !oob_valid_q),
+    .d_opcode (d_opcode_slv),
+    .d_param  (d_param_slv),
+    .d_size   (d_size_slv),
+    .d_source (d_source_slv),
+    .d_sink   (d_sink_slv),
+    .d_denied (d_denied_slv),
+    .d_data   (d_data_slv),
+    .d_corrupt(d_corrupt_slv)
+  );
 endmodule

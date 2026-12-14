@@ -1,5 +1,8 @@
-ghdl -a --std=08 ../../../../../../../validation/types/application/bfm/tl/peripheral_types_design.vhd
-ghdl -a --std=08 ../../../../../../../validation/types/application/bfm/tl/peripheral_types_design_pkg.vhd
-ghdl -a --std=08 ../../../../../../../validation/types/library/bfm/tl/peripheral_types_model.vhd
-ghdl -a --std=08 ../../../../../../../validation/types/library/bfm/tl/peripheral_types_model_pkg.vhd
-ghdl -a --std=08 ../../../../../../../validation/types/library/bfm/tl/peripheral_types_testbench.vhd
+set -e
+ghdl -a --std=08 ../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+ghdl -a --std=08 ../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_tl_pkg.vhd
+ghdl -a --std=08 ../../../../../../../rtl/vhdl/code/bfm/tl/peripheral_bfm_master_tl.vhd
+ghdl -a --std=08 ../../../../../../../rtl/vhdl/code/bfm/tl/peripheral_bfm_slave_tl.vhd
+ghdl -a --std=08 ../../../../../../../validation/types/application/bfm/tl/peripheral_design.vhd
+ghdl -a --std=08 ../../../../../../../validation/types/library/bfm/tl/peripheral_model.vhd
+ghdl -a --std=08 ../../../../../../../validation/types/library/bfm/tl/peripheral_testbench.vhd

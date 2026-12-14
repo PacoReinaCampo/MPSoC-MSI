@@ -42,10 +42,18 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
++incdir+../../../../../../../validation/uvm/library/peripheral/tl
 +incdir+../../../../../../../validation/uvm/src
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+../../../../../../../validation/uvm/src/uvm_pkg.sv
 
-../../../../../../../validation/uvm/library/peripheral/tl/peripheral_uvm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_tl_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/tl/peripheral_bfm_master_tl.sv
+../../../../../../../rtl/verilog/code/bfm/tl/peripheral_bfm_slave_tl.sv
+../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_master_port_tl.sv
+../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_slave_port_tl.sv
+../../../../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_interface_tl.sv
 
 ../../../../../../../validation/uvm/application/peripheral/tl/peripheral_design.sv
+../../../../../../../validation/uvm/library/peripheral/tl/peripheral_testbench.sv

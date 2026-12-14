@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              UVM BFM Driver Class                                          //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,66 +39,36 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
-  // Virtual Interface
+  `uvm_component_utils(peripheral_uvm_driver)
   virtual peripheral_design_if vif;
 
-  // Utility declaration
-  `uvm_component_utils(peripheral_uvm_driver)
-
-  // Constructor
-  function new(string name = "peripheral_uvm_driver", uvm_component parent = null);
+  function new(string name = "driver", uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  // Build phase
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif)) begin
-      `uvm_fatal(get_type_name(), "Not set at top level");
-    end
+    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
+      `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  // Run phase
   task run_phase(uvm_phase phase);
+    peripheral_uvm_sequence_item tr;
     forever begin
-      // Driver to the DUT
-      seq_item_port.get_next_item(req);
-
-      // Single Write Transaction
-      write_phase_single();
-
-      // Single Read Transaction
-      read_phase_single();
-
+      seq_item_port.get_next_item(tr);
+      @(negedge vif.mclk);
+      while (vif.req_ready !== 1'b1) @(negedge vif.mclk);
+      vif.req_valid = 1'b1;
+      vif.req_write = tr.is_write;
+      vif.req_addr  = tr.addr;
+      vif.req_wdata = tr.wdata;
+      vif.req_strb  = tr.strb;
+      @(posedge vif.mclk);
+      @(negedge vif.mclk);
+      vif.req_valid = 1'b0;
+      @(posedge vif.mclk);
+      while (vif.rsp_valid !== 1'b1) @(posedge vif.mclk);
       seq_item_port.item_done();
-    end
-  endtask
-
-  // Task: Single Write Transaction
-  task write_phase_single;
-    begin
-      @(posedge vif.mclk);
-      vif.addr <= 15;
-      vif.din  <= req.din;
-      vif.cen  <= 0;
-      vif.wen  <= 0;
-
-      @(posedge vif.mclk);
-      vif.cen  <= 1;
-    end
-  endtask
-
-  // Task: Single Read Transaction
-  task read_phase_single;
-    begin
-      @(posedge vif.mclk);
-      vif.addr <= 15;
-      vif.din  <= req.din;
-      vif.cen  <= 0;
-      vif.wen  <= 1;
-
-      @(posedge vif.mclk);
-      vif.cen  <= 1;
     end
   endtask
 endclass

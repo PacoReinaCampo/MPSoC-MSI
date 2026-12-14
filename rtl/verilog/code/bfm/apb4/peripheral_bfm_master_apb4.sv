@@ -10,8 +10,8 @@
 //                                                                            //
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
-//              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              Bus Functional Model Master                                   //
+//              AMBA4 APB Bus Interface                                       //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -38,53 +38,113 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_bfm_master_apb4 (
-
+module peripheral_bfm_master_apb4 #(
+  parameter PLEN = 32,
+  parameter XLEN = 32
+) (
   // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
+  input logic PRESETn,
+  input logic PCLK,
 
-  // Write Address Channel
-  output reg  [ 3:0] awid,     // Address Write ID
-  output reg  [31:0] awadr,    // Write Address
-  output reg  [ 3:0] awlen,    // Burst Length
-  output reg  [ 2:0] awsize,   // Burst Size
-  output reg  [ 1:0] awburst,  // Burst Type
-  output reg  [ 1:0] awlock,   // Lock Type
-  output reg  [ 3:0] awcache,  // Cache Type
-  output reg  [ 2:0] awprot,   // Protection Type
-  output reg         awvalid,  // Write Address Valid   
-  input  wire        awready,  // Write Address Ready
+  // Host Command Interface
+  input  logic                req_valid,
+  input  logic                req_write,
+  input  logic [  PLEN  -1:0] req_addr,
+  input  logic [  XLEN  -1:0] req_wdata,
+  input  logic [XLEN/8  -1:0] req_strb,
+  output logic                req_ready,
+  output logic                rsp_valid,
+  output logic [  XLEN  -1:0] rsp_rdata,
+  output logic                rsp_err,
 
-  // Write Data Channel
-  output reg  [ 3:0] wid,     // Write ID
-  output reg  [31:0] wrdata,  // Write Data
-  output reg  [ 3:0] wstrb,   // Write Strobes
-  output reg         wlast,   // Write Last
-  output reg         wvalid,  // Write Valid   
-  input  wire        wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid   
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  output reg  [ 3:0] arid,     // Read Address ID
-  output reg  [31:0] araddr,   // Read Address
-  output reg  [ 3:0] arlen,    // Burst Length
-  output reg  [ 2:0] arsize,   // Burst Size
-  output reg  [ 1:0] arlock,   // Lock Type
-  output reg  [ 3:0] arcache,  // Cache Type
-  output reg  [ 2:0] arprot,   // Protection Type
-  output reg         arvalid,  // Read Address Valid   
-  input  wire        arready,  // Read Address Ready
-  input  wire [ 3:0] rid,      // Read ID
-  input  wire [31:0] rdata,    // Read Data
-  input  wire [ 1:0] rresp,    // Read Response
-  input  wire        rlast,    // Read Last
-  input  wire        rvalid,   // Read Valid
-  output reg         rready    // Read Ready
+  // APB4 Master Interface
+  output logic                PSEL,
+  output logic                PENABLE,
+  output logic [  PLEN  -1:0] PADDR,
+  output logic [  XLEN  -1:0] PWDATA,
+  input  logic [  XLEN  -1:0] PRDATA,
+  output logic                PWRITE,
+  output logic [XLEN/8  -1:0] PSTRB,
+  output logic [         2:0] PPROT,
+  input  logic                PREADY,
+  input  logic                PSLVERR
 );
-endmodule  // peripheral_bfm_master_generic_apb4
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  import peripheral_apb4_pkg::*;
+
+  localparam [1:0] ST_IDLE   = 2'b00;
+  localparam [1:0] ST_SETUP  = 2'b01;
+  localparam [1:0] ST_ACCESS = 2'b10;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Variables
+  //////////////////////////////////////////////////////////////////////////////
+
+  logic [1:0] state;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  assign req_ready = (state == ST_IDLE);
+
+  always_ff @(posedge PCLK or negedge PRESETn) begin
+    if (!PRESETn) begin
+      state     <= ST_IDLE;
+      PSEL      <= 1'b0;
+      PENABLE   <= 1'b0;
+      PADDR     <= '0;
+      PWDATA    <= '0;
+      PWRITE    <= 1'b0;
+      PSTRB     <= '0;
+      PPROT     <= PPROT_NORMAL;
+      rsp_valid <= 1'b0;
+      rsp_rdata <= '0;
+      rsp_err   <= 1'b0;
+    end else begin
+      rsp_valid <= 1'b0;
+
+      case (state)
+        ST_IDLE: begin
+          PSEL    <= 1'b0;
+          PENABLE <= 1'b0;
+          if (req_valid) begin
+            PSEL    <= 1'b1;
+            PENABLE <= 1'b0;
+            PADDR   <= req_addr;
+            PWDATA  <= req_wdata;
+            PWRITE  <= req_write;
+            PSTRB   <= req_write ? req_strb : '0;
+            PPROT   <= PPROT_NORMAL;
+            state   <= ST_SETUP;
+          end
+        end
+
+        ST_SETUP: begin
+          PENABLE <= 1'b1;
+          state   <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (PREADY) begin
+            PSEL      <= 1'b0;
+            PENABLE   <= 1'b0;
+            rsp_valid <= 1'b1;
+            rsp_rdata <= PRDATA;
+            rsp_err   <= PSLVERR;
+            state     <= ST_IDLE;
+          end
+        end
+
+        default: begin
+          state <= ST_IDLE;
+        end
+      endcase
+    end
+  end
+
+endmodule

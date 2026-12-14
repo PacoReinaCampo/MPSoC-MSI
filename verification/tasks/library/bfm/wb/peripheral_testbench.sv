@@ -1,0 +1,71 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                            __ _      _     _               //
+//                                           / _(_)    | |   | |              //
+//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |              //
+//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |              //
+//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |              //
+//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|              //
+//                  | |                                                       //
+//                  |_|                                                       //
+//                                                                            //
+//                                                                            //
+//              MPSoC-MSI Verification                                        //
+//              Tasks BFM Testbench                                           //
+//              WishBone B4 Bus Interface                                     //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2022-2025 by the author(s)
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+//
+////////////////////////////////////////////////////////////////////////////////
+// Author(s):
+//   Paco Reina Campo <pacoreinacampo@queenfield.tech>
+
+`include "peripheral_model.sv"
+
+module peripheral_testbench;
+  bit wb_clk_i;
+
+  always #5 wb_clk_i = ~wb_clk_i;
+
+  peripheral_design_if vif (wb_clk_i);
+
+  peripheral_design dut (
+    .wb_clk_i     (vif.wb_clk_i),
+    .wb_rst_i     (vif.wb_rst_i),
+    .req_valid(vif.req_valid),
+    .req_write(vif.req_write),
+    .req_addr (vif.req_addr),
+    .req_wdata(vif.req_wdata),
+    .req_strb (vif.req_strb),
+    .req_ready(vif.req_ready),
+    .rsp_valid(vif.rsp_valid),
+    .rsp_rdata(vif.rsp_rdata),
+    .rsp_err  (vif.rsp_err)
+  );
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars(0, peripheral_testbench);
+    vif.run();
+    $display("MPSoC-MSI tasks BFM WB PASS");
+    $finish;
+  end
+endmodule

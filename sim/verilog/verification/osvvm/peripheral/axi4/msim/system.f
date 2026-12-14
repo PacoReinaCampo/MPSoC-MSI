@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/osvvm/application/peripheral/axi4/peripheral_osvvm_design.vhd
-../../../../../../../verification/osvvm/application/peripheral/axi4/peripheral_osvvm_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/axi4/peripheral_bfm_master_axi4.vhd
+../../../../../../../rtl/vhdl/code/bfm/axi4/peripheral_bfm_slave_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_master_port_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_slave_port_axi4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_msi_interface_axi4.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/axi4/peripheral_osvvm_model.vhd
-../../../../../../../verification/osvvm/library/peripheral/axi4/peripheral_osvvm_model_pkg.vhd
+../../../../../../../verification/osvvm/application/peripheral/axi4/peripheral_design.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/axi4/peripheral_osvvm_testbench.vhd
+../../../../../../../verification/osvvm/library/peripheral/axi4/peripheral_model.vhd
+
+../../../../../../../verification/osvvm/library/peripheral/axi4/peripheral_testbench.vhd

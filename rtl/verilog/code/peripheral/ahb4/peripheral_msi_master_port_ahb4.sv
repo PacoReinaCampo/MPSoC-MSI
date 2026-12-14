@@ -38,8 +38,6 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_ahb4_pkg::*;
-
 module peripheral_msi_master_port_ahb4 #(
   parameter PLEN    = 64,
   parameter XLEN    = 64,
@@ -95,7 +93,9 @@ module peripheral_msi_master_port_ahb4 #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam SLAVES_BITS = $clog2(SLAVES);
+  import peripheral_ahb4_pkg::*;
+
+  localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
@@ -107,14 +107,14 @@ module peripheral_msi_master_port_ahb4 #(
     ACCESS_GRANTED
   } access_state;
 
-  logic no_access, access_pending, access_granted;
+  logic access_pending, access_granted;
 
   logic [SLAVES     -1:0] current_HSEL, pending_HSEL;
 
   logic local_HREADYOUT;
 
   logic mux_sel;
-  logic [SLAVES_BITS-1:0] slave_sel, slaves2int;
+  logic [SLAVES_BITS-1:0] slave_sel;
 
   logic [            3:0] burst_cnt;
 
@@ -124,25 +124,22 @@ module peripheral_msi_master_port_ahb4 #(
   logic [            1:0] regHTRANS;
   logic                   regHWRITE;
   logic [            2:0] regHSIZE;
-  logic [            3:0] regHBURST;
+  logic [            2:0] regHBURST;
   logic [            3:0] regHPROT;
   logic                   regHMASTLOCK;
 
   genvar s;
 
   //////////////////////////////////////////////////////////////////////////////
-  // Tasks
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function integer onehot2int;
-    input [SLAVES-1:0] onehot;
-
-    for (onehot2int = -1; |onehot; onehot2int++) begin
-      onehot = onehot >> 1;
+  function automatic logic [SLAVES_BITS-1:0] onehot2int(input logic [SLAVES-1:0] onehot);
+    onehot2int = '0;
+    for (int i = 0; i < SLAVES; i++) begin
+      if (onehot[i]) begin
+        onehot2int = SLAVES_BITS'(i);
+      end
     end
   endfunction  // onehot2int
 
@@ -218,30 +215,34 @@ module peripheral_msi_master_port_ahb4 #(
             access_state <= ACCESS_PENDING;
           end
         end
+        default: begin
+          access_state <= NO_ACCESS;
+        end
       endcase
     end
   end
 
-  assign no_access      = access_state == NO_ACCESS;
   assign access_pending = access_state == ACCESS_PENDING;
   assign access_granted = access_state == ACCESS_GRANTED;
 
   // Generate burst counter
-  always @(posedge HCLK) begin
-    if (mst_HREADY) begin
+  always @(posedge HCLK, negedge HRESETn) begin
+    if (!HRESETn) begin
+      burst_cnt <= 4'd0;
+    end else if (mst_HREADY) begin
       if (mst_HTRANS == HTRANS_NONSEQ) begin
         case (mst_HBURST)
-          HBURST_WRAP4:  burst_cnt <= 'd2;
-          HBURST_INCR4:  burst_cnt <= 'd2;
-          HBURST_WRAP8:  burst_cnt <= 'd6;
-          HBURST_INCR8:  burst_cnt <= 'd6;
-          HBURST_WRAP16: burst_cnt <= 'd14;
-          HBURST_INCR16: burst_cnt <= 'd14;
-          default:       burst_cnt <= 'd0;
+          HBURST_WRAP4:  burst_cnt <= 4'd2;
+          HBURST_INCR4:  burst_cnt <= 4'd2;
+          HBURST_WRAP8:  burst_cnt <= 4'd6;
+          HBURST_INCR8:  burst_cnt <= 4'd6;
+          HBURST_WRAP16: burst_cnt <= 4'd14;
+          HBURST_INCR16: burst_cnt <= 4'd14;
+          default:       burst_cnt <= 4'd0;
         endcase
+      end else if (mst_HTRANS == HTRANS_SEQ && burst_cnt != 4'd0) begin
+        burst_cnt <= burst_cnt - 4'd1;
       end
-    end else begin
-      burst_cnt <= burst_cnt - 'h1;
     end
   end
 
@@ -251,6 +252,7 @@ module peripheral_msi_master_port_ahb4 #(
       NO_ACCESS:      can_switch = ~|(current_HSEL & master_granted);
       ACCESS_PENDING: can_switch = ~|(pending_HSEL & master_granted);
       ACCESS_GRANTED: can_switch = ~mst_HSEL | (mst_HSEL & ~mst_HMASTLOCK & mst_HREADY & ((mst_HTRANS == HTRANS_IDLE) | (mst_HTRANS == HTRANS_NONSEQ & mst_HBURST == HBURST_SINGLE) | (mst_HTRANS == HTRANS_SEQ & mst_HBURST != HBURST_INCR & ~|burst_cnt)));
+      default:        can_switch = 1'b0;
     endcase
   end
 

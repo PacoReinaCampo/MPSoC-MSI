@@ -42,10 +42,13 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/types/application/bfm/wb/peripheral_types_design.vhd
-../../../../../../../validation/types/application/bfm/wb/peripheral_types_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/wb/peripheral_wb_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_master_wb.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_slave_wb.vhd
 
-../../../../../../../validation/types/library/bfm/wb/peripheral_types_model.vhd
-../../../../../../../validation/types/library/bfm/wb/peripheral_types_model_pkg.vhd
+../../../../../../../validation/types/application/bfm/wb/peripheral_design.vhd
 
-../../../../../../../validation/types/library/bfm/wb/peripheral_types_testbench.vhd
+../../../../../../../validation/types/library/bfm/wb/peripheral_model.vhd
+
+../../../../../../../validation/types/library/bfm/wb/peripheral_testbench.vhd

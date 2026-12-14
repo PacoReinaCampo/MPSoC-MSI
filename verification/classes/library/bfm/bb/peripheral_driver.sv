@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Driver Class                                      //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,46 +38,31 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_bb_pkg::*;
-
 class peripheral_driver;
-  // Interface instantiation
   virtual peripheral_design_if vif;
+  mailbox #(peripheral_transaction) generator_to_driver;
 
-  mailbox generator_to_driver;
-
-  // Transaction method instantiation
-  peripheral_transaction transaction;
-
-  // Constructor
-  function new(mailbox generator_to_driver, virtual peripheral_design_if vif);
+  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-
     this.vif = vif;
   endfunction
 
-  task run;
+  task run();
+    peripheral_transaction tr;
     forever begin
-      // Driver to the DUT      
-      generator_to_driver.get(transaction);
-
+      generator_to_driver.get(tr);
+      @(negedge vif.mclk);
+      while (vif.req_ready !== 1'b1) @(negedge vif.mclk);
+      vif.req_valid = 1'b1;
+      vif.req_write = tr.is_write;
+      vif.req_addr  = tr.addr;
+      vif.req_wdata = tr.wdata;
+      vif.req_strb  = tr.strb;
       @(posedge vif.mclk);
-      vif.addr <= 15;
-      vif.din  <= transaction.din;
-      vif.cen  <= 0;
-      vif.wen  <= 0;
-
+      @(negedge vif.mclk);
+      vif.req_valid = 1'b0;
       @(posedge vif.mclk);
-      vif.cen  <= 1;
-
-      @(posedge vif.mclk);
-      vif.addr <= 15;
-      vif.din  <= transaction.din;
-      vif.cen  <= 0;
-      vif.wen  <= 1;
-
-      @(posedge vif.mclk);
-      vif.cen  <= 1;
+      while (vif.rsp_valid !== 1'b1) @(posedge vif.mclk);
     end
   endtask
 endclass

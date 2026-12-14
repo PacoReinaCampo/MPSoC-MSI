@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Design Wrapper                                    //
+//              TileLink TL-UL Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,169 +38,168 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_axi4_pkg::*;
+module peripheral_design #(
+  parameter PLEN      = 32,
+  parameter XLEN      = 32,
+  parameter TL_SRCW   = 8,
+  parameter TL_SINKW  = 1,
+  parameter TL_SZW    = 3,
+  parameter MEM_DEPTH = 256
+) (
+  input  logic              clk,
+  input  logic              rst,
 
-module peripheral_design (
-
-  // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
-
-  // Write Address Channel
-  input  wire [ 3:0] awid,     // Address Write ID
-  input  wire [31:0] awadr,    // Write Address
-  input  wire [ 3:0] awlen,    // Burst Length
-  input  wire [ 2:0] awsize,   // Burst Size
-  input  wire [ 1:0] awburst,  // Burst Type
-  input  wire [ 1:0] awlock,   // Lock Type
-  input  wire [ 3:0] awcache,  // Cache Type
-  input  wire [ 2:0] awprot,   // Protection Type
-  input  wire        awvalid,  // Write Address Valid
-  output reg         awready,  // Write Address Ready
-
-  // Write Data Channel
-  input  wire [ 3:0] wid,     // Write ID
-  input  wire [31:0] wrdata,  // Write Data
-  input  wire [ 3:0] wstrb,   // Write Strobes
-  input  wire        wlast,   // Write Last
-  input  wire        wvalid,  // Write Valid
-  output reg         wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  input  wire [ 3:0] arid,     // Read Address ID
-  input  wire [31:0] araddr,   // Read Address
-  input  wire [ 3:0] arlen,    // Burst Length
-  input  wire [ 2:0] arsize,   // Burst Size
-  input  wire [ 1:0] arlock,   // Lock Type
-  input  wire [ 3:0] arcache,  // Cache Type
-  input  wire [ 2:0] arprot,   // Protection Type
-  input  wire        arvalid,  // Read Address Valid
-  output reg         arready,  // Read Address Ready
-
-  // Read Data Channel
-  output reg  [ 3:0] rid,     // Read ID
-  output reg  [31:0] rdata,   // Read Data
-  output reg  [ 1:0] rresp,   // Read Response
-  output reg         rlast,   // Read Last
-  output reg         rvalid,  // Read Valid
-  input  wire        rready   // Read Ready
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [  PLEN-1:0] req_addr,
+  input  logic [  XLEN-1:0] req_wdata,
+  input  logic [XLEN/8-1:0] req_strb,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [  XLEN-1:0] rsp_rdata,
+  output logic              rsp_err
 );
+  import peripheral_tl_pkg::*;
 
-  // Internal Signals
-  reg     [31:0] memory [0:127];
+  logic                a_valid;
+  logic                a_ready_slv;
+  logic                a_ready;
+  logic [         2:0] a_opcode;
+  logic [         2:0] a_param;
+  logic [  TL_SZW-1:0] a_size;
+  logic [ TL_SRCW-1:0] a_source;
+  logic [    PLEN-1:0] a_address;
+  logic [  XLEN/8-1:0] a_mask;
+  logic [    XLEN-1:0] a_data;
+  logic                a_corrupt;
 
-  // Write Address Channel
-  reg     [31:0] write_address;
-  reg     [ 2:0] write_size;
+  logic                d_valid_slv;
+  logic                d_valid;
+  logic                d_ready;
+  logic [         2:0] d_opcode_slv;
+  logic [         2:0] d_opcode;
+  logic [         1:0] d_param_slv;
+  logic [         1:0] d_param;
+  logic [  TL_SZW-1:0] d_size_slv;
+  logic [  TL_SZW-1:0] d_size;
+  logic [ TL_SRCW-1:0] d_source_slv;
+  logic [ TL_SRCW-1:0] d_source;
+  logic [TL_SINKW-1:0] d_sink_slv;
+  logic [TL_SINKW-1:0] d_sink;
+  logic                d_denied_slv;
+  logic                d_denied;
+  logic [    XLEN-1:0] d_data_slv;
+  logic [    XLEN-1:0] d_data;
+  logic                d_corrupt_slv;
+  logic                d_corrupt;
 
-  always @(posedge aclk)
-    if (~aresetn) begin
-      write_address <= 0;
-      awready       <= 1;
-      write_size    <= 0;
+  logic                addr_oob;
+  logic                oob_valid_q;
+  logic [         2:0] oob_opcode_q;
+  logic [  TL_SZW-1:0] oob_size_q;
+  logic [ TL_SRCW-1:0] oob_source_q;
+
+  assign addr_oob  = (a_address[PLEN-1:10] != '0);
+  assign a_ready   = addr_oob ? !oob_valid_q : a_ready_slv;
+  assign d_valid   = oob_valid_q ? 1'b1 : d_valid_slv;
+  assign d_opcode  = oob_valid_q ? oob_opcode_q : d_opcode_slv;
+  assign d_param   = oob_valid_q ? 2'd0 : d_param_slv;
+  assign d_size    = oob_valid_q ? oob_size_q : d_size_slv;
+  assign d_source  = oob_valid_q ? oob_source_q : d_source_slv;
+  assign d_sink    = oob_valid_q ? '0 : d_sink_slv;
+  assign d_denied  = oob_valid_q ? 1'b1 : d_denied_slv;
+  assign d_data    = oob_valid_q ? '0 : d_data_slv;
+  assign d_corrupt = oob_valid_q ? 1'b0 : d_corrupt_slv;
+
+  always_ff @(posedge clk or posedge rst) begin
+    if (rst) begin
+      oob_valid_q  <= 1'b0;
+      oob_opcode_q <= TL_D_ACCESSACK;
+      oob_size_q   <= '0;
+      oob_source_q <= '0;
     end else begin
-      if (awvalid) begin
-        write_address <= {2'b00, awadr[31:2]};
-        awready       <= 1;
-      end else begin
-        awready <= 0;
+      if (oob_valid_q && d_ready) begin
+        oob_valid_q <= 1'b0;
       end
-    end
-
-  // Write Burst Counting
-  always @(posedge aclk)
-    if (~aresetn) begin
-      write_size <= 0;
-    end else begin
-      if (awvalid) begin
-        write_size <= awsize;
+      if (a_valid && addr_oob && !oob_valid_q) begin
+        oob_valid_q  <= 1'b1;
+        oob_opcode_q <= (a_opcode == TL_A_GET) ? TL_D_ACCESSACKDATA : TL_D_ACCESSACK;
+        oob_size_q   <= a_size;
+        oob_source_q <= a_source;
       end
-    end
-
-  // Write Data Channel
-  reg [31:0] write_data;
-  reg [ 3:0] write_strobe;
-  always @(posedge aclk)
-    if (~aresetn) begin
-      write_data   <= 0;
-      wready       <= 1;
-      write_strobe <= 0;
-    end else begin
-      if (wvalid) begin
-        write_data   <= wrdata;
-        wready       <= 1;
-        write_strobe <= wstrb;
-      end else begin
-        wready <= 0;
-      end
-    end
-
-  // Write Response Channel
-  always @(posedge aclk)
-    if (~aresetn) begin
-      bid    <= 0;
-      bresp  <= AXI_RESPONSE_OKAY;
-      bvalid <= 0;
-    end else begin
-      if (bready & wlast) begin
-        bvalid <= 1;
-      end else begin
-        bvalid <= 0;
-      end
-    end
-
-  // Read Address Channel
-  reg [31:0] read_address;
-  always @(posedge aclk)
-    if (~aresetn) begin
-      read_address <= 0;
-      arready      <= 0;
-    end else begin
-      if (arvalid) begin
-        read_address <= {2'b00, araddr[31:2]};
-        arready      <= 1;
-      end else begin
-        arready <= 0;
-      end
-    end
-
-  // Read Data Channel
-  always @(posedge aclk)
-    if (~aresetn) begin
-      rdata  <= 0;
-      rvalid <= 0;
-      rresp  <= AXI_RESPONSE_OKAY;
-      rlast  <= 0;
-    end else begin
-      if (rready) begin
-        rdata  <= memory[read_address];
-        rvalid <= 1;
-      end else begin
-        rdata  <= 0;
-        rvalid <= 0;
-      end
-    end
-
-  // Memory Operations
-
-  // Memory Write
-  always @(posedge aclk) begin
-    if (wready) begin
-      case (write_strobe)
-        4'b0001: memory[write_address] <= {memory[write_address][31:8], write_data[7:0]};
-        4'b0010: memory[write_address] <= {memory[write_address][31:16], write_data[15:8], memory[write_address][7:0]};
-        4'b0100: memory[write_address] <= {memory[write_address][31:24], write_data[23:16], memory[write_address][15:0]};
-        4'b1000: memory[write_address] <= {write_data[31:24], memory[write_address][23:0]};
-        4'b0011: memory[write_address] <= {write_data[31:16], memory[write_address][15:0]};
-        4'b1100: memory[write_address] <= {memory[write_address][31:16], write_data[15:0]};
-        4'b1111: memory[write_address] <= write_data[31:0];
-      endcase
     end
   end
-endmodule  // peripheral_design
+
+  peripheral_bfm_master_tl #(
+    .PLEN    (PLEN),
+    .XLEN    (XLEN),
+    .TL_SRCW (TL_SRCW),
+    .TL_SINKW(TL_SINKW),
+    .TL_SZW  (TL_SZW)
+  ) u_bfm_master (
+    .rst       (rst),
+    .clk       (clk),
+    .req_valid (req_valid),
+    .req_write (req_write),
+    .req_source({TL_SRCW{1'b0}}),
+    .req_addr  (req_addr),
+    .req_wdata (req_wdata),
+    .req_mask  (req_strb),
+    .req_ready (req_ready),
+    .rsp_valid (rsp_valid),
+    .rsp_rdata (rsp_rdata),
+    .rsp_err   (rsp_err),
+    .a_valid   (a_valid),
+    .a_ready   (a_ready),
+    .a_opcode  (a_opcode),
+    .a_param   (a_param),
+    .a_size    (a_size),
+    .a_source  (a_source),
+    .a_address (a_address),
+    .a_mask    (a_mask),
+    .a_data    (a_data),
+    .a_corrupt (a_corrupt),
+    .d_valid   (d_valid),
+    .d_ready   (d_ready),
+    .d_opcode  (d_opcode),
+    .d_param   (d_param),
+    .d_size    (d_size),
+    .d_source  (d_source),
+    .d_sink    (d_sink),
+    .d_denied  (d_denied),
+    .d_data    (d_data),
+    .d_corrupt (d_corrupt)
+  );
+
+  peripheral_bfm_slave_tl #(
+    .PLEN     (PLEN),
+    .XLEN     (XLEN),
+    .TL_SRCW  (TL_SRCW),
+    .TL_SINKW (TL_SINKW),
+    .TL_SZW   (TL_SZW),
+    .MEM_DEPTH(MEM_DEPTH)
+  ) u_bfm_slave (
+    .rst      (rst),
+    .clk      (clk),
+    .a_valid  (a_valid && !addr_oob),
+    .a_ready  (a_ready_slv),
+    .a_opcode (a_opcode),
+    .a_param  (a_param),
+    .a_size   (a_size),
+    .a_source (a_source),
+    .a_address(a_address),
+    .a_mask   (a_mask),
+    .a_data   (a_data),
+    .a_corrupt(a_corrupt),
+    .d_valid  (d_valid_slv),
+    .d_ready  (d_ready && !oob_valid_q),
+    .d_opcode (d_opcode_slv),
+    .d_param  (d_param_slv),
+    .d_size   (d_size_slv),
+    .d_source (d_source_slv),
+    .d_sink   (d_sink_slv),
+    .d_denied (d_denied_slv),
+    .d_data   (d_data_slv),
+    .d_corrupt(d_corrupt_slv)
+  );
+endmodule

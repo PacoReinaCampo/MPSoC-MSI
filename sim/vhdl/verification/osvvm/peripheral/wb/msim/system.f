@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/osvvm/application/peripheral/wb/peripheral_osvvm_design.vhd
-../../../../../../../verification/osvvm/application/peripheral/wb/peripheral_osvvm_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/wb/peripheral_wb_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_master_wb.vhd
+../../../../../../../rtl/vhdl/code/bfm/wb/peripheral_bfm_slave_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_master_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_slave_port_wb.vhd
+../../../../../../../rtl/vhdl/code/peripheral/wb/peripheral_msi_interface_wb.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/wb/peripheral_osvvm_model.vhd
-../../../../../../../verification/osvvm/library/peripheral/wb/peripheral_osvvm_model_pkg.vhd
+../../../../../../../verification/osvvm/application/peripheral/wb/peripheral_design.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/wb/peripheral_osvvm_testbench.vhd
+../../../../../../../verification/osvvm/library/peripheral/wb/peripheral_model.vhd
+
+../../../../../../../verification/osvvm/library/peripheral/wb/peripheral_testbench.vhd

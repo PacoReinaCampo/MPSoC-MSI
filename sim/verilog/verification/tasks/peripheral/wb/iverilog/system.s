@@ -42,27 +42,14 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../verification/tasks/library/peripheral/wb
+
 ../../../../../../../rtl/verilog/code/pkg/peripheral/wb/peripheral_wb_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/wb/peripheral_bfm_master_wb.sv
+../../../../../../../rtl/verilog/code/bfm/wb/peripheral_bfm_slave_wb.sv
+../../../../../../../rtl/verilog/code/peripheral/wb/peripheral_msi_master_port_wb.sv
+../../../../../../../rtl/verilog/code/peripheral/wb/peripheral_msi_slave_port_wb.sv
+../../../../../../../rtl/verilog/code/peripheral/wb/peripheral_msi_interface_wb.sv
 
-../../../../../../../verification/tasks/library/bfm/wb/peripheral_bfm_master_wb.sv
-../../../../../../../verification/tasks/library/bfm/wb/peripheral_bfm_memory_wb.sv
-../../../../../../../verification/tasks/library/bfm/wb/peripheral_bfm_slave_wb.sv
-../../../../../../../verification/tasks/library/bfm/wb/peripheral_bfm_transactor_wb.sv
-
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_msi_testbench.sv
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_tap_generator.sv
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_utils_testbench.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_arbiter_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_cdc_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_mux_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_upsizer_wb.sv
-
-../../../../../../../rtl/verilog/code/peripheral/wb/arbiter/peripheral_msi_arbiter.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/cdc/peripheral_msi_cc561_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/cdc/peripheral_msi_cdc_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/cdc/peripheral_msi_sync2_pgen_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/main/peripheral_msi_arbiter_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/main/peripheral_msi_data_resize_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/main/peripheral_msi_interface_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/main/peripheral_msi_mux_wb.sv
-../../../../../../../rtl/verilog/code/peripheral/wb/main/peripheral_msi_upsizer_wb.sv
+../../../../../../../verification/tasks/application/peripheral/wb/peripheral_design.sv
+../../../../../../../verification/tasks/library/peripheral/wb/peripheral_testbench.sv

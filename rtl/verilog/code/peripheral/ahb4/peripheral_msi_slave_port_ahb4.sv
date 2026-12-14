@@ -88,45 +88,42 @@ module peripheral_msi_slave_port_ahb4 #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam MASTER_BITS = $clog2(MASTERS);
+  localparam MASTER_BITS = MASTERS > 1 ? $clog2(MASTERS) : 1;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
   logic [            2:0]              requested_priority_lvl;  // requested priority level
-  logic [MASTERS    -1:0]              priority_masters;  // all masters at this priority level
+  logic [MASTERS    -1:0]              priority_masters;        // all masters at this priority level
 
-  logic [MASTERS    -1:0]              pending_master;  // next master waiting to be served
-  logic [MASTERS    -1:0]              last_granted_master;  // for requested priority level
-  logic [            2:0][MASTERS-1:0] last_granted_masters;  // per priority level, for round-robin
+  logic [MASTERS    -1:0]              pending_master;          // next master waiting to be served
+  logic [MASTERS    -1:0]              last_granted_master;     // for requested priority level
+  logic [            7:0][MASTERS-1:0] last_granted_masters;    // per priority level, for round-robin
 
-  logic [MASTER_BITS-1:0]              granted_master_idx;  // granted master as index
-  logic [MASTER_BITS-1:0]              granted_master_idx_dly;  // deleayed granted master index (for HWDATA)
+  logic [MASTER_BITS-1:0]              granted_master_idx;      // granted master as index
+  logic [MASTER_BITS-1:0]              granted_master_idx_dly;  // delayed granted master index (for HWDATA)
 
-  logic                                can_switch_master;  // Slave may switch to a new master
-
-  genvar m;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Tasks
-  //////////////////////////////////////////////////////////////////////////////
+  logic                                can_switch_master;       // Slave may switch to a new master
 
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function integer onehot2int;
-    input [SLAVES-1:0] onehot;
-
-    for (onehot2int = -1; |onehot; onehot2int++) begin
-      onehot = onehot >> 1;
+  function automatic logic [MASTER_BITS-1:0] onehot2int(input logic [MASTERS-1:0] onehot);
+    onehot2int = '0;
+    for (int i = 0; i < MASTERS; i++) begin
+      if (onehot[i]) begin
+        onehot2int = MASTER_BITS'(i);
+      end
     end
   endfunction  // onehot2int
 
-  function [2:0] highest_requested_priority(input [MASTERS-1:0] hsel, input [MASTERS-1:0][2:0] priorities);
-
-    highest_requested_priority = 0;
+  function automatic logic [2:0] highest_requested_priority(
+    input logic [MASTERS-1:0]      hsel,
+    input logic [MASTERS-1:0][2:0] priorities
+  );
+    highest_requested_priority = 3'd0;
     for (int n = 0; n < MASTERS; n++) begin
       if (hsel[n] && priorities[n] > highest_requested_priority) begin
         highest_requested_priority = priorities[n];
@@ -134,34 +131,34 @@ module peripheral_msi_slave_port_ahb4 #(
     end
   endfunction  // highest_requested_priority
 
-  function [MASTERS-1:0] requesters;
-    input [MASTERS-1:0] hsel;
-    input [MASTERS-1:0][2:0] priorities;
-    input [2:0] priority_select;
-
+  function automatic logic [MASTERS-1:0] requesters(
+    input logic [MASTERS-1:0]      hsel,
+    input logic [MASTERS-1:0][2:0] priorities,
+    input logic [        2:0]      priority_select
+  );
     for (int n = 0; n < MASTERS; n++) begin
       requesters[n] = (priorities[n] == priority_select) & hsel[n];
     end
   endfunction  // requesters
 
-  function [MASTERS-1:0] nxt_master;
-    input [MASTERS-1:0] pending_masters;  // pending masters for the requesed priority level
-    input [MASTERS-1:0] last_master;  // last granted master for the priority level
-    input [MASTERS-1:0] current_master;  // current granted master (indpendent of priority level)
-
-    integer                 offset;
-    logic   [MASTERS*2-1:0] sr;
+  function automatic logic [MASTERS-1:0] nxt_master(
+    input logic [MASTERS-1:0] pending_masters,  // pending masters for the requested priority level
+    input logic [MASTERS-1:0] last_master,      // last granted master for the priority level
+    input logic [MASTERS-1:0] current_master    // current granted master (independent of priority level)
+  );
+    int                   offset;
+    logic [MASTERS*2-1:0] sr;
 
     // default value, don't switch if not needed
     nxt_master = current_master;
 
     // implement round-robin
-    offset     = onehot2int(last_master) + 1;
+    offset     = int'(onehot2int(last_master)) + 1;
 
     sr         = {pending_masters, pending_masters};
     for (int n = 0; n < MASTERS; n++) begin
       if (sr[n + offset]) begin
-        return (1 << ((n + offset) % MASTERS));
+        return (MASTERS'(1) << ((n + offset) % MASTERS));
       end
     end
   endfunction
@@ -205,9 +202,9 @@ module peripheral_msi_slave_port_ahb4 #(
   // store current master (for this priority level)
   always @(posedge HCLK, negedge HRESETn) begin
     if (!HRESETn) begin
-      last_granted_masters <= 'h1;
-      // end else if (!slv_HSEL) begin
-      //   last_granted_masters[requested_priority_lvl] <= pending_master;
+      for (int p = 0; p < 8; p++) begin
+        last_granted_masters[p] <= MASTERS'(1);
+      end
     end else if (slv_HREADY) begin
       if (can_switch_master) begin
         last_granted_masters[requested_priority_lvl] <= pending_master;

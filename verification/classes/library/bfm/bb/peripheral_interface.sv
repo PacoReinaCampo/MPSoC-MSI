@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MSI Verification                                        //
+//              Classes BFM Interface                                         //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,22 +38,17 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_bb_pkg::*;
-
 interface peripheral_design_if (
   input logic mclk
 );
-
-  logic          rst;  // RAM reset
-
-  logic [AW-1:0] addr;  // RAM address
-  logic [DW-1:0] dout;  // RAM data output
-  logic [DW-1:0] din;   // RAM data input
-  logic          cen;   // RAM chip enable (low active)
-  logic [   1:0] wen;   // RAM write enable (low active)
-
-  // clocking driver_cb @(posedge CLK);
-  //   default input #1 output #1;
-  // endclocking
-
+  logic        puc_rst;
+  logic        req_valid;
+  logic        req_write;
+  logic [31:0] req_addr;
+  logic [31:0] req_wdata;
+  logic [ 3:0] req_strb;
+  logic        req_ready;
+  logic        rsp_valid;
+  logic [31:0] rsp_rdata;
+  logic        rsp_err;
 endinterface

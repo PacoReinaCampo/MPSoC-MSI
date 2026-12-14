@@ -42,10 +42,18 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
++incdir+../../../../../../../validation/uvm/library/peripheral/axi4
 +incdir+../../../../../../../validation/uvm/src
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+../../../../../../../validation/uvm/src/uvm_pkg.sv
 
-../../../../../../../validation/uvm/library/peripheral/axi4/peripheral_uvm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_master_axi4.sv
+../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_slave_axi4.sv
+../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_master_port_axi4.sv
+../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_slave_port_axi4.sv
+../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_interface_axi4.sv
 
 ../../../../../../../validation/uvm/application/peripheral/axi4/peripheral_design.sv
+../../../../../../../validation/uvm/library/peripheral/axi4/peripheral_testbench.sv

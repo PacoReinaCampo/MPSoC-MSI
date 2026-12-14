@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_osvvm_design.vhd
-../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_osvvm_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/apb4/peripheral_apb4_pkg.vhd
+../../../../../../../rtl/vhdl/code/bfm/apb4/peripheral_bfm_master_apb4.vhd
+../../../../../../../rtl/vhdl/code/bfm/apb4/peripheral_bfm_slave_apb4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_msi_master_port_apb4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_msi_slave_port_apb4.vhd
+../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_msi_interface_apb4.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_model.vhd
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_model_pkg.vhd
+../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_design.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_testbench.vhd
+../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_model.vhd
+
+../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_testbench.vhd

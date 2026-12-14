@@ -1,74 +1,127 @@
-import peripheral_apb4_pkg::*;
+////////////////////////////////////////////////////////////////////////////////
+//                                            __ _      _     _               //
+//                                           / _(_)    | |   | |              //
+//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |              //
+//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |              //
+//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |              //
+//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|              //
+//                  | |                                                       //
+//                  |_|                                                       //
+//                                                                            //
+//                                                                            //
+//              MPSoC-MSI Verification                                        //
+//              UVM BFM Design Wrapper                                        //
+//              AMBA4 APB4 Bus Interface                                      //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2022-2025 by the author(s)
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+//
+////////////////////////////////////////////////////////////////////////////////
+// Author(s):
+//   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_design (
-  input pclk,
-  input presetn,
+module peripheral_design #(
+  parameter PLEN      = 32,
+  parameter XLEN      = 32,
+  parameter MEM_DEPTH = 256
+) (
+  input  logic              PCLK,
+  input  logic              PRESETn,
 
-  input      [PADDR_SIZE-1:0] paddr,
-  input      [           1:0] pstrb,
-  input                       pwrite,
-  output reg                  pready,
-  input                       psel,
-  input      [PDATA_SIZE-1:0] pwdata,
-  output reg [PDATA_SIZE-1:0] prdata,
-  input                       penable,
-  output reg                  pslverr
+  input  logic              req_valid,
+  input  logic              req_write,
+  input  logic [  PLEN-1:0] req_addr,
+  input  logic [  XLEN-1:0] req_wdata,
+  input  logic [XLEN/8-1:0] req_strb,
+  output logic              req_ready,
+  output logic              rsp_valid,
+  output logic [  XLEN-1:0] rsp_rdata,
+  output logic              rsp_err
 );
+  import peripheral_apb4_pkg::*;
 
-  // Memory Declaration
-  reg [PDATA_SIZE-1:0] memory [31:0];
+  logic              PSEL;
+  logic              PENABLE;
+  logic [  PLEN-1:0] PADDR;
+  logic [  XLEN-1:0] PWDATA;
+  logic [  XLEN-1:0] PRDATA_slv;
+  logic [  XLEN-1:0] PRDATA;
+  logic              PWRITE;
+  logic [XLEN/8-1:0] PSTRB;
+  logic [       2:0] PPROT;
+  logic              PREADY_slv;
+  logic              PREADY;
+  logic              PSLVERR_slv;
+  logic              PSLVERR;
 
-  // State Declaration Communication
-  parameter [1:0] IDLE   = 2'b00;
-  parameter [1:0] SETUP  = 2'b01;
-  parameter [1:0] ACCESS = 2'b10;
+  logic              addr_oob;
 
-  //state declaration of present and next 
-  reg [1:0] present_state;
-  reg [1:0] next_state;
+  assign addr_oob = (PADDR[PLEN-1:10] != '0);
+  assign PREADY   = addr_oob ? 1'b1 : PREADY_slv;
+  assign PSLVERR  = addr_oob ? PRESP_SLVERR : PSLVERR_slv;
+  assign PRDATA   = addr_oob ? '0 : PRDATA_slv;
 
-  always @(posedge pclk) begin
-    if (presetn) begin
-      present_state <= IDLE;
-    end else begin
-      present_state <= next_state;
-    end
-  end
+  peripheral_bfm_master_apb4 #(
+    .PLEN(PLEN),
+    .XLEN(XLEN)
+  ) u_bfm_master (
+    .PRESETn  (PRESETn),
+    .PCLK     (PCLK),
+    .req_valid(req_valid),
+    .req_write(req_write),
+    .req_addr (req_addr),
+    .req_wdata(req_wdata),
+    .req_strb (req_strb),
+    .req_ready(req_ready),
+    .rsp_valid(rsp_valid),
+    .rsp_rdata(rsp_rdata),
+    .rsp_err  (rsp_err),
+    .PSEL     (PSEL),
+    .PENABLE  (PENABLE),
+    .PADDR    (PADDR),
+    .PWDATA   (PWDATA),
+    .PRDATA   (PRDATA),
+    .PWRITE   (PWRITE),
+    .PSTRB    (PSTRB),
+    .PPROT    (PPROT),
+    .PREADY   (PREADY),
+    .PSLVERR  (PSLVERR)
+  );
 
-  always @(*) begin
-    // next_state = present_state;
-    case (present_state)
-      IDLE: begin
-        if (psel & !penable) begin
-          next_state = SETUP;
-        end
-        pready = 0;
-      end
-
-      SETUP: begin
-        if (!penable | !psel) begin
-          next_state = IDLE;
-        end else begin
-          if (pwrite == 1) begin
-            memory[paddr] = pwdata;
-            pready        = 1;
-            pslverr       = 0;
-          end else begin
-            prdata  = memory[paddr];
-            pready  = 1;
-            pslverr = 0;
-          end
-
-          next_state = ACCESS;
-        end
-      end
-
-      ACCESS: begin
-        if (!penable | !psel) begin
-          pready     = 0;
-          next_state = IDLE;
-        end
-      end
-    endcase
-  end
+  peripheral_bfm_slave_apb4 #(
+    .PLEN     (PLEN),
+    .XLEN     (XLEN),
+    .MEM_DEPTH(MEM_DEPTH)
+  ) u_bfm_slave (
+    .PRESETn(PRESETn),
+    .PCLK   (PCLK),
+    .PSEL   (PSEL && !addr_oob),
+    .PENABLE(PENABLE),
+    .PADDR  (PADDR),
+    .PWDATA (PWDATA),
+    .PRDATA (PRDATA_slv),
+    .PWRITE (PWRITE),
+    .PSTRB  (PSTRB),
+    .PPROT  (PPROT),
+    .PREADY (PREADY_slv),
+    .PSLVERR(PSLVERR_slv)
+  );
 endmodule
