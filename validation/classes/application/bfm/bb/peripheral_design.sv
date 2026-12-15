@@ -39,9 +39,10 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_design #(
-  parameter PLEN      = 32,
-  parameter XLEN      = 32,
-  parameter MEM_DEPTH = 256
+  parameter        PLEN      = peripheral_bb_pkg::BB_ADDR_WIDTH,
+  parameter        XLEN      = peripheral_bb_pkg::BB_DATA_WIDTH,
+  parameter        MEM_DEPTH = 4,
+  parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR
 ) (
   input  logic              mclk,
   input  logic              puc_rst,
@@ -53,25 +54,17 @@ module peripheral_design #(
   input  logic [XLEN/8-1:0] req_strb,
   output logic              req_ready,
   output logic              rsp_valid,
-  output logic [  XLEN-1:0] rsp_rdata,
-  output logic              rsp_err
+  output logic [  XLEN-1:0] rsp_rdata
 );
-  import peripheral_bb_pkg::*;
-
   logic [  PLEN-1:0] per_addr;
   logic              per_en;
   logic [XLEN/8-1:0] per_we;
   logic [  XLEN-1:0] per_din;
-  logic [  XLEN-1:0] per_dout_slv;
   logic [  XLEN-1:0] per_dout;
-  logic              per_ready;
-  logic              per_error;
-  logic              addr_oob;
+  logic              reg_sel;
 
-  assign addr_oob  = (per_addr[PLEN-1:10] != '0);
-  assign per_ready = 1'b1;
-  assign per_error = (per_en && addr_oob) ? BB_RESP_ERROR : BB_RESP_OKAY;
-  assign per_dout  = addr_oob ? '0 : per_dout_slv;
+  // BackBone Bus address decode: 4 x 16-bit registers at BASE_ADDR..BASE_ADDR+6
+  assign reg_sel = per_en & (per_addr[PLEN-1:2] == BASE_ADDR[14:3]);
 
   peripheral_bfm_master_bb #(
     .PLEN(PLEN),
@@ -87,14 +80,11 @@ module peripheral_design #(
     .req_ready(req_ready),
     .rsp_valid(rsp_valid),
     .rsp_rdata(rsp_rdata),
-    .rsp_err  (rsp_err),
     .per_addr (per_addr),
     .per_en   (per_en),
     .per_we   (per_we),
     .per_din  (per_din),
-    .per_dout (per_dout),
-    .per_ready(per_ready),
-    .per_error(per_error)
+    .per_dout (per_dout)
   );
 
   peripheral_bfm_slave_bb #(
@@ -105,9 +95,9 @@ module peripheral_design #(
     .puc_rst (puc_rst),
     .mclk    (mclk),
     .per_addr(per_addr),
-    .per_en  (per_en && !addr_oob),
+    .per_en  (reg_sel),
     .per_we  (per_we),
     .per_din (per_din),
-    .per_dout(per_dout_slv)
+    .per_dout(per_dout)
   );
 endmodule

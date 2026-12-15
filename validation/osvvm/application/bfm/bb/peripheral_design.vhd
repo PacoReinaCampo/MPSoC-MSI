@@ -41,23 +41,27 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
 use work.peripheral_bb_pkg.all;
 
 package peripheral_osvvm_design_pkg is
   component peripheral_osvvm_design is
+    generic (
+      PLEN      : integer := BB_ADDR_WIDTH;
+      XLEN      : integer := BB_DATA_WIDTH;
+      MEM_DEPTH : integer := 4;
+      BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+    );
     port (
-    mclk     : in  std_logic;
-    puc_rst     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      mclk      : in  std_logic;
+      puc_rst   : in  std_logic;
+      req_valid : in  std_logic;
+      req_write : in  std_logic;
+      req_addr  : in  std_logic_vector(PLEN-1 downto 0);
+      req_wdata : in  std_logic_vector(XLEN-1 downto 0);
+      req_strb  : in  std_logic_vector(XLEN/8-1 downto 0);
+      req_ready : out std_logic;
+      rsp_valid : out std_logic;
+      rsp_rdata : out std_logic_vector(XLEN-1 downto 0)
     );
   end component peripheral_osvvm_design;
 end package peripheral_osvvm_design_pkg;
@@ -65,45 +69,42 @@ end package peripheral_osvvm_design_pkg;
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_osvvm_design is
+  generic (
+    PLEN      : integer := BB_ADDR_WIDTH;
+    XLEN      : integer := BB_DATA_WIDTH;
+    MEM_DEPTH : integer := 4;
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    mclk     : in  std_logic;
-    puc_rst     : in  std_logic;
+    mclk      : in  std_logic;
+    puc_rst   : in  std_logic;
     req_valid : in  std_logic;
     req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
+    req_addr  : in  std_logic_vector(PLEN-1 downto 0);
+    req_wdata : in  std_logic_vector(XLEN-1 downto 0);
+    req_strb  : in  std_logic_vector(XLEN/8-1 downto 0);
     req_ready : out std_logic;
     rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    rsp_rdata : out std_logic_vector(XLEN-1 downto 0)
   );
 end entity peripheral_osvvm_design;
 
 architecture rtl of peripheral_osvvm_design is
-  signal per_addr     : std_logic_vector(31 downto 0);
-  signal per_en       : std_logic;
-  signal per_we       : std_logic_vector(3 downto 0);
-  signal per_din      : std_logic_vector(31 downto 0);
-  signal per_dout_slv : std_logic_vector(31 downto 0);
-  signal per_dout     : std_logic_vector(31 downto 0);
-  signal per_ready    : std_logic;
-  signal per_error    : std_logic;
-  signal addr_oob     : std_logic;
-  signal per_en_slv   : std_logic;
+  signal per_addr : std_logic_vector(PLEN-1 downto 0);
+  signal per_en   : std_logic;
+  signal per_we   : std_logic_vector(XLEN/8-1 downto 0);
+  signal per_din  : std_logic_vector(XLEN-1 downto 0);
+  signal per_dout : std_logic_vector(XLEN-1 downto 0);
+  signal reg_sel  : std_logic;
 begin
-  addr_oob   <= '1' when (per_addr(31 downto 10) /= (21 downto 0 => '0')) else '0';
-  per_en_slv <= per_en and (not addr_oob);
-  per_ready  <= '1';
-  per_error  <= BB_RESP_ERROR when (per_en = '1' and addr_oob = '1') else BB_RESP_OKAY;
-  per_dout   <= (others => '0') when (addr_oob = '1') else per_dout_slv;
+  -- BackBone Bus address decode: 4 x 16-bit registers at BASE_ADDR..BASE_ADDR+6
+  reg_sel <= per_en when (per_addr(PLEN-1 downto 2) = BASE_ADDR(14 downto 3)) else '0';
 
   u_bfm_master : entity work.peripheral_bfm_master_bb
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => PLEN, XLEN => XLEN)
     port map (
       puc_rst   => puc_rst,
       mclk      => mclk,
@@ -115,25 +116,22 @@ begin
       req_ready => req_ready,
       rsp_valid => rsp_valid,
       rsp_rdata => rsp_rdata,
-      rsp_err   => rsp_err,
       per_addr  => per_addr,
       per_en    => per_en,
       per_we    => per_we,
       per_din   => per_din,
-      per_dout  => per_dout,
-      per_ready => per_ready,
-      per_error => per_error
+      per_dout  => per_dout
     );
 
   u_bfm_slave : entity work.peripheral_bfm_slave_bb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => PLEN, XLEN => XLEN, MEM_DEPTH => MEM_DEPTH)
     port map (
       puc_rst  => puc_rst,
       mclk     => mclk,
       per_addr => per_addr,
-      per_en   => per_en_slv,
+      per_en   => reg_sel,
       per_we   => per_we,
       per_din  => per_din,
-      per_dout => per_dout_slv
+      per_dout => per_dout
     );
 end architecture rtl;

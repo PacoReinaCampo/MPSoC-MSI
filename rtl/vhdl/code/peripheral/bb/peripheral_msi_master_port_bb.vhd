@@ -48,8 +48,8 @@ use work.peripheral_bb_pkg.all;
 
 entity peripheral_msi_master_port_bb is
   generic (
-    PLEN    : integer := 32;
-    XLEN    : integer := 32;
+    PLEN    : integer := 14;
+    XLEN    : integer := 16;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
     );
@@ -57,15 +57,13 @@ entity peripheral_msi_master_port_bb is
     puc_rst : in std_logic;
     mclk    : in std_logic;
 
-    -- BackBone Initiator Port
-    mst_priority  : in  std_logic_vector(2 downto 0);
-    mst_per_addr  : in  std_logic_vector(PLEN-1 downto 0);
-    mst_per_en    : in  std_logic;
-    mst_per_we    : in  std_logic_vector(XLEN/8-1 downto 0);
-    mst_per_din   : in  std_logic_vector(XLEN-1 downto 0);
-    mst_per_dout  : out std_logic_vector(XLEN-1 downto 0);
-    mst_per_ready : out std_logic;
-    mst_per_error : out std_logic;
+    -- BackBone Bus Initiator Port
+    mst_priority : in  std_logic_vector(2 downto 0);
+    mst_per_addr : in  std_logic_vector(PLEN-1 downto 0);
+    mst_per_en   : in  std_logic;
+    mst_per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
+    mst_per_din  : in  std_logic_vector(XLEN-1 downto 0);
+    mst_per_dout : out std_logic_vector(XLEN-1 downto 0);
 
     -- Crossbar Slave-facing Ports
     slvADDRmask  : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
@@ -96,7 +94,6 @@ architecture rtl of peripheral_msi_master_port_bb is
 
   signal addr_match   : std_logic_vector(SLAVES-1 downto 0);
   signal slv_per_en_s : std_logic_vector(SLAVES-1 downto 0);
-  signal any_match    : std_logic;
   signal is_granted   : std_logic;
   signal slave_sel    : std_logic_vector(SLAVES_BITS-1 downto 0);
 
@@ -128,7 +125,6 @@ begin
   end generate;
 
   slv_per_en <= slv_per_en_s;
-  any_match  <= reduce_or(addr_match);
   is_granted <= reduce_or(slv_per_en_s and master_granted);
   slave_sel  <= onehot2int(slv_per_en_s);
   can_switch <= '1';
@@ -138,8 +134,9 @@ begin
   slv_per_we   <= mst_per_we;
   slv_per_din  <= mst_per_din;
 
-  mst_per_dout  <= slv_per_dout(to_integer(unsigned(slave_sel))) when (mst_per_en = '1' and is_granted = '1') else (others => '0');
-  mst_per_ready <= (not any_match or is_granted)                 when mst_per_en = '1' else '0';
-  mst_per_error <= BB_RESP_ERROR                                 when (mst_per_en = '1' and any_match = '0') else BB_RESP_OKAY;
+  -- BackBone Bus OR-bus read mux: drives 0 when unselected, unmapped, not granted, or during write
+  mst_per_dout <= slv_per_dout(to_integer(unsigned(slave_sel)))
+                  when (mst_per_en = '1' and is_granted = '1' and reduce_or(mst_per_we) = '0')
+                  else (others => '0');
 
 end rtl;

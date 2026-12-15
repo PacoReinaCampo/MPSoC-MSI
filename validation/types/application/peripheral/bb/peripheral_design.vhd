@@ -41,21 +41,24 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
 use work.peripheral_bb_pkg.all;
 
 package peripheral_types_design_pkg is
   component peripheral_types_design is
+    generic (
+      PLEN      : integer := BB_ADDR_WIDTH;
+      XLEN      : integer := BB_DATA_WIDTH;
+      MEM_DEPTH : integer := 4;
+      BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+    );
     port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+      per_dout : out std_logic_vector(XLEN-1 downto 0);
+      mclk     : in  std_logic;
+      per_addr : in  std_logic_vector(PLEN-1 downto 0);
+      per_din  : in  std_logic_vector(XLEN-1 downto 0);
+      per_en   : in  std_logic;
+      per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
+      puc_rst  : in  std_logic
     );
   end component peripheral_types_design;
 end package peripheral_types_design_pkg;
@@ -67,16 +70,20 @@ use work.vhdl_pkg.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_types_design is
+  generic (
+    PLEN      : integer := BB_ADDR_WIDTH;
+    XLEN      : integer := BB_DATA_WIDTH;
+    MEM_DEPTH : integer := 4;
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+    per_dout : out std_logic_vector(XLEN-1 downto 0);
+    mclk     : in  std_logic;
+    per_addr : in  std_logic_vector(PLEN-1 downto 0);
+    per_din  : in  std_logic_vector(XLEN-1 downto 0);
+    per_en   : in  std_logic;
+    per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
+    puc_rst  : in  std_logic
   );
 end entity peripheral_types_design;
 
@@ -85,21 +92,23 @@ architecture rtl of peripheral_types_design is
   constant SLAVES  : integer := 2;
 
   signal mst_priority  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_per_addr  : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
+  signal mst_per_addr  : std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
   signal mst_per_en    : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_per_we    : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal mst_per_din   : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_per_dout  : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_per_ready : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_per_error : std_logic_vector(MASTERS-1 downto 0);
+  signal mst_per_we    : std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
+  signal mst_per_din   : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
+  signal mst_per_dout  : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
 
-  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_per_addr  : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
+  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
+  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
+  signal slv_per_addr  : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
   signal slv_per_en    : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_per_we    : std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-  signal slv_per_din   : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_per_dout  : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
+  signal slv_per_we    : std_logic_matrix(SLAVES-1 downto 0)(XLEN/8-1 downto 0);
+  signal slv_per_din   : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
+  signal slv_per_dout  : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
+
+  signal m1_req_ready  : std_logic;
+  signal m1_rsp_valid  : std_logic;
+  signal m1_rsp_rdata  : std_logic_vector(XLEN-1 downto 0);
 begin
   mst_priority(0) <= "111";
   mst_per_addr(0) <= per_addr;
@@ -107,13 +116,11 @@ begin
   mst_per_we(0)   <= per_we;
   mst_per_din(0)  <= per_din;
   per_dout        <= mst_per_dout(0);
-  per_ready       <= mst_per_ready(0);
-  per_error       <= mst_per_error(0);
 
   mst_priority(1) <= "001";
 
   u_mst1 : entity work.peripheral_bfm_master_bb
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => PLEN, XLEN => XLEN)
     port map (
       puc_rst   => puc_rst,
       mclk      => mclk,
@@ -122,26 +129,24 @@ begin
       req_addr  => (others => '0'),
       req_wdata => (others => '0'),
       req_strb  => (others => '0'),
-      req_ready => open,
-      rsp_valid => open,
-      rsp_rdata => open,
-      rsp_err   => open,
+      req_ready => m1_req_ready,
+      rsp_valid => m1_rsp_valid,
+      rsp_rdata => m1_rsp_rdata,
       per_addr  => mst_per_addr(1),
       per_en    => mst_per_en(1),
       per_we    => mst_per_we(1),
       per_din   => mst_per_din(1),
-      per_dout  => mst_per_dout(1),
-      per_ready => mst_per_ready(1),
-      per_error => mst_per_error(1)
+      per_dout  => mst_per_dout(1)
     );
 
-  slv_addr_base(0) <= x"00000000";
-  slv_addr_mask(0) <= x"FFFFFC00";
-  slv_addr_base(1) <= x"00000400";
-  slv_addr_mask(1) <= x"FFFFFC00";
+  -- Slave 0: BASE_ADDR(14 downto 1)..+3 (14'h00C8..14'h00CB); Slave 1: +4..+7 (14'h00CC..14'h00CF)
+  slv_addr_mask(0) <= "11111111111100";
+  slv_addr_base(0) <= BASE_ADDR(14 downto 1);
+  slv_addr_mask(1) <= "11111111111100";
+  slv_addr_base(1) <= std_logic_vector(unsigned(BASE_ADDR(14 downto 1)) + 4);
 
-  u_msi_bb : entity work.peripheral_msi_interface_bb
-    generic map (PLEN => 32, XLEN => 32, MASTERS => MASTERS, SLAVES => SLAVES)
+  u_msi : entity work.peripheral_msi_interface_bb
+    generic map (PLEN => PLEN, XLEN => XLEN, MASTERS => MASTERS, SLAVES => SLAVES)
     port map (
       puc_rst       => puc_rst,
       mclk          => mclk,
@@ -151,8 +156,6 @@ begin
       mst_per_we    => mst_per_we,
       mst_per_din   => mst_per_din,
       mst_per_dout  => mst_per_dout,
-      mst_per_ready => mst_per_ready,
-      mst_per_error => mst_per_error,
       slv_addr_mask => slv_addr_mask,
       slv_addr_base => slv_addr_base,
       slv_per_addr  => slv_per_addr,
@@ -163,7 +166,7 @@ begin
     );
 
   u_slv0 : entity work.peripheral_bfm_slave_bb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => PLEN, XLEN => XLEN, MEM_DEPTH => MEM_DEPTH)
     port map (
       puc_rst  => puc_rst,
       mclk     => mclk,
@@ -175,7 +178,7 @@ begin
     );
 
   u_slv1 : entity work.peripheral_bfm_slave_bb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => PLEN, XLEN => XLEN, MEM_DEPTH => MEM_DEPTH)
     port map (
       puc_rst  => puc_rst,
       mclk     => mclk,

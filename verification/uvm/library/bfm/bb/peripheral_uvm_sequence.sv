@@ -53,24 +53,24 @@ class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_ite
       start_item(wr_item);
       if (!wr_item.randomize()) `uvm_fatal(get_type_name(), "Randomization failed")
       wr_item.is_write = 1'b1;
-      wr_item.strb     = (i == 0) ? 4'b1111 : ((i == 1) ? 4'b0101 : 4'b1111);
+      wr_item.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
       finish_item(wr_item);
 
       rd_item = peripheral_uvm_sequence_item::type_id::create("rd_item");
       start_item(rd_item);
       rd_item.addr     = wr_item.addr;
-      rd_item.wdata    = 32'h0;
-      rd_item.strb     = 4'b1111;
+      rd_item.wdata    = 16'h0000;
+      rd_item.strb     = 2'b00;
       rd_item.is_write = 1'b0;
       finish_item(rd_item);
     end
 
-    // Out-of-range / decode-error check
-    rd_item = peripheral_uvm_sequence_item::type_id::create("oob_item");
+    // Unselected address check (BackBone Bus OR-bus must return 0x0000)
+    rd_item = peripheral_uvm_sequence_item::type_id::create("unsel_item");
     start_item(rd_item);
-    rd_item.addr     = 32'h0000_0400;
-    rd_item.wdata    = 32'h0;
-    rd_item.strb     = 4'b1111;
+    rd_item.addr     = 14'h0010;
+    rd_item.wdata    = 16'h0000;
+    rd_item.strb     = 2'b00;
     rd_item.is_write = 1'b0;
     finish_item(rd_item);
   endtask

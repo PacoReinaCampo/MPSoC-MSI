@@ -50,116 +50,66 @@ entity peripheral_types_testbench is
 end entity peripheral_types_testbench;
 
 architecture test of peripheral_types_testbench is
-  signal mclk     : std_logic := '0';
-  signal puc_rst     : std_logic := '1';
+  signal mclk      : std_logic := '0';
+  signal puc_rst   : std_logic := '1';
   signal req_valid : std_logic := '0';
   signal req_write : std_logic := '0';
-  signal req_addr  : std_logic_vector(31 downto 0) := (others => '0');
-  signal req_wdata : std_logic_vector(31 downto 0) := (others => '0');
-  signal req_strb  : std_logic_vector(3 downto 0)  := (others => '0');
+  signal req_addr  : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
+  signal req_wdata : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
+  signal req_strb  : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := (others => '0');
 
   signal req_ready_dut, req_ready_ref : std_logic;
   signal rsp_valid_dut, rsp_valid_ref : std_logic;
-  signal rsp_rdata_dut, rsp_rdata_ref : std_logic_vector(31 downto 0);
-  signal rsp_err_dut,   rsp_err_ref   : std_logic;
+  signal rsp_rdata_dut, rsp_rdata_ref : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
 begin
   mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_types_design
     port map (
-      mclk     => mclk,
-      puc_rst     => puc_rst,
-      req_valid => req_valid,
-      req_write => req_write,
-      req_addr  => req_addr,
-      req_wdata => req_wdata,
-      req_strb  => req_strb,
-      req_ready => req_ready_dut,
-      rsp_valid => rsp_valid_dut,
-      rsp_rdata => rsp_rdata_dut,
-      rsp_err   => rsp_err_dut
+      mclk => mclk, puc_rst => puc_rst, req_valid => req_valid, req_write => req_write,
+      req_addr => req_addr, req_wdata => req_wdata, req_strb => req_strb,
+      req_ready => req_ready_dut, rsp_valid => rsp_valid_dut, rsp_rdata => rsp_rdata_dut
     );
 
   model : entity work.peripheral_types_model
     port map (
-      mclk     => mclk,
-      puc_rst     => puc_rst,
-      req_valid => req_valid,
-      req_write => req_write,
-      req_addr  => req_addr,
-      req_wdata => req_wdata,
-      req_strb  => req_strb,
-      req_ready => req_ready_ref,
-      rsp_valid => rsp_valid_ref,
-      rsp_rdata => rsp_rdata_ref,
-      rsp_err   => rsp_err_ref
+      mclk => mclk, puc_rst => puc_rst, req_valid => req_valid, req_write => req_write,
+      req_addr => req_addr, req_wdata => req_wdata, req_strb => req_strb,
+      req_ready => req_ready_ref, rsp_valid => rsp_valid_ref, rsp_rdata => rsp_rdata_ref
     );
 
   stimulus : process
-    procedure reset_bus is
-    begin
-      puc_rst     <= '1';
-      req_valid <= '0';
-      req_write <= '0';
-      req_addr  <= (others => '0');
-      req_wdata <= (others => '0');
-      req_strb  <= (others => '0');
-      for c in 0 to 2 loop
-        wait until falling_edge(mclk);
-      end loop;
-      puc_rst <= '0';
-      wait until falling_edge(mclk);
-      wait until falling_edge(mclk);
-    end procedure;
+    variable cycles : integer;
+  begin
+    puc_rst <= '1'; req_valid <= '0'; req_write <= '0';
+    for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
+    puc_rst <= '0';
+    wait until falling_edge(mclk);
+    wait until falling_edge(mclk);
 
-    procedure host_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
-    ) is
-      variable cycles : integer := 0;
-    begin
+    for i in BUS_TEST_VECTOR'range loop
       wait until falling_edge(mclk);
-      while req_ready_dut /= '1' loop
-        wait until falling_edge(mclk);
-      end loop;
+      while req_ready_dut /= '1' loop wait until falling_edge(mclk); end loop;
       req_valid <= '1';
-      req_write <= is_write;
-      req_addr  <= addr;
-      req_wdata <= wdata;
-      req_strb  <= strb;
+      if BUS_TEST_VECTOR(i).is_write then req_write <= '1'; else req_write <= '0'; end if;
+      req_addr  <= BUS_TEST_VECTOR(i).addr;
+      req_wdata <= BUS_TEST_VECTOR(i).wdata;
+      req_strb  <= BUS_TEST_VECTOR(i).strb;
       wait until rising_edge(mclk);
       wait until falling_edge(mclk);
       req_valid <= '0';
 
+      cycles := 0;
       wait until rising_edge(mclk);
       while rsp_valid_dut /= '1' and cycles < 32 loop
         wait until rising_edge(mclk);
         cycles := cycles + 1;
       end loop;
-      assert rsp_valid_dut = '1' report "BFM BB timeout" severity failure;
-      assert rsp_err_dut = exp_err and rsp_err_ref = exp_err
-        report "BFM err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert rsp_rdata_dut = exp_data and rsp_rdata_ref = exp_data
-          report "BFM read data mismatch" severity failure;
-      end if;
-    end procedure;
-  begin
-    reset_bus;
-    for i in BUS_TEST_VECTOR'range loop
-      if BUS_TEST_VECTOR(i).is_write then
-        host_access("tx_wr", BUS_TEST_VECTOR(i).addr, BUS_TEST_VECTOR(i).wdata,
-                    BUS_TEST_VECTOR(i).strb, '1', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
-      else
-        host_access("tx_rd", BUS_TEST_VECTOR(i).addr, x"00000000",
-                    BUS_TEST_VECTOR(i).strb, '0', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
-      end if;
+      assert rsp_valid_dut = '1' report "Types BFM BB timeout" severity failure;
+      assert rsp_rdata_dut = BUS_TEST_VECTOR(i).exp_data report "Types BFM BB DUT mismatch" severity failure;
+      assert rsp_rdata_ref = BUS_TEST_VECTOR(i).exp_data report "Types BFM BB REF mismatch" severity failure;
     end loop;
+
     report "MPSoC-MSI types BFM BB PASS" severity note;
     finish;
     wait;

@@ -52,7 +52,7 @@ module peripheral_uvm_testbench;
 
   peripheral_design dut (
     .mclk     (vif.mclk),
-    .puc_rst     (vif.puc_rst),
+    .puc_rst  (vif.puc_rst),
     .req_valid(vif.req_valid),
     .req_write(vif.req_write),
     .req_addr (vif.req_addr),
@@ -60,12 +60,22 @@ module peripheral_uvm_testbench;
     .req_strb (vif.req_strb),
     .req_ready(vif.req_ready),
     .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata),
-    .rsp_err  (vif.rsp_err)
+    .rsp_rdata(vif.rsp_rdata)
   );
 
   initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+    vif.puc_rst   = 1'b1;
+    vif.req_valid = 1'b0;
+    vif.req_write = 1'b0;
+    vif.req_addr  = 14'h0000;
+    vif.req_wdata = 16'h0000;
+    vif.req_strb  = 2'b00;
+    repeat (3) @(negedge mclk);
+    vif.puc_rst = 1'b0;
+  end
+
+  initial begin
+    uvm_config_db#(virtual peripheral_design_if)::set(null, "*", "vif", vif);
     $dumpfile("dump.vcd");
     $dumpvars(0, peripheral_uvm_testbench);
     run_test("peripheral_uvm_test");

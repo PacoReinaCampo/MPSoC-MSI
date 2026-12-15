@@ -56,14 +56,14 @@ class peripheral_uvm_monitor extends uvm_monitor;
 
   task run_phase(uvm_phase phase);
     peripheral_uvm_sequence_item obs;
-    logic        pend_valid = 1'b0;
-    logic        pend_write = 1'b0;
-    logic [31:0] pend_addr  = 32'h0;
-    logic [31:0] pend_wdata = 32'h0;
-    logic [ 3:0] pend_strb  = 4'h0;
+    logic                     pend_valid = 1'b0;
+    logic                     pend_write = 1'b0;
+    logic [BB_ADDR_WIDTH-1:0] pend_addr  = 14'h0000;
+    logic [BB_DATA_WIDTH-1:0] pend_wdata = 16'h0000;
+    logic [  BB_WE_WIDTH-1:0] pend_strb  = 2'b00;
     forever begin
       @(posedge vif.mclk);
-      if (!(!vif.puc_rst)) begin
+      if (vif.puc_rst) begin
         pend_valid = 1'b0;
       end else begin
         if (vif.req_valid && vif.req_ready) begin
@@ -80,7 +80,6 @@ class peripheral_uvm_monitor extends uvm_monitor;
           obs.strb     = pend_strb;
           obs.wdata    = pend_wdata;
           obs.rdata    = vif.rsp_rdata;
-          obs.err      = vif.rsp_err;
           pend_valid   = 1'b0;
           item_collect_port.write(obs);
         end

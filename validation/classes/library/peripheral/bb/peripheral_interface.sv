@@ -38,15 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+import peripheral_bb_pkg::*;
+
 interface peripheral_design_if (
   input logic mclk
 );
-  logic        puc_rst;
-  logic [31:0] per_addr;
-  logic        per_en;
-  logic [ 3:0] per_we;
-  logic [31:0] per_din;
-  logic [31:0] per_dout;
-  logic        per_ready;
-  logic        per_error;
+  logic                     puc_rst;
+  logic [BB_ADDR_WIDTH-1:0] per_addr;
+  logic                     per_en;
+  logic [  BB_WE_WIDTH-1:0] per_we;
+  logic [BB_DATA_WIDTH-1:0] per_din;
+  logic [BB_DATA_WIDTH-1:0] per_dout;
 endinterface

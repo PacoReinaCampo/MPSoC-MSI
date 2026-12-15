@@ -52,12 +52,12 @@ module peripheral_test (
 
   task apply_reset();
     vif.puc_rst  = 1'b1;
-    vif.per_addr = 32'h0;
+    vif.per_addr = 14'h0000;
     vif.per_en   = 1'b0;
-    vif.per_we   = 4'h0;
-    vif.per_din  = 32'h0;
+    vif.per_we   = 2'b00;
+    vif.per_din  = 16'h0000;
     repeat (3) @(negedge vif.mclk);
-    vif.puc_rst  = 1'b0;
+    vif.puc_rst = 1'b0;
     repeat (2) @(negedge vif.mclk);
   endtask
 endmodule

@@ -43,64 +43,86 @@ import peripheral_bb_pkg::*;
 interface peripheral_design_if (
   input logic mclk
 );
-  logic        puc_rst;
-  logic [31:0] per_addr;
-  logic        per_en;
-  logic [ 3:0] per_we;
-  logic [31:0] per_din;
-  logic [31:0] per_dout;
-  logic        per_ready;
-  logic        per_error;
+  logic                     puc_rst;
+  logic [BB_ADDR_WIDTH-1:0] per_addr;
+  logic                     per_en;
+  logic [  BB_WE_WIDTH-1:0] per_we;
+  logic [BB_DATA_WIDTH-1:0] per_din;
+  logic [BB_DATA_WIDTH-1:0] per_dout;
 
   task automatic reset_bus;
     puc_rst  = 1'b1;
-    per_addr = 32'h0;
+    per_addr = 14'h0000;
     per_en   = 1'b0;
-    per_we   = 4'h0;
-    per_din  = 32'h0;
+    per_we   = 2'b00;
+    per_din  = 16'h0000;
     repeat (3) @(negedge mclk);
-    puc_rst  = 1'b0;
+    puc_rst = 1'b0;
     repeat (2) @(negedge mclk);
   endtask
 
-  task automatic bb_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] we,
-    input bit          expect_err
+  task automatic write_reg(
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] value,
+    input logic [  BB_WE_WIDTH-1:0] we
   );
-    int cycles;
     @(negedge mclk);
     per_addr = addr;
+    per_din  = value;
     per_en   = 1'b1;
     per_we   = we;
-    per_din  = value;
-    cycles   = 0;
-    @(posedge mclk);
     #1;
-    while (per_ready !== 1'b1 && cycles < 16) begin
-      @(posedge mclk);
-      #1;
-      cycles = cycles + 1;
-    end
-    if (cycles >= 16) $fatal(1, "BB timeout at %h", addr);
-    if (per_error !== expect_err)
-      $fatal(1, "BB per_error mismatch at %h: got %b expected %b", addr, per_error, expect_err);
-    if (!expect_err && (we == 4'h0) && per_dout !== value)
-      $fatal(1, "BB per_dout mismatch at %h: got %h expected %h", addr, per_dout, value);
+    if (per_dout !== 16'h0000)
+      $fatal(1, "BB per_dout must be 0x0000 during write at %h, got %h", addr, per_dout);
+    @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
-    per_we = 4'h0;
+    per_we = 2'b00;
+    #1;
+    if (per_dout !== 16'h0000)
+      $fatal(1, "BB per_dout must be 0x0000 when idle, got %h", per_dout);
+  endtask
+
+  task automatic read_reg(
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] expected
+  );
+    @(negedge mclk);
+    per_addr = addr;
+    per_din  = 16'h0000;
+    per_en   = 1'b1;
+    per_we   = 2'b00;
+    #1;
+    if (per_dout !== expected)
+      $fatal(1, "BB read at %h returned %h, expected %h", addr, per_dout, expected);
+    @(posedge mclk);
+    @(negedge mclk);
+    per_en = 1'b0;
+    #1;
+    if (per_dout !== 16'h0000)
+      $fatal(1, "BB per_dout must be 0x0000 when idle, got %h", per_dout);
   endtask
 
   task automatic run;
     reset_bus();
-    bb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b0);
-    bb_access(32'h0000_0404, 32'hcafe_babe, 4'b1111, 1'b0);
-    bb_access(32'h0000_0004, 32'h1234_5678, 4'b0000, 1'b0);
-    bb_access(32'h0000_0404, 32'hcafe_babe, 4'b0000, 1'b0);
-    bb_access(32'h0000_0404, 32'h00aa_00bb, 4'b0101, 1'b0);
-    bb_access(32'h0000_0404, 32'hcaaa_babb, 4'b0000, 1'b0);
-    bb_access(32'h0000_0800, 32'h0000_0000, 4'b0000, 1'b1);
+    // Reset value checks (Slave 0 & Slave 1)
+    read_reg(BB_BASE_WORD + 14'd0, 16'h0000);
+    read_reg(BB_BASE_WORD + 14'd4, 16'h0000);
+    // Full 16-bit writes across Slave 0 (CNTRL1..CNTRL4) and Slave 1
+    write_reg(BB_BASE_WORD + 14'd0, 16'h1234, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd1, 16'h96a5, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd4, 16'hcafe, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd5, 16'hbabe, 2'b11);
+    read_reg (BB_BASE_WORD + 14'd0, 16'h1234);
+    read_reg (BB_BASE_WORD + 14'd1, 16'h96a5);
+    read_reg (BB_BASE_WORD + 14'd4, 16'hcafe);
+    read_reg (BB_BASE_WORD + 14'd5, 16'hbabe);
+    // Byte-lane writes (per_we[0] low byte, per_we[1] high byte)
+    write_reg(BB_BASE_WORD + 14'd0, 16'h00ef, 2'b01);
+    read_reg (BB_BASE_WORD + 14'd0, 16'h12ef);
+    write_reg(BB_BASE_WORD + 14'd4, 16'h5a00, 2'b10);
+    read_reg (BB_BASE_WORD + 14'd4, 16'h5afe);
+    // Unselected address must drive 0x0000 (BackBone Bus OR-bus)
+    read_reg (14'h0010, 16'h0000);
   endtask
 endinterface

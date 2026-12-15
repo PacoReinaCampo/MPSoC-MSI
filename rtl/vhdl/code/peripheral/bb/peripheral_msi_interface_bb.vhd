@@ -48,8 +48,8 @@ use work.peripheral_bb_pkg.all;
 
 entity peripheral_msi_interface_bb is
   generic (
-    PLEN    : integer := 32;
-    XLEN    : integer := 32;
+    PLEN    : integer := 14;
+    XLEN    : integer := 16;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
     );
@@ -58,17 +58,15 @@ entity peripheral_msi_interface_bb is
     puc_rst : in std_logic;
     mclk    : in std_logic;
 
-    -- Master Ports; BackBone initiators connect to these
-    mst_priority  : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_per_addr  : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-    mst_per_en    : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_per_we    : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-    mst_per_din   : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mst_per_dout  : out std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mst_per_ready : out std_logic_vector(MASTERS-1 downto 0);
-    mst_per_error : out std_logic_vector(MASTERS-1 downto 0);
+    -- Master Ports; BackBone Bus initiators connect to these
+    mst_priority : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
+    mst_per_addr : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
+    mst_per_en   : in  std_logic_vector(MASTERS-1 downto 0);
+    mst_per_we   : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
+    mst_per_din  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
+    mst_per_dout : out std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
 
-    -- Slave Ports; BackBone targets connect to these
+    -- Slave Ports; BackBone Bus targets connect to these
     slv_addr_mask : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
     slv_addr_base : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
     slv_per_addr  : out std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
@@ -87,8 +85,8 @@ architecture rtl of peripheral_msi_interface_bb is
 
   component peripheral_msi_master_port_bb
     generic (
-      PLEN    : integer := 32;
-      XLEN    : integer := 32;
+      PLEN    : integer := 14;
+      XLEN    : integer := 16;
       MASTERS : integer := 5;
       SLAVES  : integer := 5
       );
@@ -101,8 +99,6 @@ architecture rtl of peripheral_msi_interface_bb is
       mst_per_we     : in  std_logic_vector(XLEN/8-1 downto 0);
       mst_per_din    : in  std_logic_vector(XLEN-1 downto 0);
       mst_per_dout   : out std_logic_vector(XLEN-1 downto 0);
-      mst_per_ready  : out std_logic;
-      mst_per_error  : out std_logic;
       slvADDRmask    : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
       slvADDRbase    : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
       slvpriority    : out std_logic_vector(2 downto 0);
@@ -118,8 +114,8 @@ architecture rtl of peripheral_msi_interface_bb is
 
   component peripheral_msi_slave_port_bb
     generic (
-      PLEN    : integer := 32;
-      XLEN    : integer := 32;
+      PLEN    : integer := 14;
+      XLEN    : integer := 16;
       MASTERS : integer := 5;
       SLAVES  : integer := 5
       );
@@ -186,8 +182,6 @@ begin
         mst_per_we     => mst_per_we(m),
         mst_per_din    => mst_per_din(m),
         mst_per_dout   => mst_per_dout(m),
-        mst_per_ready  => mst_per_ready(m),
-        mst_per_error  => mst_per_error(m),
         slvADDRmask    => slv_addr_mask,
         slvADDRbase    => slv_addr_base,
         slvpriority    => frommstpriority(m),

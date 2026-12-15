@@ -45,52 +45,42 @@ use work.peripheral_bb_pkg.all;
 
 package peripheral_types_model_pkg is
   component peripheral_types_model is
+    generic (
+      BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+    );
     port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+      per_dout : out std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      mclk     : in  std_logic;
+      per_addr : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      per_din  : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      per_en   : in  std_logic;
+      per_we   : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
+      puc_rst  : in  std_logic
     );
   end component peripheral_types_model;
 
-  procedure check_bus_resp(
-    constant label_s    : in string;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(31 downto 0);
-    constant ref_data   : in std_logic_vector(31 downto 0);
-    constant exp_data   : in std_logic_vector(31 downto 0)
+  procedure check_bb_word(
+    constant label_s : in string;
+    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
   );
 end package peripheral_types_model_pkg;
 
 package body peripheral_types_model_pkg is
-  procedure check_bus_resp(
-    constant label_s    : in string;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(31 downto 0);
-    constant ref_data   : in std_logic_vector(31 downto 0);
-    constant exp_data   : in std_logic_vector(31 downto 0)
+  procedure check_bb_word(
+    constant label_s : in string;
+    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
   ) is
   begin
-    assert dut_err = exp_err and ref_err = exp_err
-      report "Bus error mismatch in " & label_s severity failure;
-    if check_data and exp_err = '0' then
-      assert dut_data = exp_data and ref_data = exp_data
-        report "Bus data mismatch in " & label_s &
-               " dut=" & to_hstring(dut_data) & " ref=" & to_hstring(ref_data) &
-               " exp=" & to_hstring(exp_data)
-        severity failure;
-    end if;
+    assert dut_val = exp_val
+      report "PERIPHERAL BB " & label_s & " DUT mismatch"
+      severity failure;
+    assert ref_val = exp_val
+      report "PERIPHERAL BB " & label_s & " REF mismatch"
+      severity failure;
   end procedure;
 end package body peripheral_types_model_pkg;
 
@@ -100,44 +90,47 @@ use ieee.numeric_std.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_types_model is
+  generic (
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+    per_dout : out std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    mclk     : in  std_logic;
+    per_addr : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+    per_din  : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    per_en   : in  std_logic;
+    per_we   : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
+    puc_rst  : in  std_logic
   );
 end entity peripheral_types_model;
 
 architecture behavioral of peripheral_types_model is
-  type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
+  type mem_t is array (0 to 7) of std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   signal memory : mem_t := (others => (others => '0'));
-  signal oob    : std_logic;
-  signal idx    : integer range 0 to 511;
+  signal sel    : std_logic;
+  signal idx    : integer range 0 to 7;
 begin
-  oob       <= '1' when (per_addr(31 downto 11) /= (20 downto 0 => '0')) else '0';
-  idx       <= to_integer(unsigned(per_addr(10 downto 2)));
-  per_ready <= '1';
-  per_error <= BB_RESP_ERROR when (per_en = '1' and oob = '1') else BB_RESP_OKAY;
-  per_dout  <= memory(idx) when (per_en = '1' and per_we = "0000" and oob = '0') else (others => '0');
+  sel <= '1' when (unsigned(per_addr) >= unsigned(BASE_ADDR(14 downto 1))
+                   and unsigned(per_addr) < (unsigned(BASE_ADDR(14 downto 1)) + 8))
+         else '0';
+  idx <= to_integer(unsigned(per_addr) - unsigned(BASE_ADDR(14 downto 1)))
+         when (unsigned(per_addr) >= unsigned(BASE_ADDR(14 downto 1))
+               and unsigned(per_addr) < (unsigned(BASE_ADDR(14 downto 1)) + 8))
+         else 0;
+
+  -- BackBone Bus OR-bus combinational read: 0x0000 when unselected or during write
+  per_dout <= memory(idx) when (per_en = '1' and per_we = "00" and sel = '1') else (others => '0');
 
   process (mclk, puc_rst)
-    variable word_v : std_logic_vector(31 downto 0);
+    variable word_v : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   begin
     if (puc_rst = '1') then
       memory <= (others => (others => '0'));
     elsif rising_edge(mclk) then
-      if (per_en = '1' and per_we /= "0000" and oob = '0') then
+      if (per_en = '1' and per_we /= "00" and sel = '1') then
         word_v := memory(idx);
-        for lane in 0 to 3 loop
-          if per_we(lane) = '1' then
-            word_v(8 * lane + 7 downto 8 * lane) := per_din(8 * lane + 7 downto 8 * lane);
-          end if;
-        end loop;
+        if per_we(0) = '1' then word_v( 7 downto 0) := per_din( 7 downto 0); end if;
+        if per_we(1) = '1' then word_v(15 downto 8) := per_din(15 downto 8); end if;
         memory(idx) <= word_v;
       end if;
     end if;

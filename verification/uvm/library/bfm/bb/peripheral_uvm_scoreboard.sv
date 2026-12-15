@@ -41,7 +41,7 @@
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [31:0] golden [0:255];
+  logic [BB_DATA_WIDTH-1:0] golden [0:3];
   int compare_cnt;
   int errors;
   int expected_cnt;
@@ -52,46 +52,39 @@ class peripheral_uvm_scoreboard extends uvm_scoreboard;
     compare_cnt  = 0;
     errors       = 0;
     expected_cnt = 17;
-    for (int i = 0; i < 256; i++) golden[i] = 32'h0;
+    for (int i = 0; i < 4; i++) golden[i] = 16'h0000;
   endfunction
 
   function void write(peripheral_uvm_sequence_item tr);
-      begin
-        string msg;
-        bit oob;
-        logic [7:0] idx;
-        oob = (tr.addr[31:10] != 22'h0);
-        idx = tr.addr[9:2];
-        if (tr.err !== oob) begin
-          msg = $sformatf("BB error flag mismatch at %h: got %b expected %b", tr.addr, tr.err, oob);
-          errors++;
-          `uvm_error("SCOREBOARD", msg);
-        end else if (!oob) begin
-          if (tr.is_write) begin
-            for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
-            end
-          end else begin
-            if (tr.rdata !== golden[idx]) begin
-              msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
-              errors++;
-              `uvm_error("SCOREBOARD", msg);
-            end
-          end
-        end
-        compare_cnt++;
+    bit sel;
+    logic [1:0] idx;
+    sel = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
+    idx = tr.addr[1:0];
+    if (!sel) begin
+      if (tr.rdata !== 16'h0000) begin
+        `uvm_error(get_type_name(), $sformatf("BFM BB unselected OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata))
+        errors++;
       end
+    end else if (tr.is_write) begin
+      if (tr.rdata !== 16'h0000) begin
+        `uvm_error(get_type_name(), $sformatf("BFM BB write OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata))
+        errors++;
+      end
+      if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+      if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+    end else begin
+      if (tr.rdata !== golden[idx]) begin
+        `uvm_error(get_type_name(), $sformatf("BFM BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]))
+        errors++;
+      end
+    end
+    compare_cnt++;
   endfunction
 
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
-    if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM BFM BB check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
-  endfunction
-
-  function void report_phase(uvm_phase phase);
-    super.report_phase(phase);
-    $display("MPSoC-MSI uvm BFM BB PASS (%0d transactions)", compare_cnt);
+    if (compare_cnt != expected_cnt || errors != 0)
+      `uvm_fatal(get_type_name(), $sformatf("BFM BB UVM FAILED (compared=%0d expected=%0d errors=%0d)", compare_cnt, expected_cnt, errors))
+    `uvm_info(get_type_name(), $sformatf("MPSoC-MSI UVM BFM BB PASS (%0d tx)", compare_cnt), UVM_LOW)
   endfunction
 endclass

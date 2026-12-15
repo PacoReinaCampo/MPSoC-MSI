@@ -45,54 +45,45 @@ use work.peripheral_bb_pkg.all;
 
 package peripheral_types_model_pkg is
   component peripheral_types_model is
+    generic (
+      BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+    );
     port (
-    mclk     : in  std_logic;
-    puc_rst     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      mclk      : in  std_logic;
+      puc_rst   : in  std_logic;
+      req_valid : in  std_logic;
+      req_write : in  std_logic;
+      req_addr  : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      req_wdata : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      req_strb  : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
+      req_ready : out std_logic;
+      rsp_valid : out std_logic;
+      rsp_rdata : out std_logic_vector(BB_DATA_WIDTH-1 downto 0)
     );
   end component peripheral_types_model;
 
-  procedure check_bus_resp(
-    constant label_s    : in string;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(31 downto 0);
-    constant ref_data   : in std_logic_vector(31 downto 0);
-    constant exp_data   : in std_logic_vector(31 downto 0)
+  procedure check_bb_word(
+    constant label_s : in string;
+    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
   );
 end package peripheral_types_model_pkg;
 
 package body peripheral_types_model_pkg is
-  procedure check_bus_resp(
-    constant label_s    : in string;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(31 downto 0);
-    constant ref_data   : in std_logic_vector(31 downto 0);
-    constant exp_data   : in std_logic_vector(31 downto 0)
+  procedure check_bb_word(
+    constant label_s : in string;
+    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
   ) is
   begin
-    assert dut_err = exp_err and ref_err = exp_err
-      report "Bus error mismatch in " & label_s severity failure;
-    if check_data and exp_err = '0' then
-      assert dut_data = exp_data and ref_data = exp_data
-        report "Bus data mismatch in " & label_s &
-               " dut=" & to_hstring(dut_data) & " ref=" & to_hstring(ref_data) &
-               " exp=" & to_hstring(exp_data)
-        severity failure;
-    end if;
+    assert dut_val = exp_val
+      report "BFM BB " & label_s & " DUT mismatch"
+      severity failure;
+    assert ref_val = exp_val
+      report "BFM BB " & label_s & " REF mismatch"
+      severity failure;
   end procedure;
 end package body peripheral_types_model_pkg;
 
@@ -102,65 +93,77 @@ use ieee.numeric_std.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_types_model is
+  generic (
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    mclk     : in  std_logic;
-    puc_rst     : in  std_logic;
+    mclk      : in  std_logic;
+    puc_rst   : in  std_logic;
     req_valid : in  std_logic;
     req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
+    req_addr  : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+    req_wdata : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    req_strb  : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
     req_ready : out std_logic;
     rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    rsp_rdata : out std_logic_vector(BB_DATA_WIDTH-1 downto 0)
   );
 end entity peripheral_types_model;
 
 architecture behavioral of peripheral_types_model is
-  type mem_t is array (0 to 255) of std_logic_vector(31 downto 0);
-  signal memory    : mem_t := (others => (others => '0'));
-  signal rdata_q   : std_logic_vector(31 downto 0) := (others => '0');
-  signal err_q     : std_logic := '0';
-  signal valid_q   : std_logic := '0';
+  type mem_t is array (0 to 3) of std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+  signal memory  : mem_t := (others => (others => '0'));
+  signal busy_q  : std_logic := '0';
+  signal wr_q    : std_logic := '0';
+  signal addr_q  : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
+  signal wdata_q : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
+  signal strb_q  : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := (others => '0');
+  signal valid_q : std_logic := '0';
+  signal rdata_q : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
 begin
-  req_ready <= '1';
+  req_ready <= not busy_q;
   rsp_valid <= valid_q;
   rsp_rdata <= rdata_q;
-  rsp_err   <= err_q;
 
   process (mclk, puc_rst)
-    variable idx      : integer range 0 to 255;
-    variable addr_oob : boolean;
-    variable word_v   : std_logic_vector(31 downto 0);
+    variable idx    : integer range 0 to 3;
+    variable sel    : boolean;
+    variable word_v : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   begin
     if (puc_rst = '1') then
       memory  <= (others => (others => '0'));
-      rdata_q <= (others => '0');
-      err_q   <= '0';
+      busy_q  <= '0';
+      wr_q    <= '0';
+      addr_q  <= (others => '0');
+      wdata_q <= (others => '0');
+      strb_q  <= (others => '0');
       valid_q <= '0';
+      rdata_q <= (others => '0');
     elsif rising_edge(mclk) then
       valid_q <= '0';
-      if (req_valid = '1') then
-        valid_q  <= '1';
-        addr_oob := (req_addr(31 downto 10) /= (21 downto 0 => '0'));
-        idx      := to_integer(unsigned(req_addr(9 downto 2)));
-        if addr_oob then
-          err_q   <= '1';
+      if busy_q = '0' then
+        if req_valid = '1' then
+          busy_q  <= '1';
+          wr_q    <= req_write;
+          addr_q  <= req_addr;
+          wdata_q <= req_wdata;
+          strb_q  <= req_strb;
+        end if;
+      else
+        busy_q  <= '0';
+        valid_q <= '1';
+        sel     := (addr_q(BB_ADDR_WIDTH-1 downto 2) = BASE_ADDR(14 downto 3));
+        idx     := to_integer(unsigned(addr_q(1 downto 0)));
+        if not sel then
+          rdata_q <= (others => '0');
+        elsif wr_q = '1' then
+          word_v := memory(idx);
+          if strb_q(0) = '1' then word_v( 7 downto 0) := wdata_q( 7 downto 0); end if;
+          if strb_q(1) = '1' then word_v(15 downto 8) := wdata_q(15 downto 8); end if;
+          memory(idx) <= word_v;
           rdata_q <= (others => '0');
         else
-          err_q <= '0';
-          if (req_write = '1') then
-            word_v := memory(idx);
-            for lane in 0 to 3 loop
-              if req_strb(lane) = '1' then
-                word_v(8 * lane + 7 downto 8 * lane) := req_wdata(8 * lane + 7 downto 8 * lane);
-              end if;
-            end loop;
-            memory(idx) <= word_v;
-          else
-            rdata_q <= memory(idx);
-          end if;
+          rdata_q <= memory(idx);
         end if;
       end if;
     end if;

@@ -41,14 +41,14 @@
 class peripheral_scoreboard;
   int compare_cnt;
   int errors;
-  logic [31:0] golden [0:511];
+  logic [BB_DATA_WIDTH-1:0] golden [0:7];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
   function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
     compare_cnt = 0;
     errors      = 0;
-    for (int i = 0; i < 512; i++) golden[i] = 32'h0;
+    for (int i = 0; i < 8; i++) golden[i] = 16'h0000;
   endfunction
 
   task run();
@@ -57,25 +57,29 @@ class peripheral_scoreboard;
       monitor_to_scoreboard.get(tr);
       begin
         string msg;
-        bit oob;
-        logic [8:0] idx;
-        oob = (tr.addr[31:11] != 21'h0);
-        idx = tr.addr[10:2];
-        if (tr.err !== oob) begin
-          msg = $sformatf("BB error flag mismatch at %h: got %b expected %b", tr.addr, tr.err, oob);
-          errors++;
-          $fatal(1, "%s", msg);
-        end else if (!oob) begin
-          if (tr.is_write) begin
-            for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
-            end
-          end else begin
-            if (tr.rdata !== golden[idx]) begin
-              msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
-              errors++;
-              $fatal(1, "%s", msg);
-            end
+        bit sel;
+        logic [2:0] idx;
+        sel = (tr.addr >= BB_BASE_WORD) && (tr.addr < (BB_BASE_WORD + 14'd8));
+        idx = tr.addr - BB_BASE_WORD;
+        if (!sel) begin
+          if (tr.rdata !== 16'h0000) begin
+            msg = $sformatf("BB unselected OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata);
+            errors++;
+            $fatal(1, "%s", msg);
+          end
+        end else if (tr.is_write) begin
+          if (tr.rdata !== 16'h0000) begin
+            msg = $sformatf("BB write OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata);
+            errors++;
+            $fatal(1, "%s", msg);
+          end
+          if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+          if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+        end else begin
+          if (tr.rdata !== golden[idx]) begin
+            msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
+            errors++;
+            $fatal(1, "%s", msg);
           end
         end
         compare_cnt++;

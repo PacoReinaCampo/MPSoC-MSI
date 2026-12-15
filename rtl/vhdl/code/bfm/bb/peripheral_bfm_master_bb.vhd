@@ -47,8 +47,8 @@ use work.peripheral_bb_pkg.all;
 
 entity peripheral_bfm_master_bb is
   generic (
-    PLEN : integer := 32;
-    XLEN : integer := 32
+    PLEN : integer := 14;
+    XLEN : integer := 16
     );
   port (
     -- Global Signals
@@ -64,16 +64,13 @@ entity peripheral_bfm_master_bb is
     req_ready : out std_logic;
     rsp_valid : out std_logic;
     rsp_rdata : out std_logic_vector(XLEN-1 downto 0);
-    rsp_err   : out std_logic;
 
-    -- BackBone Initiator Interface
-    per_addr  : out std_logic_vector(PLEN-1 downto 0);
-    per_en    : out std_logic;
-    per_we    : out std_logic_vector(XLEN/8-1 downto 0);
-    per_din   : out std_logic_vector(XLEN-1 downto 0);
-    per_dout  : in  std_logic_vector(XLEN-1 downto 0);
-    per_ready : in  std_logic;
-    per_error : in  std_logic
+    -- BackBone Bus Initiator Interface
+    per_addr : out std_logic_vector(PLEN-1 downto 0);
+    per_en   : out std_logic;
+    per_we   : out std_logic_vector(XLEN/8-1 downto 0);
+    per_din  : out std_logic_vector(XLEN-1 downto 0);
+    per_dout : in  std_logic_vector(XLEN-1 downto 0)
     );
 end peripheral_bfm_master_bb;
 
@@ -102,7 +99,6 @@ begin
       per_din   <= (others => '0');
       rsp_valid <= '0';
       rsp_rdata <= (others => '0');
-      rsp_err   <= BB_RESP_OKAY;
     elsif (rising_edge(mclk)) then
       rsp_valid <= '0';
 
@@ -118,13 +114,12 @@ begin
           end if;
           per_din <= req_wdata;
         end if;
-      elsif (per_ready = '1') then
+      else
         busy_q    <= '0';
         per_en    <= '0';
         per_we    <= (others => '0');
         rsp_valid <= '1';
         rsp_rdata <= per_dout;
-        rsp_err   <= per_error;
       end if;
     end if;
   end process;

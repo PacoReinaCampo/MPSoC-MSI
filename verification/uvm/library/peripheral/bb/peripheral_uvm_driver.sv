@@ -59,13 +59,12 @@ class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
       @(negedge vif.mclk);
       vif.per_addr = tr.addr;
       vif.per_en   = 1'b1;
-      vif.per_we   = tr.is_write ? tr.strb : 4'h0;
+      vif.per_we   = tr.is_write ? tr.strb : 2'b00;
       vif.per_din  = tr.wdata;
       @(posedge vif.mclk);
-      while (vif.per_ready !== 1'b1) @(posedge vif.mclk);
       @(negedge vif.mclk);
       vif.per_en   = 1'b0;
-      vif.per_we   = 4'h0;
+      vif.per_we   = 2'b00;
       seq_item_port.item_done();
     end
   endtask

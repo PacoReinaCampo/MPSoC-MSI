@@ -39,20 +39,18 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_design #(
-  parameter PLEN      = 32,
-  parameter XLEN      = 32,
-  parameter MEM_DEPTH = 256
+  parameter        PLEN      = peripheral_bb_pkg::BB_ADDR_WIDTH,
+  parameter        XLEN      = peripheral_bb_pkg::BB_DATA_WIDTH,
+  parameter        MEM_DEPTH = 4,
+  parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR
 ) (
+  output logic [  XLEN-1:0] per_dout,
   input  logic              mclk,
-  input  logic              puc_rst,
-
   input  logic [  PLEN-1:0] per_addr,
+  input  logic [  XLEN-1:0] per_din,
   input  logic              per_en,
   input  logic [XLEN/8-1:0] per_we,
-  input  logic [  XLEN-1:0] per_din,
-  output logic [  XLEN-1:0] per_dout,
-  output logic              per_ready,
-  output logic              per_error
+  input  logic              puc_rst
 );
   localparam MASTERS = 2;
   localparam SLAVES  = 2;
@@ -63,8 +61,6 @@ module peripheral_design #(
   logic [MASTERS-1:0][XLEN/8-1:0] mst_per_we;
   logic [MASTERS-1:0][  XLEN-1:0] mst_per_din;
   logic [MASTERS-1:0][  XLEN-1:0] mst_per_dout;
-  logic [MASTERS-1:0]             mst_per_ready;
-  logic [MASTERS-1:0]             mst_per_error;
 
   logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_mask;
   logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_base;
@@ -77,10 +73,9 @@ module peripheral_design #(
   logic                           m1_req_ready;
   logic                           m1_rsp_valid;
   logic [   XLEN-1:0]             m1_rsp_rdata;
-  logic                           m1_rsp_err;
   logic                           unused_m1;
 
-  assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata) ^ m1_rsp_err;
+  assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata);
 
   assign mst_priority[0] = 3'd7;
   assign mst_per_addr[0] = per_addr;
@@ -88,8 +83,6 @@ module peripheral_design #(
   assign mst_per_we[0]   = per_we;
   assign mst_per_din[0]  = per_din;
   assign per_dout        = mst_per_dout[0];
-  assign per_ready       = mst_per_ready[0];
-  assign per_error       = mst_per_error[0];
 
   assign mst_priority[1] = 3'd1;
 
@@ -107,27 +100,25 @@ module peripheral_design #(
     .req_ready(m1_req_ready),
     .rsp_valid(m1_rsp_valid),
     .rsp_rdata(m1_rsp_rdata),
-    .rsp_err  (m1_rsp_err),
     .per_addr (mst_per_addr[1]),
     .per_en   (mst_per_en[1]),
     .per_we   (mst_per_we[1]),
     .per_din  (mst_per_din[1]),
-    .per_dout (mst_per_dout[1]),
-    .per_ready(mst_per_ready[1]),
-    .per_error(mst_per_error[1])
+    .per_dout (mst_per_dout[1])
   );
 
-  assign slv_addr_base[0] = 32'h0000_0000;
-  assign slv_addr_mask[0] = 32'hFFFF_FC00;
-  assign slv_addr_base[1] = 32'h0000_0400;
-  assign slv_addr_mask[1] = 32'hFFFF_FC00;
+  // Slave 0: BASE_ADDR[14:1]..+3 (14'h00C8..14'h00CB); Slave 1: +4..+7 (14'h00CC..14'h00CF)
+  assign slv_addr_mask[0] = 14'h3FFC;
+  assign slv_addr_base[0] = BASE_ADDR[14:1];
+  assign slv_addr_mask[1] = 14'h3FFC;
+  assign slv_addr_base[1] = BASE_ADDR[14:1] + 14'd4;
 
   peripheral_msi_interface_bb #(
     .PLEN   (PLEN),
     .XLEN   (XLEN),
     .MASTERS(MASTERS),
     .SLAVES (SLAVES)
-  ) u_msi_bb (
+  ) u_msi (
     .puc_rst      (puc_rst),
     .mclk         (mclk),
     .mst_priority (mst_priority),
@@ -136,8 +127,6 @@ module peripheral_design #(
     .mst_per_we   (mst_per_we),
     .mst_per_din  (mst_per_din),
     .mst_per_dout (mst_per_dout),
-    .mst_per_ready(mst_per_ready),
-    .mst_per_error(mst_per_error),
     .slv_addr_mask(slv_addr_mask),
     .slv_addr_base(slv_addr_base),
     .slv_per_addr (slv_per_addr),

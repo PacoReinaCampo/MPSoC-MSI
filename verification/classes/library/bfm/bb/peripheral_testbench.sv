@@ -49,7 +49,7 @@ module peripheral_testbench;
 
   peripheral_design dut (
     .mclk     (vif.mclk),
-    .puc_rst     (vif.puc_rst),
+    .puc_rst  (vif.puc_rst),
     .req_valid(vif.req_valid),
     .req_write(vif.req_write),
     .req_addr (vif.req_addr),
@@ -57,8 +57,7 @@ module peripheral_testbench;
     .req_strb (vif.req_strb),
     .req_ready(vif.req_ready),
     .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata),
-    .rsp_err  (vif.rsp_err)
+    .rsp_rdata(vif.rsp_rdata)
   );
 
   peripheral_test t1 (vif);

@@ -48,15 +48,13 @@ module peripheral_testbench;
   peripheral_design_if vif (mclk);
 
   peripheral_design dut (
-    .mclk     (vif.mclk),
-    .puc_rst  (vif.puc_rst),
-    .per_addr (vif.per_addr),
-    .per_en   (vif.per_en),
-    .per_we   (vif.per_we),
-    .per_din  (vif.per_din),
-    .per_dout (vif.per_dout),
-    .per_ready(vif.per_ready),
-    .per_error(vif.per_error)
+    .per_dout(vif.per_dout),
+    .mclk    (vif.mclk),
+    .per_addr(vif.per_addr),
+    .per_din (vif.per_din),
+    .per_en  (vif.per_en),
+    .per_we  (vif.per_we),
+    .puc_rst (vif.puc_rst)
   );
 
   initial begin

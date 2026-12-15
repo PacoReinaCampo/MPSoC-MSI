@@ -52,79 +52,50 @@ end entity peripheral_types_testbench;
 architecture test of peripheral_types_testbench is
   signal mclk     : std_logic := '0';
   signal puc_rst  : std_logic := '1';
-  signal per_addr : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
   signal per_en   : std_logic := '0';
-  signal per_we   : std_logic_vector(3 downto 0)  := (others => '0');
-  signal per_din  : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_we   : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := "00";
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
 
-  signal per_dout_dut,  per_dout_ref  : std_logic_vector(31 downto 0);
-  signal per_ready_dut, per_ready_ref : std_logic;
-  signal per_error_dut, per_error_ref : std_logic;
+  signal per_dout_dut, per_dout_ref : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
 begin
   mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_types_design
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_dut,
-      per_ready => per_ready_dut, per_error => per_error_dut
+      per_dout => per_dout_dut, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   model : entity work.peripheral_types_model
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_ref,
-      per_ready => per_ready_ref, per_error => per_error_ref
+      per_dout => per_dout_ref, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   stimulus : process
-    procedure reset_bus is
-    begin
-      puc_rst <= '1'; per_en <= '0'; per_we <= (others => '0'); per_addr <= (others => '0'); per_din <= (others => '0');
-      for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
-      puc_rst <= '0';
-      wait until falling_edge(mclk);
-      wait until falling_edge(mclk);
-    end procedure;
+  begin
+    puc_rst <= '1'; per_en <= '0'; per_we <= "00"; per_addr <= (others => '0'); per_din <= (others => '0');
+    for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
+    puc_rst <= '0';
+    wait until falling_edge(mclk);
+    wait until falling_edge(mclk);
 
-    procedure bus_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
-    ) is
-    begin
+    for i in BUS_TEST_VECTOR'range loop
       wait until falling_edge(mclk);
-      per_addr <= addr;
+      per_addr <= BUS_TEST_VECTOR(i).addr;
       per_en   <= '1';
-      per_din  <= wdata;
-      if is_write = '1' then per_we <= strb; else per_we <= "0000"; end if;
+      per_din  <= BUS_TEST_VECTOR(i).wdata;
+      if BUS_TEST_VECTOR(i).is_write then per_we <= BUS_TEST_VECTOR(i).strb; else per_we <= "00"; end if;
+      wait for 1 ns;
+      assert per_dout_dut = BUS_TEST_VECTOR(i).exp_data report "Types PERIPHERAL BB DUT mismatch" severity failure;
+      assert per_dout_ref = BUS_TEST_VECTOR(i).exp_data report "Types PERIPHERAL BB REF mismatch" severity failure;
       wait until rising_edge(mclk);
-      while per_ready_dut /= '1' loop wait until rising_edge(mclk); end loop;
-      assert per_error_dut = exp_err and per_error_ref = exp_err
-        report "BB err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert per_dout_dut = exp_data and per_dout_ref = exp_data
-          report "BB read data mismatch" severity failure;
-      end if;
       wait until falling_edge(mclk);
       per_en <= '0';
-      per_we <= "0000";
-    end procedure;
-  begin
-    reset_bus;
-    for i in BUS_TEST_VECTOR'range loop
-      if BUS_TEST_VECTOR(i).is_write then
-        bus_access("tx_wr", BUS_TEST_VECTOR(i).addr, BUS_TEST_VECTOR(i).wdata,
-                   BUS_TEST_VECTOR(i).strb, '1', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
-      else
-        bus_access("tx_rd", BUS_TEST_VECTOR(i).addr, x"00000000",
-                   BUS_TEST_VECTOR(i).strb, '0', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
-      end if;
+      per_we <= "00";
     end loop;
+
     report "MPSoC-MSI types PERIPHERAL BB PASS" severity note;
     finish;
     wait;

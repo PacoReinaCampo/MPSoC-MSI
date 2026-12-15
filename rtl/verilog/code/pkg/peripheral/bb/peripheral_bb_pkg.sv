@@ -44,17 +44,27 @@ package peripheral_bb_pkg;
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  // Address bus
-  localparam AW = 32;
+  // BackBone Bus 16-bit peripheral parameters
+  localparam        BB_ADDR_WIDTH = 14;
+  localparam        BB_DATA_WIDTH = 16;
+  localparam        BB_WE_WIDTH   = 2;
+  localparam [14:0] BB_BASE_ADDR  = 15'h0190;
+  localparam [13:0] BB_BASE_WORD  = BB_BASE_ADDR[14:1];
+  localparam        BB_DEC_WD     = 3;
 
-  // Data bus
-  localparam DW = 32;
+  // Register word offsets (0..3 -> byte offsets 0x0, 0x2, 0x4, 0x6)
+  localparam [1:0]  BB_CNTRL1     = 2'd0;
+  localparam [1:0]  BB_CNTRL2     = 2'd1;
+  localparam [1:0]  BB_CNTRL3     = 2'd2;
+  localparam [1:0]  BB_CNTRL4     = 2'd3;
 
-  // Response status
-  localparam BB_RESP_OKAY  = 1'b0;
-  localparam BB_RESP_ERROR = 1'b1;
+  // Address bus (14-bit word address)
+  localparam        AW            = BB_ADDR_WIDTH;
 
-  // Memory size in bytes
-  localparam [31:0] MEMORY_SIZE = 32'hFFFFFFFF;
+  // Data bus (16-bit word data)
+  localparam        DW            = BB_DATA_WIDTH;
+
+  // Peripheral address space size in 16-bit words (16384 words = 32 KB)
+  localparam [13:0] MEMORY_SIZE   = 14'h3FFF;
 
 endpackage

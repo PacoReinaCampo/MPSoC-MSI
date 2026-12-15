@@ -42,8 +42,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use std.env.all;
-library osvvm;
-use osvvm.CoveragePkg.all;
 use work.peripheral_bb_pkg.all;
 use work.peripheral_osvvm_design_pkg.all;
 use work.peripheral_osvvm_model_pkg.all;
@@ -54,83 +52,73 @@ end entity peripheral_osvvm_testbench;
 architecture test of peripheral_osvvm_testbench is
   signal mclk     : std_logic := '0';
   signal puc_rst  : std_logic := '1';
-  signal per_addr : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
   signal per_en   : std_logic := '0';
-  signal per_we   : std_logic_vector(3 downto 0)  := (others => '0');
-  signal per_din  : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_we   : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := "00";
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
 
-  signal per_dout_dut,  per_dout_ref  : std_logic_vector(31 downto 0);
-  signal per_ready_dut, per_ready_ref : std_logic;
-  signal per_error_dut, per_error_ref : std_logic;
+  signal per_dout_dut, per_dout_ref : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
 begin
   mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_osvvm_design
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_dut,
-      per_ready => per_ready_dut, per_error => per_error_dut
+      per_dout => per_dout_dut, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   model : entity work.peripheral_osvvm_model
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_ref,
-      per_ready => per_ready_ref, per_error => per_error_ref
+      per_dout => per_dout_ref, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   stimulus : process
-    variable cov : bus_cov_bins_t := init_bus_cov;
-    procedure reset_bus is
-    begin
-      puc_rst <= '1'; per_en <= '0'; per_we <= (others => '0'); per_addr <= (others => '0'); per_din <= (others => '0');
-      for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
-      puc_rst <= '0';
-      wait until falling_edge(mclk);
-      wait until falling_edge(mclk);
-    end procedure;
+    variable cov_bins : bus_cov_bins_t := init_bus_cov;
 
-    procedure bus_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    procedure bb_access(
+      constant addr     : in std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      constant wdata    : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      constant we       : in std_logic_vector(BB_WE_WIDTH-1 downto 0);
+      constant exp_data : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      constant cov_bin  : in natural
     ) is
     begin
       wait until falling_edge(mclk);
       per_addr <= addr;
       per_en   <= '1';
       per_din  <= wdata;
-      if is_write = '1' then per_we <= strb; else per_we <= "0000"; end if;
+      per_we   <= we;
+      wait for 1 ns;
+      assert per_dout_dut = exp_data report "OSVVM PERIPHERAL BB DUT mismatch" severity failure;
+      assert per_dout_ref = exp_data report "OSVVM PERIPHERAL BB REF mismatch" severity failure;
       wait until rising_edge(mclk);
-      while per_ready_dut /= '1' loop wait until rising_edge(mclk); end loop;
-      assert per_error_dut = exp_err and per_error_ref = exp_err
-        report "BB err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert per_dout_dut = exp_data and per_dout_ref = exp_data
-          report "BB read data mismatch" severity failure;
-      end if;
       wait until falling_edge(mclk);
       per_en <= '0';
-      per_we <= "0000";
+      per_we <= "00";
+      mark_bus_bin(cov_bins, cov_bin);
     end procedure;
   begin
-    reset_bus;
-    bus_access("slv0_wr", x"00000004", x"12345678", "1111", '1', x"00000000", '0');
-    bus_access("slv1_wr0", x"00000404", x"CAFEBABE", "1111", '1', x"00000000", '0');
-    mark_bus_bin(cov, COV_BIN_FULL_WRITE);
-    bus_access("part_wr", x"00000404", x"00AA00BB", "0101", '1', x"00000000", '0');
-    mark_bus_bin(cov, COV_BIN_PART_WRITE);
-    bus_access("slv1_rd", x"00000404", x"00000000", "1111", '0', x"CAAABABB", '0');
-    mark_bus_bin(cov, COV_BIN_READBACK);
-    bus_access("dec_err", x"00000800", x"00000000", "1111", '0', x"00000000", '1');
-    mark_bus_bin(cov, COV_BIN_CORNER);
-    assert all_bus_bins_covered(cov)
-      report "OSVVM PERIPHERAL BB coverage incomplete" severity failure;
-    report "MPSoC-MSI osvvm PERIPHERAL BB PASS" severity note;
+    puc_rst <= '1'; per_en <= '0'; per_we <= "00"; per_addr <= (others => '0'); per_din <= (others => '0');
+    for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
+    puc_rst <= '0';
+    wait until falling_edge(mclk);
+    wait until falling_edge(mclk);
+
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"1234", "11", x"0000", COV_BIN_FULL_WRITE);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"CAFE", "11", x"0000", COV_BIN_FULL_WRITE);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0000", "00", x"1234", COV_BIN_READBACK);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0000", "00", x"CAFE", COV_BIN_READBACK);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"00EF", "01", x"0000", COV_BIN_PART_WRITE);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0000", "00", x"12EF", COV_BIN_READBACK);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"5A00", "10", x"0000", COV_BIN_PART_WRITE);
+    bb_access(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0000", "00", x"5AFE", COV_BIN_READBACK);
+    bb_access("00000000010000",                             x"0000", "00", x"0000", COV_BIN_OR_BUS);
+
+    assert all_bus_bins_covered(cov_bins)
+      report "OSVVM PERIPHERAL BB coverage goal not met"
+      severity failure;
+    report "MPSoC-MSI OSVVM PERIPHERAL BB PASS" severity note;
     finish;
     wait;
   end process;

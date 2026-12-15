@@ -38,38 +38,38 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+import peripheral_bb_pkg::*;
+
 interface peripheral_design_if (
   input logic mclk
 );
-  logic        puc_rst;
-  logic        req_valid;
-  logic        req_write;
-  logic [31:0] req_addr;
-  logic [31:0] req_wdata;
-  logic [ 3:0] req_strb;
-  logic        req_ready;
-  logic        rsp_valid;
-  logic [31:0] rsp_rdata;
-  logic        rsp_err;
+  logic                     puc_rst;
+  logic                     req_valid;
+  logic                     req_write;
+  logic [BB_ADDR_WIDTH-1:0] req_addr;
+  logic [BB_DATA_WIDTH-1:0] req_wdata;
+  logic [  BB_WE_WIDTH-1:0] req_strb;
+  logic                     req_ready;
+  logic                     rsp_valid;
+  logic [BB_DATA_WIDTH-1:0] rsp_rdata;
 
   task automatic reset_bus;
-    puc_rst     = 1'b1;
+    puc_rst   = 1'b1;
     req_valid = 1'b0;
     req_write = 1'b0;
-    req_addr  = 32'h0;
-    req_wdata = 32'h0;
-    req_strb  = 4'h0;
+    req_addr  = 14'h0000;
+    req_wdata = 16'h0000;
+    req_strb  = 2'b00;
     repeat (3) @(negedge mclk);
-    puc_rst     = 1'b0;
+    puc_rst = 1'b0;
     repeat (2) @(negedge mclk);
   endtask
 
   task automatic host_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] strb,
-    input logic        is_write,
-    input bit          expect_err
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] value,
+    input logic [  BB_WE_WIDTH-1:0] strb,
+    input logic                     is_write
   );
     int cycles;
     bit done;
@@ -91,9 +91,9 @@ interface peripheral_design_if (
       #1;
       if (rsp_valid === 1'b1) begin
         done = 1'b1;
-        if (rsp_err !== expect_err)
-          $fatal(1, "BFM BB err mismatch at %h: got %b expected %b", addr, rsp_err, expect_err);
-        if (!expect_err && !is_write && rsp_rdata !== value)
+        if (is_write && rsp_rdata !== 16'h0000)
+          $fatal(1, "BFM BB OR-bus per_dout must be 0x0000 during write at %h, got %h", addr, rsp_rdata);
+        if (!is_write && rsp_rdata !== value)
           $fatal(1, "BFM BB read mismatch at %h: got %h expected %h", addr, rsp_rdata, value);
       end
     end
@@ -102,14 +102,24 @@ interface peripheral_design_if (
 
   task automatic run;
     reset_bus();
-    host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
-    host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);
-    host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b0, 1'b0);
-    host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b0, 1'b0);
-    // Partial byte-lane write & readback
-    host_access(32'h0000_0004, 32'h00de_ad00, 4'b0110, 1'b1, 1'b0);
-    host_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, 1'b0, 1'b0);
-    // Out-of-range error check
-    host_access(32'h0000_0400, 32'h0000_0000, 4'b1111, 1'b0, 1'b1);
+    // Verify reset values (CNTRL1..CNTRL4)
+    host_access(BB_BASE_WORD + 14'd0, 16'h0000, 2'b00, 1'b0);
+    host_access(BB_BASE_WORD + 14'd1, 16'h0000, 2'b00, 1'b0);
+    // 16-bit full writes and readbacks (CNTRL1..CNTRL4)
+    host_access(BB_BASE_WORD + 14'd0, 16'h1234, 2'b11, 1'b1);
+    host_access(BB_BASE_WORD + 14'd1, 16'h96a5, 2'b11, 1'b1);
+    host_access(BB_BASE_WORD + 14'd2, 16'h5a69, 2'b11, 1'b1);
+    host_access(BB_BASE_WORD + 14'd3, 16'habcd, 2'b11, 1'b1);
+    host_access(BB_BASE_WORD + 14'd0, 16'h1234, 2'b00, 1'b0);
+    host_access(BB_BASE_WORD + 14'd1, 16'h96a5, 2'b00, 1'b0);
+    host_access(BB_BASE_WORD + 14'd2, 16'h5a69, 2'b00, 1'b0);
+    host_access(BB_BASE_WORD + 14'd3, 16'habcd, 2'b00, 1'b0);
+    // Byte-lane writes (per_we[0] low byte, per_we[1] high byte)
+    host_access(BB_BASE_WORD + 14'd0, 16'h00ef, 2'b01, 1'b1);
+    host_access(BB_BASE_WORD + 14'd0, 16'h12ef, 2'b00, 1'b0);
+    host_access(BB_BASE_WORD + 14'd1, 16'hbe00, 2'b10, 1'b1);
+    host_access(BB_BASE_WORD + 14'd1, 16'hbea5, 2'b00, 1'b0);
+    // Unselected address must return 0x0000 (BackBone Bus OR-bus)
+    host_access(14'h0010, 16'h0000, 2'b00, 1'b0);
   endtask
 endinterface

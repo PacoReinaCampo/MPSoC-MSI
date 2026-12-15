@@ -39,8 +39,8 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_msi_slave_port_bb #(
-  parameter PLEN    = 32,
-  parameter XLEN    = 32,
+  parameter PLEN    = 14,
+  parameter XLEN    = 16,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
@@ -55,7 +55,7 @@ module peripheral_msi_slave_port_bb #(
   input  [MASTERS-1:0][  XLEN-1:0] mst_per_din,
   output [   XLEN-1:0]             mst_per_dout,
 
-  // BackBone Target Port
+  // BackBone Bus Target Port
   output              slv_per_en,
   output [  PLEN-1:0] slv_per_addr,
   output [XLEN/8-1:0] slv_per_we,

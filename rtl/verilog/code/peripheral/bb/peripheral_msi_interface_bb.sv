@@ -39,8 +39,8 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_msi_interface_bb #(
-  parameter PLEN    = 32,
-  parameter XLEN    = 32,
+  parameter PLEN    = 14,
+  parameter XLEN    = 16,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
@@ -48,17 +48,15 @@ module peripheral_msi_interface_bb #(
   input puc_rst,
   input mclk,
 
-  // Master Ports; BackBone initiators connect to these
+  // Master Ports; BackBone Bus initiators connect to these
   input  [MASTERS-1:0][       2:0] mst_priority,
   input  [MASTERS-1:0][  PLEN-1:0] mst_per_addr,
   input  [MASTERS-1:0]             mst_per_en,
   input  [MASTERS-1:0][XLEN/8-1:0] mst_per_we,
   input  [MASTERS-1:0][  XLEN-1:0] mst_per_din,
   output [MASTERS-1:0][  XLEN-1:0] mst_per_dout,
-  output [MASTERS-1:0]             mst_per_ready,
-  output [MASTERS-1:0]             mst_per_error,
 
-  // Slave Ports; BackBone targets connect to these
+  // Slave Ports; BackBone Bus targets connect to these
   input  [SLAVES-1:0][  PLEN-1:0] slv_addr_mask,
   input  [SLAVES-1:0][  PLEN-1:0] slv_addr_base,
   output [SLAVES-1:0][  PLEN-1:0] slv_per_addr,
@@ -104,16 +102,14 @@ module peripheral_msi_interface_bb #(
         .MASTERS(MASTERS),
         .SLAVES (SLAVES)
       ) master_port (
-        .puc_rst      (puc_rst),
-        .mclk         (mclk),
-        .mst_priority (mst_priority[m]),
-        .mst_per_addr (mst_per_addr[m]),
-        .mst_per_en   (mst_per_en[m]),
-        .mst_per_we   (mst_per_we[m]),
-        .mst_per_din  (mst_per_din[m]),
-        .mst_per_dout (mst_per_dout[m]),
-        .mst_per_ready(mst_per_ready[m]),
-        .mst_per_error(mst_per_error[m]),
+        .puc_rst       (puc_rst),
+        .mclk          (mclk),
+        .mst_priority  (mst_priority[m]),
+        .mst_per_addr  (mst_per_addr[m]),
+        .mst_per_en    (mst_per_en[m]),
+        .mst_per_we    (mst_per_we[m]),
+        .mst_per_din   (mst_per_din[m]),
+        .mst_per_dout  (mst_per_dout[m]),
 
         .slvADDRmask   (slv_addr_mask),
         .slvADDRbase   (slv_addr_base),

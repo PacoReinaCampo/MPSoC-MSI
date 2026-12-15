@@ -39,15 +39,15 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_bfm_slave_bb #(
-  parameter PLEN      = 32,
-  parameter XLEN      = 32,
+  parameter PLEN      = 14,
+  parameter XLEN      = 16,
   parameter MEM_DEPTH = 256
 ) (
   // Global Signals
   input logic puc_rst,
   input logic mclk,
 
-  // BackBone Target Interface
+  // BackBone Bus Target Interface
   input  logic [  PLEN  -1:0] per_addr,
   input  logic                per_en,
   input  logic [XLEN/8  -1:0] per_we,
@@ -60,7 +60,6 @@ module peripheral_bfm_slave_bb #(
   //////////////////////////////////////////////////////////////////////////////
 
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
   localparam IDX_BITS       = $clog2(MEM_DEPTH);
 
   //////////////////////////////////////////////////////////////////////////////
@@ -71,22 +70,33 @@ module peripheral_bfm_slave_bb #(
   logic [IDX_BITS-1:0] addr_idx;
   logic                unused_addr;
 
+  genvar i;
+
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign unused_addr = puc_rst ^ (^per_addr);
-  assign addr_idx    = per_addr[WORD_SHIFT +: IDX_BITS];
+  // BackBone Bus per_addr is a 14-bit word address (logical byte address = {per_addr, 1'b0})
+  assign unused_addr = ^per_addr;
+  assign addr_idx    = per_addr[IDX_BITS-1:0];
+
+  // BackBone Bus OR-bus combinational read: drives 0 when unselected or during write
   assign per_dout    = (per_en && !(|per_we)) ? mem[addr_idx] : '0;
 
-  always_ff @(posedge mclk) begin
-    if (per_en && (|per_we)) begin
-      for (int b = 0; b < BYTES_PER_WORD; b++) begin
-        if (per_we[b]) begin
-          mem[addr_idx][b*8 +: 8] <= per_din[b*8 +: 8];
+  generate
+    for (i = 0; i < MEM_DEPTH; i = i + 1) begin : gen_mem
+      always_ff @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          mem[i] <= '0;
+        end else if (per_en && (addr_idx == IDX_BITS'(i))) begin
+          for (int b = 0; b < BYTES_PER_WORD; b++) begin
+            if (per_we[b]) begin
+              mem[i][b*8 +: 8] <= per_din[b*8 +: 8];
+            end
+          end
         end
       end
     end
-  end
+  endgenerate
 
 endmodule

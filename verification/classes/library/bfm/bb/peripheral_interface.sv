@@ -38,17 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+import peripheral_bb_pkg::*;
+
 interface peripheral_design_if (
   input logic mclk
 );
-  logic        puc_rst;
-  logic        req_valid;
-  logic        req_write;
-  logic [31:0] req_addr;
-  logic [31:0] req_wdata;
-  logic [ 3:0] req_strb;
-  logic        req_ready;
-  logic        rsp_valid;
-  logic [31:0] rsp_rdata;
-  logic        rsp_err;
+  logic                     puc_rst;
+  logic                     req_valid;
+  logic                     req_write;
+  logic [BB_ADDR_WIDTH-1:0] req_addr;
+  logic [BB_DATA_WIDTH-1:0] req_wdata;
+  logic [  BB_WE_WIDTH-1:0] req_strb;
+  logic                     req_ready;
+  logic                     rsp_valid;
+  logic [BB_DATA_WIDTH-1:0] rsp_rdata;
 endinterface

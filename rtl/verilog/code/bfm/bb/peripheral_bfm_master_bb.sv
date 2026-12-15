@@ -39,8 +39,8 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_bfm_master_bb #(
-  parameter PLEN = 32,
-  parameter XLEN = 32
+  parameter PLEN = 14,
+  parameter XLEN = 16
 ) (
   // Global Signals
   input logic puc_rst,
@@ -55,23 +55,18 @@ module peripheral_bfm_master_bb #(
   output logic                req_ready,
   output logic                rsp_valid,
   output logic [  XLEN  -1:0] rsp_rdata,
-  output logic                rsp_err,
 
-  // BackBone Initiator Interface
+  // BackBone Bus Initiator Interface
   output logic [  PLEN  -1:0] per_addr,
   output logic                per_en,
   output logic [XLEN/8  -1:0] per_we,
   output logic [  XLEN  -1:0] per_din,
-  input  logic [  XLEN  -1:0] per_dout,
-  input  logic                per_ready,
-  input  logic                per_error
+  input  logic [  XLEN  -1:0] per_dout
 );
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
-
-  import peripheral_bb_pkg::*;
 
   logic busy_q;
 
@@ -90,7 +85,6 @@ module peripheral_bfm_master_bb #(
       per_din   <= '0;
       rsp_valid <= 1'b0;
       rsp_rdata <= '0;
-      rsp_err   <= BB_RESP_OKAY;
     end else begin
       rsp_valid <= 1'b0;
 
@@ -102,13 +96,12 @@ module peripheral_bfm_master_bb #(
           per_we   <= req_write ? req_strb : '0;
           per_din  <= req_wdata;
         end
-      end else if (per_ready) begin
+      end else begin
         busy_q    <= 1'b0;
         per_en    <= 1'b0;
         per_we    <= '0;
         rsp_valid <= 1'b1;
         rsp_rdata <= per_dout;
-        rsp_err   <= per_error;
       end
     end
   end

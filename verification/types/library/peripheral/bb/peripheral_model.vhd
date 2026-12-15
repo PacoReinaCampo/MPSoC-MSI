@@ -45,40 +45,42 @@ use work.peripheral_bb_pkg.all;
 
 package peripheral_types_model_pkg is
   component peripheral_types_model is
+    generic (
+      BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+    );
     port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+      per_dout : out std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      mclk     : in  std_logic;
+      per_addr : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      per_din  : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      per_en   : in  std_logic;
+      per_we   : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
+      puc_rst  : in  std_logic
     );
   end component peripheral_types_model;
 
   type bus_tx_t is record
     is_write : boolean;
-    addr     : std_logic_vector(31 downto 0);
-    strb     : std_logic_vector(3 downto 0);
-    wdata    : std_logic_vector(31 downto 0);
-    exp_data : std_logic_vector(31 downto 0);
-    exp_err  : std_logic;
+    addr     : std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+    strb     : std_logic_vector(BB_WE_WIDTH-1 downto 0);
+    wdata    : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    exp_data : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   end record;
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", '0'),
-    (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'),
-    (false, x"00000004", "1111", x"00000000", x"12345678", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'),
-    (true,  x"00000404", "0101", x"00AA00BB", x"00000000", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAAABABB", '0'),
-    (false, x"00000800", "1111", x"00000000", x"00000000", '1')
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 9) := (
+    (false, "00000011001000", "00", x"0000", x"0000"),
+    (true,  "00000011001000", "11", x"1234", x"0000"),
+    (true,  "00000011001100", "11", x"CAFE", x"0000"),
+    (false, "00000011001000", "00", x"0000", x"1234"),
+    (false, "00000011001100", "00", x"0000", x"CAFE"),
+    (true,  "00000011001000", "01", x"00EF", x"0000"),
+    (false, "00000011001000", "00", x"0000", x"12EF"),
+    (true,  "00000011001100", "10", x"5A00", x"0000"),
+    (false, "00000011001100", "00", x"0000", x"5AFE"),
+    (false, "00000000010000", "00", x"0000", x"0000")
   );
 end package peripheral_types_model_pkg;
-
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -86,44 +88,46 @@ use ieee.numeric_std.all;
 use work.peripheral_bb_pkg.all;
 
 entity peripheral_types_model is
+  generic (
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    per_addr  : in  std_logic_vector(31 downto 0);
-    per_en    : in  std_logic;
-    per_we    : in  std_logic_vector(3 downto 0);
-    per_din   : in  std_logic_vector(31 downto 0);
-    per_dout  : out std_logic_vector(31 downto 0);
-    per_ready : out std_logic;
-    per_error : out std_logic
+    per_dout : out std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    mclk     : in  std_logic;
+    per_addr : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+    per_din  : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    per_en   : in  std_logic;
+    per_we   : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
+    puc_rst  : in  std_logic
   );
 end entity peripheral_types_model;
 
 architecture behavioral of peripheral_types_model is
-  type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
+  type mem_t is array (0 to 7) of std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   signal memory : mem_t := (others => (others => '0'));
-  signal oob    : std_logic;
-  signal idx    : integer range 0 to 511;
+  signal sel    : std_logic;
+  signal idx    : integer range 0 to 7;
 begin
-  oob       <= '1' when (per_addr(31 downto 11) /= (20 downto 0 => '0')) else '0';
-  idx       <= to_integer(unsigned(per_addr(10 downto 2)));
-  per_ready <= '1';
-  per_error <= BB_RESP_ERROR when (per_en = '1' and oob = '1') else BB_RESP_OKAY;
-  per_dout  <= memory(idx) when (per_en = '1' and per_we = "0000" and oob = '0') else (others => '0');
+  sel <= '1' when (unsigned(per_addr) >= unsigned(BASE_ADDR(14 downto 1))
+                   and unsigned(per_addr) < (unsigned(BASE_ADDR(14 downto 1)) + 8))
+         else '0';
+  idx <= to_integer(unsigned(per_addr) - unsigned(BASE_ADDR(14 downto 1)))
+         when (unsigned(per_addr) >= unsigned(BASE_ADDR(14 downto 1))
+               and unsigned(per_addr) < (unsigned(BASE_ADDR(14 downto 1)) + 8))
+         else 0;
+
+  per_dout <= memory(idx) when (per_en = '1' and per_we = "00" and sel = '1') else (others => '0');
 
   process (mclk, puc_rst)
-    variable word_v : std_logic_vector(31 downto 0);
+    variable word_v : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
   begin
     if (puc_rst = '1') then
       memory <= (others => (others => '0'));
     elsif rising_edge(mclk) then
-      if (per_en = '1' and per_we /= "0000" and oob = '0') then
+      if (per_en = '1' and per_we /= "00" and sel = '1') then
         word_v := memory(idx);
-        for lane in 0 to 3 loop
-          if per_we(lane) = '1' then
-            word_v(8 * lane + 7 downto 8 * lane) := per_din(8 * lane + 7 downto 8 * lane);
-          end if;
-        end loop;
+        if per_we(0) = '1' then word_v( 7 downto 0) := per_din( 7 downto 0); end if;
+        if per_we(1) = '1' then word_v(15 downto 8) := per_din(15 downto 8); end if;
         memory(idx) <= word_v;
       end if;
     end if;

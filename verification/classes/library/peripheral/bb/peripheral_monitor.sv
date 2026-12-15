@@ -51,14 +51,13 @@ class peripheral_monitor;
     peripheral_transaction obs;
     forever begin
       @(posedge vif.mclk);
-      if (!vif.puc_rst && vif.per_en && vif.per_ready) begin
+      if (!vif.puc_rst && vif.per_en) begin
         obs = new();
         obs.addr     = vif.per_addr;
         obs.is_write = (|vif.per_we);
-        obs.strb     = (|vif.per_we) ? vif.per_we : 4'b1111;
+        obs.strb     = vif.per_we;
         obs.wdata    = vif.per_din;
         obs.rdata    = vif.per_dout;
-        obs.err      = vif.per_error;
         monitor_to_scoreboard.put(obs);
       end
     end

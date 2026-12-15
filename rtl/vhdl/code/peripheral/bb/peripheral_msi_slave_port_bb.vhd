@@ -48,8 +48,8 @@ use work.peripheral_bb_pkg.all;
 
 entity peripheral_msi_slave_port_bb is
   generic (
-    PLEN    : integer := 32;
-    XLEN    : integer := 32;
+    PLEN    : integer := 14;
+    XLEN    : integer := 16;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
     );
@@ -65,7 +65,7 @@ entity peripheral_msi_slave_port_bb is
     mst_per_din  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
     mst_per_dout : out std_logic_vector(XLEN-1 downto 0);
 
-    -- BackBone Target Port
+    -- BackBone Bus Target Port
     slv_per_en   : out std_logic;
     slv_per_addr : out std_logic_vector(PLEN-1 downto 0);
     slv_per_we   : out std_logic_vector(XLEN/8-1 downto 0);

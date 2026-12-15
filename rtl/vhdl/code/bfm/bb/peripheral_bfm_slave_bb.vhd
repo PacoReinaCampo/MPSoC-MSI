@@ -47,8 +47,8 @@ use work.vhdl_pkg.all;
 
 entity peripheral_bfm_slave_bb is
   generic (
-    PLEN      : integer := 32;
-    XLEN      : integer := 32;
+    PLEN      : integer := 14;
+    XLEN      : integer := 16;
     MEM_DEPTH : integer := 256
     );
   port (
@@ -56,7 +56,7 @@ entity peripheral_bfm_slave_bb is
     puc_rst : in std_logic;
     mclk    : in std_logic;
 
-    -- BackBone Target Interface
+    -- BackBone Bus Target Interface
     per_addr : in  std_logic_vector(PLEN-1 downto 0);
     per_en   : in  std_logic;
     per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
@@ -72,7 +72,6 @@ architecture rtl of peripheral_bfm_slave_bb is
   ------------------------------------------------------------------------------
 
   constant BYTES_PER_WORD : integer := XLEN / 8;
-  constant WORD_SHIFT     : integer := sel_bits(BYTES_PER_WORD);
   constant IDX_BITS       : integer := sel_bits(MEM_DEPTH);
 
   ------------------------------------------------------------------------------
@@ -87,12 +86,17 @@ begin
   -- Module Body
   ------------------------------------------------------------------------------
 
-  addr_idx <= per_addr(WORD_SHIFT+IDX_BITS-1 downto WORD_SHIFT);
+  -- BackBone Bus per_addr is a 14-bit word address (logical byte address = {per_addr, 1'b0})
+  addr_idx <= per_addr(IDX_BITS-1 downto 0);
+
+  -- BackBone Bus OR-bus combinational read: drives 0 when unselected or during write
   per_dout <= mem(to_integer(unsigned(addr_idx))) when (per_en = '1' and reduce_or(per_we) = '0') else (others => '0');
 
-  processing_0 : process (mclk)
+  processing_0 : process (mclk, puc_rst)
   begin
-    if (rising_edge(mclk)) then
+    if (puc_rst = '1') then
+      mem <= (others => (others => '0'));
+    elsif (rising_edge(mclk)) then
       if (per_en = '1' and reduce_or(per_we) = '1') then
         for b in 0 to BYTES_PER_WORD - 1 loop
           if (per_we(b) = '1') then

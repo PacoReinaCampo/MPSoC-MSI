@@ -51,14 +51,14 @@ module peripheral_test (
   end
 
   task apply_reset();
-    vif.puc_rst     = 1'b1;
+    vif.puc_rst   = 1'b1;
     vif.req_valid = 1'b0;
     vif.req_write = 1'b0;
-    vif.req_addr  = 32'h0;
-    vif.req_wdata = 32'h0;
-    vif.req_strb  = 4'h0;
+    vif.req_addr  = 14'h0000;
+    vif.req_wdata = 16'h0000;
+    vif.req_strb  = 2'b00;
     repeat (3) @(negedge vif.mclk);
-    vif.puc_rst     = 1'b0;
+    vif.puc_rst = 1'b0;
     repeat (2) @(negedge vif.mclk);
   endtask
 endmodule

@@ -39,18 +39,17 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_transaction;
-  rand bit          is_write;
-  rand logic [31:0] addr;
-  rand logic [31:0] wdata;
-  rand logic [ 3:0] strb;
-  logic      [31:0] rdata;
-  bit               err;
+  rand bit                     is_write;
+  rand logic [BB_ADDR_WIDTH-1:0] addr;
+  rand logic [BB_DATA_WIDTH-1:0] wdata;
+  rand logic [  BB_WE_WIDTH-1:0] strb;
+  logic      [BB_DATA_WIDTH-1:0] rdata;
 
   constraint c_addr {
-    addr[31:11] == 21'h0; addr[1:0] == 2'b00;
+    addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd7]};
   }
 
   constraint c_strb {
-    strb inside {4'b1111, 4'b0101, 4'b1010, 4'b0011, 4'b1100};
+    strb inside {2'b11, 2'b01, 2'b10};
   }
 endclass

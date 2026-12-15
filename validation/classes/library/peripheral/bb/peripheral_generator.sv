@@ -52,23 +52,23 @@ class peripheral_generator;
       wr_tr = new();
       if (!wr_tr.randomize()) $fatal(1, "Randomization failed");
       wr_tr.is_write = 1'b1;
-      wr_tr.strb     = (i == 0) ? 4'b1111 : ((i == 1) ? 4'b0101 : 4'b1111);
-      wr_tr.addr[10] = i[0]; // Alternate Slave 0 and Slave 1
+      wr_tr.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
+      wr_tr.addr     = BB_BASE_WORD + (i[0] ? 14'd4 : 14'd0) + {12'h0, i[2:1]};
       generator_to_driver.put(wr_tr);
 
       rd_tr = new();
       rd_tr.addr     = wr_tr.addr;
-      rd_tr.wdata    = 32'h0;
-      rd_tr.strb     = 4'b1111;
+      rd_tr.wdata    = 16'h0000;
+      rd_tr.strb     = 2'b00;
       rd_tr.is_write = 1'b0;
       generator_to_driver.put(rd_tr);
     end
 
-    // Out-of-range / decode-error check
+    // Unselected address check (BackBone Bus OR-bus must return 0x0000)
     rd_tr = new();
-    rd_tr.addr     = 32'h0000_0800;
-    rd_tr.wdata    = 32'h0;
-    rd_tr.strb     = 4'b1111;
+    rd_tr.addr     = 14'h0010;
+    rd_tr.wdata    = 16'h0000;
+    rd_tr.strb     = 2'b00;
     rd_tr.is_write = 1'b0;
     generator_to_driver.put(rd_tr);
   endtask

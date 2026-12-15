@@ -39,23 +39,21 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_msi_master_port_bb #(
-  parameter PLEN    = 32,
-  parameter XLEN    = 32,
+  parameter PLEN    = 14,
+  parameter XLEN    = 16,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
   input puc_rst,
   input mclk,
 
-  // BackBone Initiator Port
+  // BackBone Bus Initiator Port
   input  [       2:0] mst_priority,
   input  [  PLEN-1:0] mst_per_addr,
   input               mst_per_en,
   input  [XLEN/8-1:0] mst_per_we,
   input  [  XLEN-1:0] mst_per_din,
   output [  XLEN-1:0] mst_per_dout,
-  output              mst_per_ready,
-  output              mst_per_error,
 
   // Crossbar Slave-facing Ports
   input  [SLAVES-1:0][PLEN -1:0] slvADDRmask,
@@ -75,8 +73,6 @@ module peripheral_msi_master_port_bb #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  import peripheral_bb_pkg::*;
-
   localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
   //////////////////////////////////////////////////////////////////////////////
@@ -84,7 +80,6 @@ module peripheral_msi_master_port_bb #(
   //////////////////////////////////////////////////////////////////////////////
 
   logic [SLAVES     -1:0] addr_match;
-  logic                   any_match;
   logic                   is_granted;
   logic [SLAVES_BITS-1:0] slave_sel;
   logic                   unused_clk;
@@ -108,7 +103,7 @@ module peripheral_msi_master_port_bb #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign unused_clk = mclk ^ puc_rst;
+  assign unused_clk   = mclk ^ puc_rst;
 
   generate
     for (s = 0; s < SLAVES; s = s + 1) begin : gen_decode
@@ -117,18 +112,16 @@ module peripheral_msi_master_port_bb #(
     end
   endgenerate
 
-  assign any_match     = |addr_match;
-  assign is_granted    = |(slv_per_en & master_granted);
-  assign slave_sel     = onehot2int(slv_per_en);
-  assign can_switch    = 1'b1;
+  assign is_granted   = |(slv_per_en & master_granted);
+  assign slave_sel    = onehot2int(slv_per_en);
+  assign can_switch   = 1'b1;
 
-  assign slvpriority   = mst_priority;
-  assign slv_per_addr  = mst_per_addr;
-  assign slv_per_we    = mst_per_we;
-  assign slv_per_din   = mst_per_din;
+  assign slvpriority  = mst_priority;
+  assign slv_per_addr = mst_per_addr;
+  assign slv_per_we   = mst_per_we;
+  assign slv_per_din  = mst_per_din;
 
-  assign mst_per_dout  = (mst_per_en && is_granted) ? slv_per_dout[slave_sel] : '0;
-  assign mst_per_ready = mst_per_en ? (!any_match || is_granted) : 1'b0;
-  assign mst_per_error = (mst_per_en && !any_match) ? BB_RESP_ERROR : BB_RESP_OKAY;
+  // BackBone Bus OR-bus read mux: drives 0 when unselected, unmapped, not granted, or during write
+  assign mst_per_dout = (mst_per_en && is_granted && !(|mst_per_we)) ? slv_per_dout[slave_sel] : '0;
 
 endmodule

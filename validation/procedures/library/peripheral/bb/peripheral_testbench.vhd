@@ -52,72 +52,99 @@ end entity peripheral_types_testbench;
 architecture test of peripheral_types_testbench is
   signal mclk     : std_logic := '0';
   signal puc_rst  : std_logic := '1';
-  signal per_addr : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
   signal per_en   : std_logic := '0';
-  signal per_we   : std_logic_vector(3 downto 0)  := (others => '0');
-  signal per_din  : std_logic_vector(31 downto 0) := (others => '0');
+  signal per_we   : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := "00";
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
 
-  signal per_dout_dut,  per_dout_ref  : std_logic_vector(31 downto 0);
-  signal per_ready_dut, per_ready_ref : std_logic;
-  signal per_error_dut, per_error_ref : std_logic;
+  signal per_dout_dut, per_dout_ref : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
 begin
   mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_types_design
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_dut,
-      per_ready => per_ready_dut, per_error => per_error_dut
+      per_dout => per_dout_dut, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   model : entity work.peripheral_types_model
     port map (
-      mclk => mclk, puc_rst => puc_rst, per_addr => per_addr, per_en => per_en,
-      per_we => per_we, per_din => per_din, per_dout => per_dout_ref,
-      per_ready => per_ready_ref, per_error => per_error_ref
+      per_dout => per_dout_ref, mclk => mclk, per_addr => per_addr,
+      per_din => per_din, per_en => per_en, per_we => per_we, puc_rst => puc_rst
     );
 
   stimulus : process
     procedure reset_bus is
     begin
-      puc_rst <= '1'; per_en <= '0'; per_we <= (others => '0'); per_addr <= (others => '0'); per_din <= (others => '0');
+      puc_rst  <= '1';
+      per_en   <= '0';
+      per_we   <= "00";
+      per_addr <= (others => '0');
+      per_din  <= (others => '0');
       for c in 0 to 2 loop wait until falling_edge(mclk); end loop;
       puc_rst <= '0';
       wait until falling_edge(mclk);
       wait until falling_edge(mclk);
     end procedure;
 
-    procedure bus_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    procedure bb_write(
+      constant label_s : in string;
+      constant addr    : in std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      constant wdata   : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+      constant we      : in std_logic_vector(BB_WE_WIDTH-1 downto 0)
     ) is
     begin
       wait until falling_edge(mclk);
       per_addr <= addr;
-      per_en   <= '1';
       per_din  <= wdata;
-      if is_write = '1' then per_we <= strb; else per_we <= "0000"; end if;
+      per_en   <= '1';
+      per_we   <= we;
+      wait for 1 ns;
+      check_bb_word(label_s & "_or_bus", per_dout_dut, per_dout_ref, x"0000");
       wait until rising_edge(mclk);
-      while per_ready_dut /= '1' loop wait until rising_edge(mclk); end loop;
-      check_bus_resp(label_s, per_error_dut, per_error_ref, exp_err, is_write = '0', per_dout_dut, per_dout_ref, exp_data);
       wait until falling_edge(mclk);
       per_en <= '0';
-      per_we <= "0000";
+      per_we <= "00";
+      wait for 1 ns;
+      check_bb_word(label_s & "_idle", per_dout_dut, per_dout_ref, x"0000");
+    end procedure;
+
+    procedure bb_read(
+      constant label_s  : in string;
+      constant addr     : in std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
+      constant exp_data : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+    ) is
+    begin
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= (others => '0');
+      per_en   <= '1';
+      per_we   <= "00";
+      wait for 1 ns;
+      check_bb_word(label_s, per_dout_dut, per_dout_ref, exp_data);
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
+      wait for 1 ns;
+      check_bb_word(label_s & "_idle", per_dout_dut, per_dout_ref, x"0000");
     end procedure;
   begin
     reset_bus;
-    bus_access("slv0_wr", x"00000004", x"12345678", "1111", '1', x"00000000", '0');
-    bus_access("slv1_wr", x"00000404", x"CAFEBABE", "1111", '1', x"00000000", '0');
-    bus_access("slv0_rd", x"00000004", x"00000000", "1111", '0', x"12345678", '0');
-    bus_access("slv1_rd", x"00000404", x"00000000", "1111", '0', x"CAFEBABE", '0');
-    bus_access("part_wr", x"00000404", x"00AA00BB", "0101", '1', x"00000000", '0');
-    bus_access("part_rd", x"00000404", x"00000000", "1111", '0', x"CAAABABB", '0');
-    bus_access("dec_err", x"00000800", x"00000000", "1111", '0', x"00000000", '1');
+    bb_read ("rst0",    std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0000");
+    bb_read ("rst1",    std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0000");
+    bb_write("slv0_w0", std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"1234", "11");
+    bb_write("slv0_w1", std_logic_vector(unsigned(BB_BASE_WORD) + 1), x"96A5", "11");
+    bb_write("slv1_w0", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"CAFE", "11");
+    bb_write("slv1_w1", std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"BABE", "11");
+    bb_read ("slv0_r0", std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"1234");
+    bb_read ("slv0_r1", std_logic_vector(unsigned(BB_BASE_WORD) + 1), x"96A5");
+    bb_read ("slv1_r0", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"CAFE");
+    bb_read ("slv1_r1", std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"BABE");
+    bb_write("wr_lo",   std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"00EF", "01");
+    bb_read ("rd_lo",   std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"12EF");
+    bb_write("wr_hi",   std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"5A00", "10");
+    bb_read ("rd_hi",   std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"5AFE");
+    bb_read ("unsel",   "00000000010000",                             x"0000");
     report "MPSoC-MSI procedures PERIPHERAL BB PASS" severity note;
     finish;
     wait;
