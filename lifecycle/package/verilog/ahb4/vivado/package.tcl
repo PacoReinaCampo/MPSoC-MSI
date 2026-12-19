@@ -42,42 +42,112 @@
 ##                                                                               ##
 ###################################################################################
 
-# Package the AXI4 interconnect and its RTL sources.
-set ip_dir [file normalize ../ip]
+# Package the AHB4 peripheral and its RTL sources.
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/verilog/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.sv \
+  $rtl_dir/verilog/code/peripheral/ahb4/peripheral_msi_master_port_ahb4.sv \
+  $rtl_dir/verilog/code/peripheral/ahb4/peripheral_msi_slave_port_ahb4.sv \
+  $rtl_dir/verilog/code/peripheral/ahb4/peripheral_msi_interface_ahb4.sv]
+
 file mkdir $ip_dir/src
-set top peripheral_msi_axi4_vhdl
+set top peripheral_msi_ahb4_verilog
 
 create_project -in_memory -part xc7z020clg484-1
-set_property target_language VHDL [current_project]
+set_property target_language Verilog [current_project]
+set_property ip_repo_paths [list $ip_dir/interfaces] [current_project]
+update_ip_catalog
 
 foreach source_file $sources {
   file copy -force $source_file $ip_dir/src
   add_files -norecurse $ip_dir/src/[file tail $source_file]
 }
-add_files -norecurse $ip_dir/src/peripheral_msi_axi4_types.vhd
-add_files -norecurse $ip_dir/src/peripheral_msi_axi4_vhdl.vhd
-set_property file_type {VHDL 2008} [get_files *.vhd]
-set_property file_type VHDL [get_files peripheral_msi_axi4_vhdl.vhd]
+add_files -norecurse $ip_dir/src/$top.v
 set_property top $top [current_fileset]
 update_compile_order -fileset sources_1
 
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC MSI AXI4 (VHDL)} $core
-set_property description {5 x 5 AXI4 interconnect with 64-bit addresses and data, 4-bit IDs and programmable priorities} $core
+set_property display_name {MPSoC MSI AHB4 (Verilog)} $core
+set_property description {MSI with AHB4 interfaces} $core
 
-# Each slave interface can access all five master interfaces.
-set bridges {m00_axi false m01_axi false m02_axi false m03_axi false m04_axi false}
-foreach bus [ipx::get_bus_interfaces *_axi -of_objects $core] {
-  set_property value AXI4 [ipx::add_bus_parameter PROTOCOL $bus]
-  set_property value 1 [ipx::add_bus_parameter SUPPORTS_NARROW_BURST $bus]
-  if {[get_property interface_mode $bus] eq "slave"} {
-    set_property slave_memory_map_ref {} $bus
-    ipx::remove_memory_map [get_property name $bus] $core
-    set_property slave_bridges $bridges $bus
+# Replace inferred interfaces with the exact port maps of this configuration.
+foreach item [ipx::get_bus_interfaces -of_objects $core] {
+  ipx::remove_bus_interface [get_property name $item] $core
+}
+foreach item [ipx::get_memory_maps -of_objects $core] {
+  ipx::remove_memory_map [get_property name $item] $core
+}
+foreach item [ipx::get_address_spaces -of_objects $core] {
+  ipx::remove_address_space [get_property name $item] $core
+}
+
+foreach name {s00_ahb4 s01_ahb4 s02_ahb4 s03_ahb4 s04_ahb4} {
+  set bus [ipx::add_bus_interface $name $core]
+  set_property bus_type_vlnv queenfield.tech:interface:ahb4_64:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:ahb4_64_rtl:1.0 $bus
+  set_property interface_mode slave $bus
+  foreach {logical physical} {
+    HSEL            hsel
+    HADDR           haddr
+    HWDATA          hwdata
+    HRDATA          hrdata
+    HWRITE          hwrite
+    HSIZE           hsize
+    HBURST          hburst
+    HPROT           hprot
+    HTRANS          htrans
+    HMASTLOCK       hmastlock
+    HREADY          hready
+    HREADYOUT       hreadyout
+    HRESP           hresp
+  } {
+    set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
   }
 }
+
+foreach name {m00_ahb4 m01_ahb4 m02_ahb4 m03_ahb4 m04_ahb4} {
+  set bus [ipx::add_bus_interface $name $core]
+  set_property bus_type_vlnv queenfield.tech:interface:ahb4_64:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:ahb4_64_rtl:1.0 $bus
+  set_property interface_mode master $bus
+  foreach {logical physical} {
+    HSEL            hsel
+    HADDR           haddr
+    HWDATA          hwdata
+    HRDATA          hrdata
+    HWRITE          hwrite
+    HSIZE           hsize
+    HBURST          hburst
+    HPROT           hprot
+    HTRANS          htrans
+    HMASTLOCK       hmastlock
+    HREADYOUT       hready
+    HREADY          hreadyout
+    HRESP           hresp
+  } {
+    set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
+  }
+}
+
+set reset [ipx::add_bus_interface HRESETn $core]
+set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
+set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
+set_property interface_mode slave $reset
+set_property physical_name HRESETn [ipx::add_port_map RST $reset]
+set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
+
+set clock [ipx::add_bus_interface HCLK $core]
+set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
+set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
+set_property interface_mode slave $clock
+set_property physical_name HCLK [ipx::add_port_map CLK $clock]
+set_property value m00_ahb4:m01_ahb4:m02_ahb4:m03_ahb4:m04_ahb4:s00_ahb4:s01_ahb4:s02_ahb4:s03_ahb4:s04_ahb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
+set_property value HRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
 
 ipx::create_xgui_files $core
 ipx::update_checksums $core

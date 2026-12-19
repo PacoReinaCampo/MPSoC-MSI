@@ -42,10 +42,20 @@
 ##                                                                               ##
 ###################################################################################
 
-# Package the Wishbone peripheral and its RTL sources.
-set ip_dir [file normalize ../ip]
+# Package the AHB4 peripheral and its RTL sources.
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  $rtl_dir/vhdl/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.vhd \
+  $rtl_dir/vhdl/code/peripheral/ahb4/peripheral_msi_master_port_ahb4.vhd \
+  $rtl_dir/vhdl/code/peripheral/ahb4/peripheral_msi_slave_port_ahb4.vhd \
+  $rtl_dir/vhdl/code/peripheral/ahb4/peripheral_msi_interface_ahb4.vhd]
+
 file mkdir $ip_dir/src
-set top peripheral_msi_wb_vhdl
+set top peripheral_msi_ahb4_vhdl
 
 create_project -in_memory -part xc7z020clg484-1
 set_property target_language VHDL [current_project]
@@ -65,8 +75,8 @@ update_compile_order -fileset sources_1
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC MSI WB (VHDL)} $core
-set_property description {MSI with Wishbone interfaces} $core
+set_property display_name {MPSoC MSI AHB4 (VHDL)} $core
+set_property description {MSI with AHB4 interfaces} $core
 
 # Replace inferred interfaces with the exact port maps of this configuration.
 foreach item [ipx::get_bus_interfaces -of_objects $core] {
@@ -79,66 +89,68 @@ foreach item [ipx::get_address_spaces -of_objects $core] {
   ipx::remove_address_space [get_property name $item] $core
 }
 
-foreach name {s00_wb s01_wb s02_wb s03_wb s04_wb} {
+foreach name {s00_ahb4 s01_ahb4 s02_ahb4 s03_ahb4 s04_ahb4} {
   set bus [ipx::add_bus_interface $name $core]
-  set_property bus_type_vlnv queenfield.tech:interface:wb:1.0 $bus
-  set_property abstraction_type_vlnv queenfield.tech:interface:wb_rtl:1.0 $bus
+  set_property bus_type_vlnv queenfield.tech:interface:ahb4_64:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:ahb4_64_rtl:1.0 $bus
   set_property interface_mode slave $bus
   foreach {logical physical} {
-    ADR             adr
-    DAT_MOSI        dat_mosi
-    DAT_MISO        dat_miso
-    SEL             sel
-    WE              we
-    CYC             cyc
-    STB             stb
-    CTI             cti
-    BTE             bte
-    ACK             ack
-    ERR             err
-    RTY             rty
+    HSEL            hsel
+    HADDR           haddr
+    HWDATA          hwdata
+    HRDATA          hrdata
+    HWRITE          hwrite
+    HSIZE           hsize
+    HBURST          hburst
+    HPROT           hprot
+    HTRANS          htrans
+    HMASTLOCK       hmastlock
+    HREADY          hready
+    HREADYOUT       hreadyout
+    HRESP           hresp
   } {
     set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
   }
 }
 
-foreach name {m00_wb m01_wb m02_wb m03_wb m04_wb} {
+foreach name {m00_ahb4 m01_ahb4 m02_ahb4 m03_ahb4 m04_ahb4} {
   set bus [ipx::add_bus_interface $name $core]
-  set_property bus_type_vlnv queenfield.tech:interface:wb:1.0 $bus
-  set_property abstraction_type_vlnv queenfield.tech:interface:wb_rtl:1.0 $bus
+  set_property bus_type_vlnv queenfield.tech:interface:ahb4_64:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:ahb4_64_rtl:1.0 $bus
   set_property interface_mode master $bus
   foreach {logical physical} {
-    ADR             adr
-    DAT_MOSI        dat_mosi
-    DAT_MISO        dat_miso
-    SEL             sel
-    WE              we
-    CYC             cyc
-    STB             stb
-    CTI             cti
-    BTE             bte
-    ACK             ack
-    ERR             err
-    RTY             rty
+    HSEL            hsel
+    HADDR           haddr
+    HWDATA          hwdata
+    HRDATA          hrdata
+    HWRITE          hwrite
+    HSIZE           hsize
+    HBURST          hburst
+    HPROT           hprot
+    HTRANS          htrans
+    HMASTLOCK       hmastlock
+    HREADYOUT       hready
+    HREADY          hreadyout
+    HRESP           hresp
   } {
     set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
   }
 }
 
-set reset [ipx::add_bus_interface wb_rst_i $core]
+set reset [ipx::add_bus_interface HRESETn $core]
 set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
 set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
 set_property interface_mode slave $reset
-set_property physical_name wb_rst_i [ipx::add_port_map RST $reset]
-set_property value ACTIVE_HIGH [ipx::add_bus_parameter POLARITY $reset]
+set_property physical_name HRESETn [ipx::add_port_map RST $reset]
+set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
 
-set clock [ipx::add_bus_interface wb_clk_i $core]
+set clock [ipx::add_bus_interface HCLK $core]
 set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
 set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
 set_property interface_mode slave $clock
-set_property physical_name wb_clk_i [ipx::add_port_map CLK $clock]
-set_property value m00_wb:m01_wb:m02_wb:m03_wb:m04_wb:s00_wb:s01_wb:s02_wb:s03_wb:s04_wb [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
-set_property value wb_rst_i [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
+set_property physical_name HCLK [ipx::add_port_map CLK $clock]
+set_property value m00_ahb4:m01_ahb4:m02_ahb4:m03_ahb4:m04_ahb4:s00_ahb4:s01_ahb4:s02_ahb4:s03_ahb4:s04_ahb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
+set_property value HRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
 
 # The wrapper and its dependencies use VHDL-2008.
 foreach group [ipx::get_file_groups -of_objects $core] {

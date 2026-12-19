@@ -43,7 +43,16 @@
 ###################################################################################
 
 # Package the Wishbone peripheral and its RTL sources.
-set ip_dir [file normalize ../ip]
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/verilog/code/pkg/peripheral/wb/peripheral_wb_pkg.sv \
+  $rtl_dir/verilog/code/peripheral/wb/peripheral_msi_master_port_wb.sv \
+  $rtl_dir/verilog/code/peripheral/wb/peripheral_msi_slave_port_wb.sv \
+  $rtl_dir/verilog/code/peripheral/wb/peripheral_msi_interface_wb.sv]
+
 file mkdir $ip_dir/src
 set top peripheral_msi_wb_verilog
 
