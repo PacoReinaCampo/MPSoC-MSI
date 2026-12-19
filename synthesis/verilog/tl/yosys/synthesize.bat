@@ -43,7 +43,16 @@
 :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 @echo off
-call ../../../../settings64_yosys.bat
+cd /d "%~dp0" || exit /b 1
+call ..\..\..\..\settings64_yosys.bat
+
+if not defined SV2V set "SV2V=sv2v"
+"%SV2V%" -DSYNTHESIS --top=peripheral_msi_interface_tl ^
+  ../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_tl_pkg.sv ^
+  ../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_master_port_tl.sv ^
+  ../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_slave_port_tl.sv ^
+  ../../../../rtl/verilog/code/peripheral/tl/peripheral_msi_interface_tl.sv > system.v
+if errorlevel 1 exit /b 1
 
 yosys -s system.ys
-pause
+exit /b %errorlevel%

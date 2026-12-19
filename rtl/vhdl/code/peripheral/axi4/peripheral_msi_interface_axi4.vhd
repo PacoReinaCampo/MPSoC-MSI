@@ -608,8 +608,8 @@ begin
       toslvWDATA(s)(m)         <= frommstWDATA(m);
       toslvWSTRB(s)(m)         <= frommstWSTRB(m);
       toslvWLAST(s)(m)         <= frommstWLAST(m);
-      toslvWVALID(s)(m)        <= frommstWVALID(m);
-      toslvBREADY(s)(m)        <= frommstBREADY(m);
+      toslvWVALID(s)(m)        <= frommstWVALID(m) and frommstAWREQ(m)(s);
+      toslvBREADY(s)(m)        <= frommstBREADY(m) and frommstAWREQ(m)(s);
       toslvARREQ(s)(m)         <= frommstARREQ(m)(s);
       toslvARID(s)(m)          <= frommstARID(m);
       toslvARADDR(s)(m)        <= frommstARADDR(m);
@@ -622,9 +622,9 @@ begin
       toslvARQOS(s)(m)         <= frommstARQOS(m);
       toslvARREGION(s)(m)      <= frommstARREGION(m);
       toslvARVALID(s)(m)       <= frommstARVALID(m) and frommstARREQ(m)(s);
-      toslvRREADY(s)(m)        <= frommstRREADY(m);
-      toslv_canswitch_wr(s)(m) <= frommst_canswitch_wr(m);
-      toslv_canswitch_rd(s)(m) <= frommst_canswitch_rd(m);
+      toslvRREADY(s)(m)        <= frommstRREADY(m) and frommstARREQ(m)(s);
+      toslv_canswitch_wr(s)(m) <= frommst_canswitch_wr(m) or not frommstAWREQ(m)(s);
+      toslv_canswitch_rd(s)(m) <= frommst_canswitch_rd(m) or not frommstARREQ(m)(s);
     end generate;
   end generate;
 

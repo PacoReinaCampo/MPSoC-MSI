@@ -186,7 +186,7 @@ architecture rtl of peripheral_msi_slave_port_tl is
     sr     := pending_masters & pending_masters;
     for n in 0 to MASTERS - 1 loop
       if (sr(n + offset) = '1') then
-        return std_logic_vector(to_unsigned(2**((n + offset) mod MASTERS), MASTERS));
+        return std_logic_vector(shift_left(to_unsigned(1, MASTERS), ((n + offset) mod MASTERS)));
       end if;
     end loop;
     return current_master;

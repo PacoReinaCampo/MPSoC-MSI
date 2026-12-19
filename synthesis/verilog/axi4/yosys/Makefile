@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-SPRAM CPU                                                  ##
+##              MPSoC-MSI CPU                                                    ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,10 +42,21 @@
 ##                                                                               ##
 ###################################################################################
 
+SV2V ?= sv2v
+export PATH := $(PATH):$(HOME)/.local/bin
+
+SOURCES = ../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv \
+          ../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_master_port_axi4.sv \
+          ../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_slave_port_axi4.sv \
+          ../../../../rtl/verilog/code/peripheral/axi4/peripheral_msi_interface_axi4.sv
+
+.PHONY: all synthesize clean
+
 all: synthesize
 
 synthesize:
+	$(SV2V) -DSYNTHESIS --top=peripheral_msi_interface_axi4 $(SOURCES) > system.v
 	yosys -s system.ys
 
 clean:
-	rm -rf *.edif
+	rm -f system.v system.edif abc.history

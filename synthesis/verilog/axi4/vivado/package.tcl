@@ -1,0 +1,83 @@
+###################################################################################
+##                                            __ _      _     _                  ##
+##                                           / _(_)    | |   | |                 ##
+##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
+##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
+##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
+##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
+##                  | |                                                          ##
+##                  |_|                                                          ##
+##                                                                               ##
+##                                                                               ##
+##              MPSoC-MSI CPU                                                    ##
+##              Synthesis Test Makefile                                          ##
+##                                                                               ##
+###################################################################################
+
+###################################################################################
+##                                                                               ##
+## Copyright (c) 2018-2019 by the author(s)                                      ##
+##                                                                               ##
+## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
+## of this software and associated documentation files (the "Software"), to deal ##
+## in the Software without restriction, including without limitation the rights  ##
+## to use, copy, modify, merge, publish, distribute, sublicense, and/or sell     ##
+## copies of the Software, and to permit persons to whom the Software is         ##
+## furnished to do so, subject to the following conditions:                      ##
+##                                                                               ##
+## The above copyright notice and this permission notice shall be included in    ##
+## all copies or substantial portions of the Software.                           ##
+##                                                                               ##
+## THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    ##
+## IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      ##
+## FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE   ##
+## AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        ##
+## LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, ##
+## OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN     ##
+## THE SOFTWARE.                                                                 ##
+##                                                                               ##
+## ============================================================================= ##
+## Author(s):                                                                    ##
+##   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>               ##
+##                                                                               ##
+###################################################################################
+
+# Package the AXI4 interconnect and its RTL sources.
+set ip_dir [file normalize ../ip]
+file mkdir $ip_dir/src
+set top peripheral_msi_axi4_verilog
+
+create_project -in_memory -part xc7z020clg484-1
+set_property target_language Verilog [current_project]
+
+foreach source_file $sources {
+  file copy -force $source_file $ip_dir/src
+  add_files -norecurse $ip_dir/src/[file tail $source_file]
+}
+add_files -norecurse $ip_dir/src/peripheral_msi_axi4_verilog.v
+set_property top $top [current_fileset]
+update_compile_order -fileset sources_1
+
+ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
+set core [ipx::current_core]
+set_property name $top $core
+set_property display_name {MPSoC MSI AXI4 (Verilog)} $core
+set_property description {5 x 5 AXI4 interconnect with 64-bit addresses and data, 4-bit IDs and programmable priorities} $core
+
+# Each slave interface can access all five master interfaces.
+set bridges {m00_axi false m01_axi false m02_axi false m03_axi false m04_axi false}
+foreach bus [ipx::get_bus_interfaces *_axi -of_objects $core] {
+  set_property value AXI4 [ipx::add_bus_parameter PROTOCOL $bus]
+  set_property value 1 [ipx::add_bus_parameter SUPPORTS_NARROW_BURST $bus]
+  if {[get_property interface_mode $bus] eq "slave"} {
+    set_property slave_memory_map_ref {} $bus
+    ipx::remove_memory_map [get_property name $bus] $core
+    set_property slave_bridges $bridges $bus
+  }
+}
+
+ipx::create_xgui_files $core
+ipx::update_checksums $core
+ipx::check_integrity $core
+ipx::save_core $core
+close_project

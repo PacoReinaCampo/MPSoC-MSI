@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-UART CPU                                                   ##
+##              MPSoC-MSI CPU                                                    ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,23 +42,27 @@
 ##                                                                               ##
 ###################################################################################
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/bb/pkg/msp430_pkg.vhd
+set sources [list \
+  ../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  ../../../../rtl/vhdl/code/pkg/peripheral/bb/peripheral_bb_pkg.vhd \
+  ../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_master_port_bb.vhd \
+  ../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_slave_port_bb.vhd \
+  ../../../../rtl/vhdl/code/peripheral/bb/peripheral_msi_interface_bb.vhd]
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/bb/core/fuse/msp430_sync_cell.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/bb/core/main/msp430_uart.vhd
-
-read_vhdl -vhdl2008 mpsoc_uart_synthesis.vhd
-
+read_vhdl -vhdl2008 $sources
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top mpsoc_uart_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_msi_interface_bb
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl

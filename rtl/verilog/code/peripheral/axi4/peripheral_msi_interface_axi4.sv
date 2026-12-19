@@ -395,8 +395,8 @@ module peripheral_msi_interface_axi4 #(
         assign toslvWDATA[s][m]         = frommstWDATA[m];
         assign toslvWSTRB[s][m]         = frommstWSTRB[m];
         assign toslvWLAST[s][m]         = frommstWLAST[m];
-        assign toslvWVALID[s][m]        = frommstWVALID[m];
-        assign toslvBREADY[s][m]        = frommstBREADY[m];
+        assign toslvWVALID[s][m]        = frommstWVALID[m] & frommstAWREQ[m][s];
+        assign toslvBREADY[s][m]        = frommstBREADY[m] & frommstAWREQ[m][s];
         assign toslvARREQ[s][m]         = frommstARREQ[m][s];
         assign toslvARID[s][m]          = frommstARID[m];
         assign toslvARADDR[s][m]        = frommstARADDR[m];
@@ -409,9 +409,9 @@ module peripheral_msi_interface_axi4 #(
         assign toslvARQOS[s][m]         = frommstARQOS[m];
         assign toslvARREGION[s][m]      = frommstARREGION[m];
         assign toslvARVALID[s][m]       = frommstARVALID[m] & frommstARREQ[m][s];
-        assign toslvRREADY[s][m]        = frommstRREADY[m];
-        assign toslv_canswitch_wr[s][m] = frommst_canswitch_wr[m];
-        assign toslv_canswitch_rd[s][m] = frommst_canswitch_rd[m];
+        assign toslvRREADY[s][m]        = frommstRREADY[m] & frommstARREQ[m][s];
+        assign toslv_canswitch_wr[s][m] = frommst_canswitch_wr[m] | ~frommstAWREQ[m][s];
+        assign toslv_canswitch_rd[s][m] = frommst_canswitch_rd[m] | ~frommstARREQ[m][s];
       end
     end
   endgenerate

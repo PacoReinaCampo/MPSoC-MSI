@@ -155,12 +155,11 @@ architecture rtl of peripheral_msi_master_port_ahb4 is
     onehot : std_logic_vector(SLAVES-1 downto 0)
     ) return integer is
     variable onehot2int_return : integer := -1;
-
-    variable onehot_return : std_logic_vector(SLAVES-1 downto 0) := onehot;
   begin
-    while (reduce_or(onehot_return) = '1') loop
-      onehot2int_return := onehot2int_return + 1;
-      onehot_return     := std_logic_vector(unsigned(onehot_return) srl 1);
+    for n in onehot'reverse_range loop
+      if (onehot(n) = '1') then
+        onehot2int_return := n;
+      end if;
     end loop;
     return onehot2int_return;
   end onehot2int;  -- onehot2int
