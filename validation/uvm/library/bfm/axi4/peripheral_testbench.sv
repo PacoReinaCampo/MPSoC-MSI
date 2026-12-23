@@ -43,31 +43,40 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
-  bit ACLK;
+// Clock the AXI4 design and run the UVM testbench.
+module peripheral_uvm_tb;
+  // Clock source for the AXI4 test.
+  bit aclk;
 
-  always #5 ACLK = ~ACLK;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 aclk = ~aclk;
+  end
 
-  peripheral_design_if vif (ACLK);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (aclk);
 
-  peripheral_design dut (
-    .ACLK     (vif.ACLK),
-    .ARESETn     (vif.ARESETn),
-    .req_valid(vif.req_valid),
-    .req_write(vif.req_write),
-    .req_addr (vif.req_addr),
-    .req_wdata(vif.req_wdata),
-    .req_strb (vif.req_strb),
-    .req_ready(vif.req_ready),
-    .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata),
-    .rsp_err  (vif.rsp_err)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .aclk     (u_bus.aclk),
+    .areset_n (u_bus.areset_n),
+    .req_valid(u_bus.req_valid),
+    .req_write(u_bus.req_write),
+    .req_addr (u_bus.req_addr),
+    .req_wdata(u_bus.req_wdata),
+    .req_strb (u_bus.req_strb),
+    .req_ready(u_bus.req_ready),
+    .rsp_valid(u_bus.rsp_valid),
+    .rsp_rdata(u_bus.rsp_rdata),
+    .rsp_err  (u_bus.rsp_err)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Start the configured test with waveform recording enabled.
+  initial begin : p_run_uvm
+    // Publish the bus interface to UVM components before starting the test.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

@@ -39,36 +39,50 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_apb4_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_apb4_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Drive the APB4 test sequence and compare the design with the reference model.
 
-architecture test of peripheral_types_testbench is
-  signal PCLK     : std_logic := '0';
-  signal PRESETn     : std_logic := '0';
-  signal req_valid : std_logic := '0';
-  signal req_write : std_logic := '0';
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
+
+-- Supply a common clock and stimulus to both implementations.
+
+architecture test of peripheral_types_tb is
+
+  -- Clock, reset and stimulus shared by both APB4 instances.
+  signal pclk      : std_logic                     := '0';
+  signal preset_n  : std_logic                     := '0';
+  signal req_valid : std_logic                     := '0';
+  signal req_write : std_logic                     := '0';
   signal req_addr  : std_logic_vector(31 downto 0) := (others => '0');
   signal req_wdata : std_logic_vector(31 downto 0) := (others => '0');
   signal req_strb  : std_logic_vector(3 downto 0)  := (others => '0');
 
-  signal req_ready_dut, req_ready_ref : std_logic;
-  signal rsp_valid_dut, rsp_valid_ref : std_logic;
-  signal rsp_rdata_dut, rsp_rdata_ref : std_logic_vector(31 downto 0);
-  signal rsp_err_dut,   rsp_err_ref   : std_logic;
-begin
-  PCLK <= not PCLK after 5 ns;
+  -- Observe the design and reference responses independently.
+  signal req_ready_dut : std_logic;
+  signal req_ready_ref : std_logic;
+  signal rsp_valid_dut : std_logic;
+  signal rsp_valid_ref : std_logic;
+  signal rsp_rdata_dut : std_logic_vector(31 downto 0);
+  signal rsp_rdata_ref : std_logic_vector(31 downto 0);
+  signal rsp_err_dut   : std_logic;
+  signal rsp_err_ref   : std_logic;
 
-  dut : entity work.peripheral_types_design
+begin
+
+  pclk <= not pclk after 5 ns;
+
+  -- Apply the stimulus to the design under test.
+  u_dut : entity work.peripheral_types_design
     port map (
-      PCLK     => PCLK,
-      PRESETn     => PRESETn,
+      pclk      => pclk,
+      preset_n  => preset_n,
       req_valid => req_valid,
       req_write => req_write,
       req_addr  => req_addr,
@@ -80,10 +94,11 @@ begin
       rsp_err   => rsp_err_dut
     );
 
-  model : entity work.peripheral_types_model
+  -- Compute the reference response from the same stimulus.
+  u_model : entity work.peripheral_types_model
     port map (
-      PCLK     => PCLK,
-      PRESETn     => PRESETn,
+      pclk      => pclk,
+      preset_n  => preset_n,
       req_valid => req_valid,
       req_write => req_write,
       req_addr  => req_addr,
@@ -95,56 +110,85 @@ begin
       rsp_err   => rsp_err_ref
     );
 
-  stimulus : process
+  -- Drive transactions and check responses against expected values on rising pclk edges.
+  p_stimulus : process
+
+    -- Initialize the bus controls and release reset.
+
     procedure reset_bus is
     begin
-      PRESETn     <= '0';
+
+      preset_n  <= '0';
       req_valid <= '0';
       req_write <= '0';
       req_addr  <= (others => '0');
       req_wdata <= (others => '0');
       req_strb  <= (others => '0');
-      for c in 0 to 2 loop
-        wait until falling_edge(PCLK);
-      end loop;
-      PRESETn <= '1';
-      wait until falling_edge(PCLK);
-      wait until falling_edge(PCLK);
-    end procedure;
 
-    procedure host_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
-    ) is
-      variable cycles : integer := 0;
-    begin
-      wait until falling_edge(PCLK);
-      while req_ready_dut /= '1' loop
-        wait until falling_edge(PCLK);
+      for c in 0 to 2 loop
+
+        wait until falling_edge(pclk);
+
       end loop;
+
+      preset_n <= '1';
+      wait until falling_edge(pclk);
+      wait until falling_edge(pclk);
+
+    end procedure reset_bus;
+
+    -- Issue a host request and check its response.
+
+    procedure host_access (
+      -- Identify the transfer and supply the values used for checking.
+      constant LABEL_S  : in string;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant STRB     : in std_logic_vector(3 downto 0);
+      constant IS_WRITE : in std_logic;
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
+    ) is
+
+      -- Count clock cycles while waiting for completion.
+      variable cycles : integer := 0;
+
+    begin
+
+      wait until falling_edge(pclk);
+
+      while req_ready_dut /= '1' loop
+
+        wait until falling_edge(pclk);
+
+      end loop;
+
       req_valid <= '1';
-      req_write <= is_write;
-      req_addr  <= addr;
-      req_wdata <= wdata;
-      req_strb  <= strb;
-      wait until rising_edge(PCLK);
-      wait until falling_edge(PCLK);
+      req_write <= IS_WRITE;
+      req_addr  <= ADDR;
+      req_wdata <= WDATA;
+      req_strb  <= STRB;
+      wait until rising_edge(pclk);
+      wait until falling_edge(pclk);
       req_valid <= '0';
 
-      wait until rising_edge(PCLK);
+      wait until rising_edge(pclk);
+
       while rsp_valid_dut /= '1' and cycles < 32 loop
-        wait until rising_edge(PCLK);
+
+        wait until rising_edge(pclk);
         cycles := cycles + 1;
+
       end loop;
-      assert rsp_valid_dut = '1' report "BFM APB4 timeout" severity failure;
-      check_bus_resp(label_s, rsp_err_dut, rsp_err_ref, exp_err, is_write = '0', rsp_rdata_dut, rsp_rdata_ref, exp_data);
-    end procedure;
+
+      -- Require a valid response before the wait limit expires.
+      a_response_timeout : assert rsp_valid_dut = '1' report "BFM APB4 timeout" severity failure;
+      check_bus_resp(LABEL_S, rsp_err_dut, rsp_err_ref, EXP_ERR, IS_WRITE = '0', rsp_rdata_dut, rsp_rdata_ref, EXP_DATA);
+
+    end procedure host_access;
+
   begin
+
     reset_bus;
     host_access("wr0", x"00000004", x"12345678", "1111", '1', x"00000000", '0');
     host_access("wr1", x"00000008", x"96A55A69", "1111", '1', x"00000000", '0');
@@ -156,5 +200,7 @@ begin
     report "MPSoC-MSI procedures BFM APB4 PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

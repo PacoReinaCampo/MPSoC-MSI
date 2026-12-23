@@ -38,27 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track expected data and compare observed reads and status.
 class peripheral_scoreboard;
+  // Comparison counters and expected memory contents.
   int compare_cnt;
   int errors;
-  logic [31:0] golden [0:255];
+  logic [31:0] golden[0:255];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Connect this component to the verification environment.
+  function new(
+    /* Completed transfer queue. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    compare_cnt = 0;
-    errors      = 0;
+    compare_cnt                = 0;
+    errors                     = 0;
     for (int i = 0; i < 256; i++) golden[i] = 32'h0;
   endfunction
 
+  // Check each completion against the reference data.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       monitor_to_scoreboard.get(tr);
       begin
-        string msg;
-        bit oob;
-        logic [7:0] idx;
+        // Diagnostic and address checks for this transaction.
+        string       msg;
+        bit          oob;
+        logic  [7:0] idx;
         oob = (tr.addr[31:10] != 22'h0);
         idx = tr.addr[9:2];
         if (tr.err !== oob) begin

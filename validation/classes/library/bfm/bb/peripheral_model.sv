@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Make bus encodings available to the included test components.
 import peripheral_bb_pkg::*;
 
 `include "peripheral_interface.sv"

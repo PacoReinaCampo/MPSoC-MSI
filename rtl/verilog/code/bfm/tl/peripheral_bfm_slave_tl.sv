@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Service TileLink transactions using local storage.
 module peripheral_bfm_slave_tl #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter TL_SRCW   = 8,
@@ -51,16 +53,16 @@ module peripheral_bfm_slave_tl #(
   input logic clk,
 
   // Channel A Signals
-  input  logic                a_valid,
-  output logic                a_ready,
-  input  logic [         2:0] a_opcode,
-  input  logic [         2:0] a_param,
-  input  logic [  TL_SZW-1:0] a_size,
-  input  logic [ TL_SRCW-1:0] a_source,
-  input  logic [    PLEN-1:0] a_address,
-  input  logic [  XLEN/8-1:0] a_mask,
-  input  logic [    XLEN-1:0] a_data,
-  input  logic                a_corrupt,
+  input  logic               a_valid,
+  output logic               a_ready,
+  input  logic [        2:0] a_opcode,
+  input  logic [        2:0] a_param,
+  input  logic [ TL_SZW-1:0] a_size,
+  input  logic [TL_SRCW-1:0] a_source,
+  input  logic [   PLEN-1:0] a_address,
+  input  logic [ XLEN/8-1:0] a_mask,
+  input  logic [   XLEN-1:0] a_data,
+  input  logic               a_corrupt,
 
   // Channel D Signals
   output logic                d_valid,
@@ -75,36 +77,27 @@ module peripheral_bfm_slave_tl #(
   output logic                d_corrupt
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_tl_pkg::*;
 
+  // Address geometry of the word array.
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
-  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+  localparam WORD_SHIFT = $clog2(BYTES_PER_WORD);  // Omit byte offset bits.
+  localparam IDX_BITS = $clog2(MEM_DEPTH);  // Bits per word index.
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  // Storage indexed by the decoded word address.
+  logic [XLEN    -1:0] mem          [0:MEM_DEPTH-1];
   logic                resp_pending;
   logic                unused_a;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
 
   assign unused_a = (^a_address) ^ (^a_param) ^ a_corrupt;
   assign a_ready  = !resp_pending;
   assign d_valid  = resp_pending;
 
-  always_ff @(posedge clk or posedge rst) begin
+  // Update the target response when servicing a bus transfer.
+  always_ff @(posedge clk or posedge rst) begin : p_service_request
     if (rst) begin
       resp_pending <= 1'b0;
-      d_opcode     <= TL_D_ACCESSACK;
+      d_opcode     <= OPCODE_TL_D_ACCESS_ACK;
       d_param      <= 2'd0;
       d_size       <= '0;
       d_source     <= '0;
@@ -125,15 +118,15 @@ module peripheral_bfm_slave_tl #(
         d_sink       <= '0;
         d_denied     <= 1'b0;
         d_corrupt    <= 1'b0;
-        if (a_opcode == TL_A_GET) begin
-          d_opcode <= TL_D_ACCESSACKDATA;
-          d_data   <= mem[a_address[WORD_SHIFT +: IDX_BITS]];
+        if (a_opcode == OPCODE_TL_A_GET) begin
+          d_opcode <= OPCODE_TL_D_ACCESS_ACK_DATA;
+          d_data   <= mem[a_address[WORD_SHIFT+:IDX_BITS]];
         end else begin
-          d_opcode <= TL_D_ACCESSACK;
+          d_opcode <= OPCODE_TL_D_ACCESS_ACK;
           d_data   <= '0;
           for (int b = 0; b < BYTES_PER_WORD; b++) begin
             if (a_mask[b]) begin
-              mem[a_address[WORD_SHIFT +: IDX_BITS]][b*8 +: 8] <= a_data[b*8 +: 8];
+              mem[a_address[WORD_SHIFT+:IDX_BITS]][b*8+:8] <= a_data[b*8+:8];
             end
           end
         end

@@ -38,78 +38,72 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Service AHB4 transactions using local storage.
 module peripheral_bfm_slave_ahb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 64,
   parameter XLEN      = 64,
   parameter MEM_DEPTH = 256
 ) (
   // Global Signals
-  input logic HRESETn,
-  input logic HCLK,
+  input logic hreset_n,
+  input logic hclk,
 
   // AHB4 Slave Interface
-  input  logic              HSEL,
-  input  logic [PLEN-1:0]   HADDR,
-  input  logic [XLEN-1:0]   HWDATA,
-  output logic [XLEN-1:0]   HRDATA,
-  input  logic              HWRITE,
-  input  logic [       2:0] HSIZE,
-  input  logic [       2:0] HBURST,
-  input  logic [       3:0] HPROT,
-  input  logic [       1:0] HTRANS,
-  input  logic              HMASTLOCK,
-  input  logic              HREADY,
-  output logic              HREADYOUT,
-  output logic              HRESP
+  input  logic            hsel,
+  input  logic [PLEN-1:0] haddr,
+  input  logic [XLEN-1:0] hwdata,
+  output logic [XLEN-1:0] hrdata,
+  input  logic            hwrite,
+  input  logic [     2:0] hsize,
+  input  logic [     2:0] hburst,
+  input  logic [     3:0] hprot,
+  input  logic [     1:0] htrans,
+  input  logic            hmastlock,
+  input  logic            hready,
+  output logic            hreadyout,
+  output logic            hresp
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   import peripheral_ahb4_pkg::*;
 
+  // Address geometry of the word array.
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
-  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+  localparam WORD_SHIFT = $clog2(BYTES_PER_WORD);  // Omit byte offset bits.
+  localparam IDX_BITS = $clog2(MEM_DEPTH);  // Bits per word index.
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  // Storage indexed by the decoded word address.
+  logic [XLEN    -1:0] mem      [0:MEM_DEPTH-1];
   logic                active_q;
   logic                write_q;
   logic [IDX_BITS-1:0] idx_q;
 
-  logic                unused_ctrl;
+  // Unused request attributes retained for interface compatibility.
+  logic unused_ctrl;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign unused_ctrl = (^haddr) ^ (^hsize) ^ (^hburst) ^ (^hprot) ^ hmastlock;
 
-  assign unused_ctrl = (^HADDR) ^ (^HSIZE) ^ (^HBURST) ^ (^HPROT) ^ HMASTLOCK;
+  assign hreadyout = 1'b1;
+  assign hresp     = HRESP_OKAY;
 
-  assign HREADYOUT = 1'b1;
-  assign HRESP     = HRESP_OKAY;
-
-  always_ff @(posedge HCLK or negedge HRESETn) begin
-    if (!HRESETn) begin
+  // Update the target response when servicing a bus transfer.
+  always_ff @(posedge hclk or negedge hreset_n) begin : p_service_request
+    if (!hreset_n) begin
       active_q <= 1'b0;
       write_q  <= 1'b0;
       idx_q    <= '0;
-      HRDATA   <= '0;
-    end else if (HREADY) begin
+      hrdata   <= '0;
+    end else if (hready) begin
       if (active_q && write_q) begin
-        mem[idx_q] <= HWDATA;
+        mem[idx_q] <= hwdata;
       end
 
-      if (HSEL && (HTRANS == HTRANS_NONSEQ || HTRANS == HTRANS_SEQ)) begin
+      if (hsel && (htrans == HTRANS_NONSEQ || htrans == HTRANS_SEQ)) begin
         active_q <= 1'b1;
-        write_q  <= HWRITE;
-        idx_q    <= HADDR[WORD_SHIFT +: IDX_BITS];
-        if (!HWRITE) begin
-          HRDATA <= mem[HADDR[WORD_SHIFT +: IDX_BITS]];
+        write_q  <= hwrite;
+        idx_q    <= haddr[WORD_SHIFT+:IDX_BITS];
+        if (!hwrite) begin
+          hrdata <= mem[haddr[WORD_SHIFT+:IDX_BITS]];
         end
       end else begin
         active_q <= 1'b0;

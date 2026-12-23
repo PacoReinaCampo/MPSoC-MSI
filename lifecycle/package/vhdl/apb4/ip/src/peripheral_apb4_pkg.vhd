@@ -40,16 +40,19 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- Define shared APB4 widths and protocol encodings.
 package peripheral_apb4_pkg is
 
+  -- APB4 interface widths and configuration values.
   constant PADDR_SIZE : integer := 32;
   constant PDATA_SIZE : integer := 32;
 
   -- PPROT
+  -- APB4 protection attributes.
   constant PPROT_NORMAL      : std_logic_vector(2 downto 0) := "000";
   constant PPROT_PRIVILEGED  : std_logic_vector(2 downto 0) := "001";
   constant PPROT_SECURE      : std_logic_vector(2 downto 0) := "000";
@@ -58,10 +61,11 @@ package peripheral_apb4_pkg is
   constant PPROT_INSTRUCTION : std_logic_vector(2 downto 0) := "100";
 
   -- PSLVERR
+  -- APB4 response codes.
   constant PRESP_OKAY   : std_logic := '0';
   constant PRESP_SLVERR : std_logic := '1';
 
   -- Address Test
   constant APB_ADDRESS_TEST : std_logic_vector(31 downto 0) := X"0000000F";
 
-end peripheral_apb4_pkg;
+end package peripheral_apb4_pkg;

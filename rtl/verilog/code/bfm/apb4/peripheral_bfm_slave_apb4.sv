@@ -38,62 +38,55 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Service APB4 transactions using local storage.
 module peripheral_bfm_slave_apb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
   // Global Signals
-  input logic PRESETn,
-  input logic PCLK,
+  input logic preset_n,
+  input logic pclk,
 
   // APB4 Slave Interface
-  input  logic                PSEL,
-  input  logic                PENABLE,
-  input  logic [  PLEN  -1:0] PADDR,
-  input  logic [  XLEN  -1:0] PWDATA,
-  output logic [  XLEN  -1:0] PRDATA,
-  input  logic                PWRITE,
-  input  logic [XLEN/8  -1:0] PSTRB,
-  input  logic [         2:0] PPROT,
-  output logic                PREADY,
-  output logic                PSLVERR
+  input  logic                psel,
+  input  logic                penable,
+  input  logic [  PLEN  -1:0] paddr,
+  input  logic [  XLEN  -1:0] pwdata,
+  output logic [  XLEN  -1:0] prdata,
+  input  logic                pwrite,
+  input  logic [XLEN/8  -1:0] pstrb,
+  input  logic [         2:0] pprot,
+  output logic                pready,
+  output logic                pslverr
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   import peripheral_apb4_pkg::*;
 
+  // Address geometry of the word array.
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
-  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+  localparam WORD_SHIFT = $clog2(BYTES_PER_WORD);  // Omit byte offset bits.
+  localparam IDX_BITS = $clog2(MEM_DEPTH);  // Bits per word index.
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  // Storage indexed by the decoded word address.
+  logic [XLEN    -1:0] mem         [0:MEM_DEPTH-1];
   logic [IDX_BITS-1:0] addr_idx;
   logic                unused_prot;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign unused_prot = preset_n ^ (^paddr) ^ (^pprot);
+  assign addr_idx    = paddr[WORD_SHIFT+:IDX_BITS];
 
-  assign unused_prot = PRESETn ^ (^PADDR) ^ (^PPROT);
-  assign addr_idx    = PADDR[WORD_SHIFT +: IDX_BITS];
+  assign pready  = 1'b1;
+  assign pslverr = PRESP_OKAY;
+  assign prdata  = (psel && !pwrite) ? mem[addr_idx] : '0;
 
-  assign PREADY  = 1'b1;
-  assign PSLVERR = PRESP_OKAY;
-  assign PRDATA  = (PSEL && !PWRITE) ? mem[addr_idx] : '0;
-
-  always_ff @(posedge PCLK) begin
-    if (PSEL && PENABLE && PWRITE) begin
+  // Commit writes to the selected storage location.
+  always_ff @(posedge pclk) begin : p_write_memory
+    if (psel && penable && pwrite) begin
       for (int b = 0; b < BYTES_PER_WORD; b++) begin
-        if (PSTRB[b]) begin
-          mem[addr_idx][b*8 +: 8] <= PWDATA[b*8 +: 8];
+        if (pstrb[b]) begin
+          mem[addr_idx][b*8+:8] <= pwdata[b*8+:8];
         end
       end
     end

@@ -39,119 +39,137 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Declare the AHB4 test configuration for component instantiation.
 package peripheral_osvvm_design_pkg is
+
   component peripheral_osvvm_design is
     port (
-    HCLK      : in  std_logic;
-    HRESETn   : in  std_logic;
-    HSEL      : in  std_logic;
-    HADDR     : in  std_logic_vector(31 downto 0);
-    HWDATA    : in  std_logic_vector(31 downto 0);
-    HRDATA    : out std_logic_vector(31 downto 0);
-    HWRITE    : in  std_logic;
-    HSIZE     : in  std_logic_vector(2 downto 0);
-    HBURST    : in  std_logic_vector(2 downto 0);
-    HPROT     : in  std_logic_vector(3 downto 0);
-    HTRANS    : in  std_logic_vector(1 downto 0);
-    HMASTLOCK : in  std_logic;
-    HREADY    : in  std_logic;
-    HREADYOUT : out std_logic;
-    HRESP     : out std_logic
+      -- AHB4 clock, active-low reset and transfer signals.
+      hclk      : in    std_logic;
+      hreset_n  : in    std_logic;
+      hsel      : in    std_logic;
+      haddr     : in    std_logic_vector(31 downto 0);
+      hwdata    : in    std_logic_vector(31 downto 0);
+      hrdata    : out   std_logic_vector(31 downto 0);
+      hwrite    : in    std_logic;
+      hsize     : in    std_logic_vector(2 downto 0);
+      hburst    : in    std_logic_vector(2 downto 0);
+      hprot     : in    std_logic_vector(3 downto 0);
+      htrans    : in    std_logic_vector(1 downto 0);
+      hmastlock : in    std_logic;
+      hready    : in    std_logic;
+      hreadyout : out   std_logic;
+      hresp     : out   std_logic
     );
   end component peripheral_osvvm_design;
+
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Connect the AHB4 design to the testbench stimulus and response checks.
 
 entity peripheral_osvvm_design is
   port (
-    HCLK      : in  std_logic;
-    HRESETn   : in  std_logic;
-    HSEL      : in  std_logic;
-    HADDR     : in  std_logic_vector(31 downto 0);
-    HWDATA    : in  std_logic_vector(31 downto 0);
-    HRDATA    : out std_logic_vector(31 downto 0);
-    HWRITE    : in  std_logic;
-    HSIZE     : in  std_logic_vector(2 downto 0);
-    HBURST    : in  std_logic_vector(2 downto 0);
-    HPROT     : in  std_logic_vector(3 downto 0);
-    HTRANS    : in  std_logic_vector(1 downto 0);
-    HMASTLOCK : in  std_logic;
-    HREADY    : in  std_logic;
-    HREADYOUT : out std_logic;
-    HRESP     : out std_logic
+    -- AHB4 clock, active-low reset and transfer signals.
+    hclk      : in    std_logic;
+    hreset_n  : in    std_logic;
+    hsel      : in    std_logic;
+    haddr     : in    std_logic_vector(31 downto 0);
+    hwdata    : in    std_logic_vector(31 downto 0);
+    hrdata    : out   std_logic_vector(31 downto 0);
+    hwrite    : in    std_logic;
+    hsize     : in    std_logic_vector(2 downto 0);
+    hburst    : in    std_logic_vector(2 downto 0);
+    hprot     : in    std_logic_vector(3 downto 0);
+    htrans    : in    std_logic_vector(1 downto 0);
+    hmastlock : in    std_logic;
+    hready    : in    std_logic;
+    hreadyout : out   std_logic;
+    hresp     : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Wire the AHB4 test configuration and return the design responses.
+
 architecture rtl of peripheral_osvvm_design is
+
+  -- Configure the number of master and slave interfaces.
   constant MASTERS : integer := 2;
   constant SLAVES  : integer := 3;
 
-  signal mst_priority  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_HSEL      : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_HADDR     : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_HWDATA    : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_HRDATA    : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_HWRITE    : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_HSIZE     : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_HBURST    : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_HPROT     : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal mst_HTRANS    : std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-  signal mst_HMASTLOCK : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_HREADYOUT : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_HREADY    : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_HRESP     : std_logic_vector(MASTERS-1 downto 0);
+  -- Master arbitration priorities and routing configuration.
+  signal mst_priority  : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_hsel      : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_haddr     : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_hwdata    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_hrdata    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_hwrite    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_hsize     : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_hburst    : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_hprot     : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal mst_htrans    : std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+  signal mst_hmastlock : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_hreadyout : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_hready    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_hresp     : std_logic_vector(MASTERS - 1 downto 0);
 
-  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_HSEL      : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_HADDR     : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_HWDATA    : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_HRDATA    : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_HWRITE    : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_HSIZE     : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_HBURST    : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_HPROT     : std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-  signal slv_HTRANS    : std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-  signal slv_HMASTLOCK : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_HREADYOUT : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_HREADY    : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_HRESP     : std_logic_vector(SLAVES-1 downto 0);
+  -- Address windows for target selection.
+  signal slv_addr_mask : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_addr_base : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_hsel      : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_haddr     : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_hwdata    : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_hrdata    : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_hwrite    : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_hsize     : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_hburst    : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_hprot     : std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+  signal slv_htrans    : std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+  signal slv_hmastlock : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_hreadyout : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_hready    : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_hresp     : std_logic_vector(SLAVES - 1 downto 0);
 
-  signal slv2_err_q    : std_logic := '0';
+  -- Register the response from the error target.
+  signal slv2_err_q : std_logic := '0';
+
 begin
+
   mst_priority(0)  <= "111";
-  mst_HSEL(0)      <= HSEL;
-  mst_HADDR(0)     <= HADDR;
-  mst_HWDATA(0)    <= HWDATA;
-  mst_HWRITE(0)    <= HWRITE;
-  mst_HSIZE(0)     <= HSIZE;
-  mst_HBURST(0)    <= HBURST;
-  mst_HPROT(0)     <= HPROT;
-  mst_HTRANS(0)    <= HTRANS;
-  mst_HMASTLOCK(0) <= HMASTLOCK;
-  mst_HREADY(0)    <= HREADY;
-  HRDATA           <= mst_HRDATA(0);
-  HREADYOUT        <= mst_HREADYOUT(0);
-  HRESP            <= mst_HRESP(0);
+  mst_hsel(0)      <= hsel;
+  mst_haddr(0)     <= haddr;
+  mst_hwdata(0)    <= hwdata;
+  mst_hwrite(0)    <= hwrite;
+  mst_hsize(0)     <= hsize;
+  mst_hburst(0)    <= hburst;
+  mst_hprot(0)     <= hprot;
+  mst_htrans(0)    <= htrans;
+  mst_hmastlock(0) <= hmastlock;
+  mst_hready(0)    <= hready;
+  hrdata           <= mst_hrdata(0);
+  hreadyout        <= mst_hreadyout(0);
+  hresp            <= mst_hresp(0);
 
-  mst_priority(1)  <= "001";
-  mst_HREADY(1)    <= mst_HREADYOUT(1);
+  mst_priority(1) <= "001";
+  mst_hready(1)   <= mst_hreadyout(1);
 
+  -- Drive the second master interface.
   u_mst1 : entity work.peripheral_bfm_master_ahb4
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => 32,
+      XLEN            => 32)
     port map (
-      HRESETn   => HRESETn,
-      HCLK      => HCLK,
+      hreset_n  => hreset_n,
+      hclk      => hclk,
       req_valid => '0',
       req_write => '0',
       req_addr  => (others => '0'),
@@ -161,18 +179,18 @@ begin
       rsp_valid => open,
       rsp_rdata => open,
       rsp_err   => open,
-      HSEL      => mst_HSEL(1),
-      HADDR     => mst_HADDR(1),
-      HWDATA    => mst_HWDATA(1),
-      HRDATA    => mst_HRDATA(1),
-      HWRITE    => mst_HWRITE(1),
-      HSIZE     => mst_HSIZE(1),
-      HBURST    => mst_HBURST(1),
-      HPROT     => mst_HPROT(1),
-      HTRANS    => mst_HTRANS(1),
-      HMASTLOCK => mst_HMASTLOCK(1),
-      HREADY    => mst_HREADYOUT(1),
-      HRESP     => mst_HRESP(1)
+      hsel      => mst_hsel(1),
+      haddr     => mst_haddr(1),
+      hwdata    => mst_hwdata(1),
+      hrdata    => mst_hrdata(1),
+      hwrite    => mst_hwrite(1),
+      hsize     => mst_hsize(1),
+      hburst    => mst_hburst(1),
+      hprot     => mst_hprot(1),
+      htrans    => mst_htrans(1),
+      hmastlock => mst_hmastlock(1),
+      hready    => mst_hreadyout(1),
+      hresp     => mst_hresp(1)
     );
 
   slv_addr_base(0) <= x"00000000";
@@ -182,98 +200,112 @@ begin
   slv_addr_base(2) <= x"00000800";
   slv_addr_mask(2) <= x"FFFFFC00";
 
+  -- Connect the AHB4 interfaces to the MSI core.
   u_msi_ahb4 : entity work.peripheral_msi_interface_ahb4
-    generic map (PLEN => 32, XLEN => 32, MASTERS => MASTERS, SLAVES => SLAVES)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MASTERS         => MASTERS,
+      SLAVES          => SLAVES)
     port map (
-      HRESETn       => HRESETn,
-      HCLK          => HCLK,
+      hreset_n      => hreset_n,
+      hclk          => hclk,
       mst_priority  => mst_priority,
-      mst_HSEL      => mst_HSEL,
-      mst_HADDR     => mst_HADDR,
-      mst_HWDATA    => mst_HWDATA,
-      mst_HRDATA    => mst_HRDATA,
-      mst_HWRITE    => mst_HWRITE,
-      mst_HSIZE     => mst_HSIZE,
-      mst_HBURST    => mst_HBURST,
-      mst_HPROT     => mst_HPROT,
-      mst_HTRANS    => mst_HTRANS,
-      mst_HMASTLOCK => mst_HMASTLOCK,
-      mst_HREADYOUT => mst_HREADYOUT,
-      mst_HREADY    => mst_HREADY,
-      mst_HRESP     => mst_HRESP,
+      mst_hsel      => mst_hsel,
+      mst_haddr     => mst_haddr,
+      mst_hwdata    => mst_hwdata,
+      mst_hrdata    => mst_hrdata,
+      mst_hwrite    => mst_hwrite,
+      mst_hsize     => mst_hsize,
+      mst_hburst    => mst_hburst,
+      mst_hprot     => mst_hprot,
+      mst_htrans    => mst_htrans,
+      mst_hmastlock => mst_hmastlock,
+      mst_hreadyout => mst_hreadyout,
+      mst_hready    => mst_hready,
+      mst_hresp     => mst_hresp,
       slv_addr_mask => slv_addr_mask,
       slv_addr_base => slv_addr_base,
-      slv_HSEL      => slv_HSEL,
-      slv_HADDR     => slv_HADDR,
-      slv_HWDATA    => slv_HWDATA,
-      slv_HRDATA    => slv_HRDATA,
-      slv_HWRITE    => slv_HWRITE,
-      slv_HSIZE     => slv_HSIZE,
-      slv_HBURST    => slv_HBURST,
-      slv_HPROT     => slv_HPROT,
-      slv_HTRANS    => slv_HTRANS,
-      slv_HMASTLOCK => slv_HMASTLOCK,
-      slv_HREADYOUT => slv_HREADYOUT,
-      slv_HREADY    => slv_HREADY,
-      slv_HRESP     => slv_HRESP
+      slv_hsel      => slv_hsel,
+      slv_haddr     => slv_haddr,
+      slv_hwdata    => slv_hwdata,
+      slv_hrdata    => slv_hrdata,
+      slv_hwrite    => slv_hwrite,
+      slv_hsize     => slv_hsize,
+      slv_hburst    => slv_hburst,
+      slv_hprot     => slv_hprot,
+      slv_htrans    => slv_htrans,
+      slv_hmastlock => slv_hmastlock,
+      slv_hreadyout => slv_hreadyout,
+      slv_hready    => slv_hready,
+      slv_hresp     => slv_hresp
     );
 
+  -- Connect the first target memory.
   u_slv0 : entity work.peripheral_bfm_slave_ahb4
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
-      HRESETn   => HRESETn,
-      HCLK      => HCLK,
-      HSEL      => slv_HSEL(0),
-      HADDR     => slv_HADDR(0),
-      HWDATA    => slv_HWDATA(0),
-      HRDATA    => slv_HRDATA(0),
-      HWRITE    => slv_HWRITE(0),
-      HSIZE     => slv_HSIZE(0),
-      HBURST    => slv_HBURST(0),
-      HPROT     => slv_HPROT(0),
-      HTRANS    => slv_HTRANS(0),
-      HMASTLOCK => slv_HMASTLOCK(0),
-      HREADY    => slv_HREADYOUT(0),
-      HREADYOUT => slv_HREADY(0),
-      HRESP     => slv_HRESP(0)
+      hreset_n  => hreset_n,
+      hclk      => hclk,
+      hsel      => slv_hsel(0),
+      haddr     => slv_haddr(0),
+      hwdata    => slv_hwdata(0),
+      hrdata    => slv_hrdata(0),
+      hwrite    => slv_hwrite(0),
+      hsize     => slv_hsize(0),
+      hburst    => slv_hburst(0),
+      hprot     => slv_hprot(0),
+      htrans    => slv_htrans(0),
+      hmastlock => slv_hmastlock(0),
+      hready    => slv_hreadyout(0),
+      hreadyout => slv_hready(0),
+      hresp     => slv_hresp(0)
     );
 
+  -- Connect the second target memory.
   u_slv1 : entity work.peripheral_bfm_slave_ahb4
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
-      HRESETn   => HRESETn,
-      HCLK      => HCLK,
-      HSEL      => slv_HSEL(1),
-      HADDR     => slv_HADDR(1),
-      HWDATA    => slv_HWDATA(1),
-      HRDATA    => slv_HRDATA(1),
-      HWRITE    => slv_HWRITE(1),
-      HSIZE     => slv_HSIZE(1),
-      HBURST    => slv_HBURST(1),
-      HPROT     => slv_HPROT(1),
-      HTRANS    => slv_HTRANS(1),
-      HMASTLOCK => slv_HMASTLOCK(1),
-      HREADY    => slv_HREADYOUT(1),
-      HREADYOUT => slv_HREADY(1),
-      HRESP     => slv_HRESP(1)
+      hreset_n  => hreset_n,
+      hclk      => hclk,
+      hsel      => slv_hsel(1),
+      haddr     => slv_haddr(1),
+      hwdata    => slv_hwdata(1),
+      hrdata    => slv_hrdata(1),
+      hwrite    => slv_hwrite(1),
+      hsize     => slv_hsize(1),
+      hburst    => slv_hburst(1),
+      hprot     => slv_hprot(1),
+      htrans    => slv_htrans(1),
+      hmastlock => slv_hmastlock(1),
+      hready    => slv_hreadyout(1),
+      hreadyout => slv_hready(1),
+      hresp     => slv_hresp(1)
     );
 
-  process (HCLK, HRESETn)
+  -- Track error responses for unmapped accesses on rising hclk edges with asynchronous reset.
+  p_decode_error : process (hclk, hreset_n)
   begin
-    if (HRESETn = '0') then
+
+    if (hreset_n = '0') then
       slv2_err_q <= '0';
-    elsif rising_edge(HCLK) then
-      if (slv_HREADYOUT(2) = '1') then
-        if (slv_HSEL(2) = '1' and (slv_HTRANS(2) = HTRANS_NONSEQ or slv_HTRANS(2) = HTRANS_SEQ)) then
+    elsif rising_edge(hclk) then
+      if (slv_hreadyout(2) = '1') then
+        if (slv_hsel(2) = '1' and (slv_htrans(2) = HTRANS_NONSEQ or slv_htrans(2) = HTRANS_SEQ)) then
           slv2_err_q <= '1';
         else
           slv2_err_q <= '0';
         end if;
       end if;
     end if;
-  end process;
 
-  slv_HRDATA(2) <= (others => '0');
-  slv_HREADY(2) <= '1';
-  slv_HRESP(2)  <= HRESP_ERROR when (slv2_err_q = '1') else HRESP_OKAY;
+  end process p_decode_error;
+
+  slv_hrdata(2) <= (others => '0');
+  slv_hready(2) <= '1';
+  slv_hresp(2)  <= HRESP_ERROR when (slv2_err_q = '1') else HRESP_OKAY;
+
 end architecture rtl;

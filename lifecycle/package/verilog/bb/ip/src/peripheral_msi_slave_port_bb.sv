@@ -38,17 +38,20 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate BB transfers to a single slave.
 module peripheral_msi_slave_port_bb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 14,
   parameter XLEN    = 16,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
+  // BB bus controls with active-high reset.
   input puc_rst,
   input mclk,
 
   // Crossbar Master-facing Ports
-  input  [MASTERS-1:0][       2:0] mstpriority,
+  input  [MASTERS-1:0][       2:0] mst_priority,
   input  [MASTERS-1:0]             mst_per_en,
   input  [MASTERS-1:0][  PLEN-1:0] mst_per_addr,
   input  [MASTERS-1:0][XLEN/8-1:0] mst_per_we,
@@ -62,20 +65,15 @@ module peripheral_msi_slave_port_bb #(
   output [  XLEN-1:0] slv_per_din,
   input  [  XLEN-1:0] slv_per_dout,
 
+  // Arbitration control exchanged with the slave ports.
   input  [MASTERS-1:0] can_switch,
   output [MASTERS-1:0] granted_master
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Width of a binary port index, including single-port configurations.
   localparam MASTER_BITS = MASTERS > 1 ? $clog2(MASTERS) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Selected priority and round-robin grant history.
   logic [            2:0]              requested_priority_lvl;
   logic [MASTERS    -1:0]              priority_masters;
   logic [MASTERS    -1:0]              winner_onehot;
@@ -83,11 +81,9 @@ module peripheral_msi_slave_port_bb #(
   logic [MASTER_BITS-1:0]              winner_idx;
   logic                                unused_cs;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [MASTER_BITS-1:0] onehot2int(input logic [MASTERS-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [MASTER_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [MASTERS-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < MASTERS; i++) begin
       if (onehot[i]) begin
@@ -96,10 +92,10 @@ module peripheral_msi_slave_port_bb #(
     end
   endfunction
 
+  // Find the highest priority among requesting masters.
   function automatic logic [2:0] highest_requested_priority(
-    input logic [MASTERS-1:0]      req,
-    input logic [MASTERS-1:0][2:0] priorities
-  );
+    input logic [MASTERS-1:0] req,  // Requesting masters.
+    /* Per-master priorities. */ input logic [MASTERS-1:0][2:0] priorities);
     highest_requested_priority = 3'd0;
     for (int n = 0; n < MASTERS; n++) begin
       if (req[n] && priorities[n] > highest_requested_priority) begin
@@ -108,20 +104,21 @@ module peripheral_msi_slave_port_bb #(
     end
   endfunction
 
+  // Return the active requests at the selected priority.
   function automatic logic [MASTERS-1:0] requesters(
-    input logic [MASTERS-1:0]      req,
-    input logic [MASTERS-1:0][2:0] priorities,
-    input logic [        2:0]      priority_select
-  );
+    input logic [MASTERS-1:0] req,  // Requesting masters.
+    input logic [MASTERS-1:0][2:0] priorities,  // Per-master priorities.
+    /* Selected priority level. */ input logic [2:0] priority_select);
     for (int n = 0; n < MASTERS; n++) begin
-      requesters[n] = (priorities[n] == priority_select) & req[n];
+      requesters[n] = (priorities[n] == priority_select) & req[n];  // Consider only pending requests.
     end
   endfunction
 
+  // Search cyclically after the last winner at this priority.
   function automatic logic [MASTERS-1:0] nxt_master(
-    input logic [MASTERS-1:0] pending_masters,
-    input logic [MASTERS-1:0] last_master
-  );
+    input logic [MASTERS-1:0] pending_masters,  // Eligible masters.
+    /* Last winner at this priority. */ input logic [MASTERS-1:0] last_master);
+    // Starting point and duplicated request vector for wraparound arbitration.
     int                   offset;
     logic [MASTERS*2-1:0] sr;
 
@@ -129,23 +126,20 @@ module peripheral_msi_slave_port_bb #(
     offset     = int'(onehot2int(last_master)) + 1;
     sr         = {pending_masters, pending_masters};
     for (int n = 0; n < MASTERS; n++) begin
-      if (sr[n + offset]) begin
+      if (sr[n+offset]) begin
         return (MASTERS'(1) << ((n + offset) % MASTERS));
       end
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   assign unused_cs              = ^can_switch;
-  assign requested_priority_lvl = highest_requested_priority(mst_per_en, mstpriority);
-  assign priority_masters       = requesters(mst_per_en, mstpriority, requested_priority_lvl);
+  assign requested_priority_lvl = highest_requested_priority(mst_per_en, mst_priority);
+  assign priority_masters       = requesters(mst_per_en, mst_priority, requested_priority_lvl);
   assign winner_onehot          = nxt_master(priority_masters, last_granted_masters[requested_priority_lvl]);
   assign winner_idx             = onehot2int(winner_onehot);
 
-  always_ff @(posedge mclk or posedge puc_rst) begin
+  // Remember the last winner at each priority.
+  always_ff @(posedge mclk or posedge puc_rst) begin : p_rotate_priority
     if (puc_rst) begin
       for (int p = 0; p < 8; p++) begin
         last_granted_masters[p] <= MASTERS'(1);

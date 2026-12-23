@@ -38,14 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the APB4 bus functional models to the host test interface.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic              PCLK,
-  input  logic              PRESETn,
+  // Clock for APB4 transfers.
+  input logic pclk,
+  input logic preset_n,
 
+  // Host command and response handshakes.
   input  logic              req_valid,
   input  logic              req_write,
   input  logic [  PLEN-1:0] req_addr,
@@ -58,33 +62,36 @@ module peripheral_design #(
 );
   import peripheral_apb4_pkg::*;
 
-  logic              PSEL;
-  logic              PENABLE;
-  logic [  PLEN-1:0] PADDR;
-  logic [  XLEN-1:0] PWDATA;
-  logic [  XLEN-1:0] PRDATA_slv;
-  logic [  XLEN-1:0] PRDATA;
-  logic              PWRITE;
-  logic [XLEN/8-1:0] PSTRB;
-  logic [       2:0] PPROT;
-  logic              PREADY_slv;
-  logic              PREADY;
-  logic              PSLVERR_slv;
-  logic              PSLVERR;
+  // APB selection, access controls and data.
+  logic              psel;
+  logic              penable;
+  logic [  PLEN-1:0] paddr;
+  logic [  XLEN-1:0] pwdata;
+  logic [  XLEN-1:0] prdata_slv;
+  logic [  XLEN-1:0] prdata;
+  logic              pwrite;
+  logic [XLEN/8-1:0] pstrb;
+  logic [       2:0] pprot;
+  logic              pready_slv;
+  logic              pready;
+  logic              pslverr_slv;
+  logic              pslverr;
 
-  logic              addr_oob;
+  // Address checks for requests outside the implemented memory.
+  logic addr_oob;
 
-  assign addr_oob = (PADDR[PLEN-1:10] != '0);
-  assign PREADY   = addr_oob ? 1'b1 : PREADY_slv;
-  assign PSLVERR  = addr_oob ? PRESP_SLVERR : PSLVERR_slv;
-  assign PRDATA   = addr_oob ? '0 : PRDATA_slv;
+  assign addr_oob = (paddr[PLEN-1:10] != '0);
+  assign pready   = addr_oob ? 1'b1 : pready_slv;
+  assign pslverr  = addr_oob ? PRESP_SLVERR : pslverr_slv;
+  assign prdata   = addr_oob ? '0 : prdata_slv;
 
+  // Translate host commands into bus transfers.
   peripheral_bfm_master_apb4 #(
     .PLEN(PLEN),
     .XLEN(XLEN)
   ) u_bfm_master (
-    .PRESETn  (PRESETn),
-    .PCLK     (PCLK),
+    .preset_n (preset_n),
+    .pclk     (pclk),
     .req_valid(req_valid),
     .req_write(req_write),
     .req_addr (req_addr),
@@ -94,34 +101,35 @@ module peripheral_design #(
     .rsp_valid(rsp_valid),
     .rsp_rdata(rsp_rdata),
     .rsp_err  (rsp_err),
-    .PSEL     (PSEL),
-    .PENABLE  (PENABLE),
-    .PADDR    (PADDR),
-    .PWDATA   (PWDATA),
-    .PRDATA   (PRDATA),
-    .PWRITE   (PWRITE),
-    .PSTRB    (PSTRB),
-    .PPROT    (PPROT),
-    .PREADY   (PREADY),
-    .PSLVERR  (PSLVERR)
+    .psel     (psel),
+    .penable  (penable),
+    .paddr    (paddr),
+    .pwdata   (pwdata),
+    .prdata   (prdata),
+    .pwrite   (pwrite),
+    .pstrb    (pstrb),
+    .pprot    (pprot),
+    .pready   (pready),
+    .pslverr  (pslverr)
   );
 
+  // Service the bus with the functional target model.
   peripheral_bfm_slave_apb4 #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
     .MEM_DEPTH(MEM_DEPTH)
   ) u_bfm_slave (
-    .PRESETn(PRESETn),
-    .PCLK   (PCLK),
-    .PSEL   (PSEL && !addr_oob),
-    .PENABLE(PENABLE),
-    .PADDR  (PADDR),
-    .PWDATA (PWDATA),
-    .PRDATA (PRDATA_slv),
-    .PWRITE (PWRITE),
-    .PSTRB  (PSTRB),
-    .PPROT  (PPROT),
-    .PREADY (PREADY_slv),
-    .PSLVERR(PSLVERR_slv)
+    .preset_n(preset_n),
+    .pclk    (pclk),
+    .psel    (psel && !addr_oob),
+    .penable (penable),
+    .paddr   (paddr),
+    .pwdata  (pwdata),
+    .prdata  (prdata_slv),
+    .pwrite  (pwrite),
+    .pstrb   (pstrb),
+    .pprot   (pprot),
+    .pready  (pready_slv),
+    .pslverr (pslverr_slv)
   );
 endmodule

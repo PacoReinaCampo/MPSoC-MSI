@@ -38,27 +38,32 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Start the AXI4 verification environment after reset.
 module peripheral_test (
+  // Shared bus interface for stimulus and observation.
   peripheral_design_if vif
 );
+  // Connect stimulus generation to response checking.
   peripheral_environment environment;
 
-  initial begin
+  // Reset the bus and run the configured transaction generator.
+  initial begin : p_run_environment
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold the bus in its idle state during reset.
   task apply_reset();
-    vif.ARESETn     = 1'b0;
+    vif.areset_n  = 1'b0;
     vif.req_valid = 1'b0;
     vif.req_write = 1'b0;
     vif.req_addr  = 32'h0;
     vif.req_wdata = 32'h0;
     vif.req_strb  = 4'h0;
-    repeat (3) @(negedge vif.ACLK);
-    vif.ARESETn     = 1'b1;
-    repeat (2) @(negedge vif.ACLK);
+    repeat (3) @(negedge vif.aclk);
+    vif.areset_n = 1'b1;
+    repeat (2) @(negedge vif.aclk);
   endtask
 endmodule

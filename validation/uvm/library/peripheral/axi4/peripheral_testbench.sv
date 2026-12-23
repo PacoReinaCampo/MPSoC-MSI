@@ -43,61 +43,70 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
-  bit ACLK;
+// Clock the AXI4 design and run the UVM testbench.
+module peripheral_uvm_tb;
+  // Clock source for the AXI4 test.
+  bit aclk;
 
-  always #5 ACLK = ~ACLK;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 aclk = ~aclk;
+  end
 
-  peripheral_design_if vif (ACLK);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (aclk);
 
-  peripheral_design dut (
-    .ACLK    (vif.ACLK),
-    .ARESETn (vif.ARESETn),
-    .AWID    (vif.AWID),
-    .AWADDR  (vif.AWADDR),
-    .AWLEN   (vif.AWLEN),
-    .AWSIZE  (vif.AWSIZE),
-    .AWBURST (vif.AWBURST),
-    .AWLOCK  (vif.AWLOCK),
-    .AWCACHE (vif.AWCACHE),
-    .AWPROT  (vif.AWPROT),
-    .AWQOS   (vif.AWQOS),
-    .AWREGION(vif.AWREGION),
-    .AWVALID (vif.AWVALID),
-    .AWREADY (vif.AWREADY),
-    .WDATA   (vif.WDATA),
-    .WSTRB   (vif.WSTRB),
-    .WLAST   (vif.WLAST),
-    .WVALID  (vif.WVALID),
-    .WREADY  (vif.WREADY),
-    .BID     (vif.BID),
-    .BRESP   (vif.BRESP),
-    .BVALID  (vif.BVALID),
-    .BREADY  (vif.BREADY),
-    .ARID    (vif.ARID),
-    .ARADDR  (vif.ARADDR),
-    .ARLEN   (vif.ARLEN),
-    .ARSIZE  (vif.ARSIZE),
-    .ARBURST (vif.ARBURST),
-    .ARLOCK  (vif.ARLOCK),
-    .ARCACHE (vif.ARCACHE),
-    .ARPROT  (vif.ARPROT),
-    .ARQOS   (vif.ARQOS),
-    .ARREGION(vif.ARREGION),
-    .ARVALID (vif.ARVALID),
-    .ARREADY (vif.ARREADY),
-    .RID     (vif.RID),
-    .RDATA   (vif.RDATA),
-    .RRESP   (vif.RRESP),
-    .RLAST   (vif.RLAST),
-    .RVALID  (vif.RVALID),
-    .RREADY  (vif.RREADY)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .aclk    (u_bus.aclk),
+    .areset_n(u_bus.areset_n),
+    .awid    (u_bus.awid),
+    .awaddr  (u_bus.awaddr),
+    .awlen   (u_bus.awlen),
+    .awsize  (u_bus.awsize),
+    .awburst (u_bus.awburst),
+    .awlock  (u_bus.awlock),
+    .awcache (u_bus.awcache),
+    .awprot  (u_bus.awprot),
+    .awqos   (u_bus.awqos),
+    .awregion(u_bus.awregion),
+    .awvalid (u_bus.awvalid),
+    .awready (u_bus.awready),
+    .wdata   (u_bus.wdata),
+    .wstrb   (u_bus.wstrb),
+    .wlast   (u_bus.wlast),
+    .wvalid  (u_bus.wvalid),
+    .wready  (u_bus.wready),
+    .bid     (u_bus.bid),
+    .bresp   (u_bus.bresp),
+    .bvalid  (u_bus.bvalid),
+    .bready  (u_bus.bready),
+    .arid    (u_bus.arid),
+    .araddr  (u_bus.araddr),
+    .arlen   (u_bus.arlen),
+    .arsize  (u_bus.arsize),
+    .arburst (u_bus.arburst),
+    .arlock  (u_bus.arlock),
+    .arcache (u_bus.arcache),
+    .arprot  (u_bus.arprot),
+    .arqos   (u_bus.arqos),
+    .arregion(u_bus.arregion),
+    .arvalid (u_bus.arvalid),
+    .arready (u_bus.arready),
+    .rid     (u_bus.rid),
+    .rdata   (u_bus.rdata),
+    .rresp   (u_bus.rresp),
+    .rlast   (u_bus.rlast),
+    .rvalid  (u_bus.rvalid),
+    .rready  (u_bus.rready)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Start the configured test with waveform recording enabled.
+  initial begin : p_run_uvm
+    // Publish the bus interface to UVM components before starting the test.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

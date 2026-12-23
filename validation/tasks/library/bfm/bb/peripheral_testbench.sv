@@ -40,30 +40,38 @@
 
 `include "peripheral_model.sv"
 
-module peripheral_testbench;
+// Clock the BB design and run the directed test tasks.
+module peripheral_tb;
+  // Clock source for the BB test.
   bit mclk;
 
-  always #5 mclk = ~mclk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 mclk = ~mclk;
+  end
 
-  peripheral_design_if vif (mclk);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (mclk);
 
-  peripheral_design dut (
-    .mclk     (vif.mclk),
-    .puc_rst  (vif.puc_rst),
-    .req_valid(vif.req_valid),
-    .req_write(vif.req_write),
-    .req_addr (vif.req_addr),
-    .req_wdata(vif.req_wdata),
-    .req_strb (vif.req_strb),
-    .req_ready(vif.req_ready),
-    .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .mclk     (u_bus.mclk),
+    .puc_rst  (u_bus.puc_rst),
+    .req_valid(u_bus.req_valid),
+    .req_write(u_bus.req_write),
+    .req_addr (u_bus.req_addr),
+    .req_wdata(u_bus.req_wdata),
+    .req_strb (u_bus.req_strb),
+    .req_ready(u_bus.req_ready),
+    .rsp_valid(u_bus.rsp_valid),
+    .rsp_rdata(u_bus.rsp_rdata)
   );
 
-  initial begin
+  // Run the directed transfers and finish after the checks return.
+  initial begin : p_run_transfers
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_bus.run();
     $display("MPSoC-MSI tasks BFM BB PASS");
     $finish;
   end

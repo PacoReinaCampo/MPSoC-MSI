@@ -38,28 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the bus agent to the reference scoreboard.
 class peripheral_environment;
-  peripheral_agent      agent;
-  peripheral_scoreboard scoreboard;
+  // Bus agent, scoreboard and observation path.
+  peripheral_agent                  agent;
+  peripheral_scoreboard             scoreboard;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(
+    /* Shared bus interface. */ virtual peripheral_design_if vif);
     monitor_to_scoreboard = new();
-    agent      = new(vif, monitor_to_scoreboard);
-    scoreboard = new(monitor_to_scoreboard);
+    agent                 = new(vif, monitor_to_scoreboard);
+    scoreboard            = new(monitor_to_scoreboard);
   endfunction
 
+  // Wait for the scoreboard to check the full set of transactions.
   task run();
+    // Number of observations required before ending the test.
     int expected_total;
     expected_total = 2 * agent.generator.count + 1;
-    fork
+    // Start the worker tasks without blocking the caller.
+    fork : blk_environment_tasks
       agent.run();
       scoreboard.run();
     join_none
 
     wait (scoreboard.compare_cnt == expected_total);
-    if (scoreboard.errors != 0)
-      $fatal(1, "MPSoC-MSI classes BFM APB4 FAILED (%0d errors)", scoreboard.errors);
+    if (scoreboard.errors != 0) $fatal(1, "MPSoC-MSI classes BFM APB4 FAILED (%0d errors)", scoreboard.errors);
     $display("MPSoC-MSI classes BFM APB4 PASS (%0d transactions)", scoreboard.compare_cnt);
     $finish;
   endtask

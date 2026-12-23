@@ -39,97 +39,115 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Declare the AHB4 test configuration for component instantiation.
 package peripheral_types_design_pkg is
+
   component peripheral_types_design is
     port (
-    HCLK     : in  std_logic;
-    HRESETn     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      -- AHB4 clock, active-low reset and transfer signals.
+      hclk      : in    std_logic;
+      hreset_n  : in    std_logic;
+      req_valid : in    std_logic;
+      req_write : in    std_logic;
+      req_addr  : in    std_logic_vector(31 downto 0);
+      req_wdata : in    std_logic_vector(31 downto 0);
+      req_strb  : in    std_logic_vector(3 downto 0);
+      req_ready : out   std_logic;
+      rsp_valid : out   std_logic;
+      rsp_rdata : out   std_logic_vector(31 downto 0);
+      rsp_err   : out   std_logic
     );
   end component peripheral_types_design;
+
 end package peripheral_types_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Connect the AHB4 design to the testbench stimulus and response checks.
 
 entity peripheral_types_design is
   port (
-    HCLK     : in  std_logic;
-    HRESETn     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    -- AHB4 clock, active-low reset and transfer signals.
+    hclk      : in    std_logic;
+    hreset_n  : in    std_logic;
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(31 downto 0);
+    req_wdata : in    std_logic_vector(31 downto 0);
+    req_strb  : in    std_logic_vector(3 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(31 downto 0);
+    rsp_err   : out   std_logic
   );
 end entity peripheral_types_design;
 
+-- Wire the AHB4 test configuration and return the design responses.
+
 architecture rtl of peripheral_types_design is
-  signal HSEL          : std_logic;
-  signal HADDR         : std_logic_vector(31 downto 0);
-  signal HWDATA        : std_logic_vector(31 downto 0);
-  signal HRDATA_slv    : std_logic_vector(31 downto 0);
-  signal HRDATA        : std_logic_vector(31 downto 0);
-  signal HWRITE        : std_logic;
-  signal HSIZE         : std_logic_vector(2 downto 0);
-  signal HBURST        : std_logic_vector(2 downto 0);
-  signal HPROT         : std_logic_vector(3 downto 0);
-  signal HTRANS        : std_logic_vector(1 downto 0);
-  signal HMASTLOCK     : std_logic;
-  signal HREADY        : std_logic;
-  signal HREADYOUT_slv : std_logic;
-  signal HRESP_slv     : std_logic;
-  signal HRESP         : std_logic;
+
+  -- AHB request and response path.
+  signal hsel          : std_logic;
+  signal haddr         : std_logic_vector(31 downto 0);
+  signal hwdata        : std_logic_vector(31 downto 0);
+  signal hrdata_slv    : std_logic_vector(31 downto 0);
+  signal hrdata        : std_logic_vector(31 downto 0);
+  signal hwrite        : std_logic;
+  signal hsize         : std_logic_vector(2 downto 0);
+  signal hburst        : std_logic_vector(2 downto 0);
+  signal hprot         : std_logic_vector(3 downto 0);
+  signal htrans        : std_logic_vector(1 downto 0);
+  signal hmastlock     : std_logic;
+  signal hready        : std_logic;
+  signal hreadyout_slv : std_logic;
+  signal hresp_slv     : std_logic;
+  signal hresp         : std_logic;
   signal addr_oob      : std_logic;
   signal oob_q         : std_logic := '0';
   signal hsel_slv      : std_logic;
-begin
-  addr_oob <= '1' when (HADDR(31 downto 10) /= (21 downto 0 => '0')) else '0';
-  hsel_slv <= HSEL and (not addr_oob);
-  HREADY   <= '1' when (oob_q = '1') else HREADYOUT_slv;
-  HRESP    <= HRESP_ERROR when (oob_q = '1') else HRESP_slv;
-  HRDATA   <= (others => '0') when (oob_q = '1') else HRDATA_slv;
 
-  process (HCLK, HRESETn)
+begin
+
+  addr_oob <= '1' when (haddr(31 downto 10) /= (21 downto 0 => '0')) else '0';
+  hsel_slv <= hsel and (not addr_oob);
+  hready   <= '1' when (oob_q = '1') else hreadyout_slv;
+  hresp    <= HRESP_ERROR when (oob_q = '1') else hresp_slv;
+  hrdata   <= (others => '0') when (oob_q = '1') else hrdata_slv;
+
+  -- Track error responses for unmapped accesses on rising hclk edges with asynchronous reset.
+  p_decode_error : process (hclk, hreset_n)
   begin
-    if (HRESETn = '0') then
+
+    if (hreset_n = '0') then
       oob_q <= '0';
-    elsif rising_edge(HCLK) then
-      if (HREADY = '1') then
-        if (HSEL = '1' and (HTRANS = HTRANS_NONSEQ or HTRANS = HTRANS_SEQ) and addr_oob = '1') then
+    elsif rising_edge(hclk) then
+      if (hready = '1') then
+        if (hsel = '1' and (htrans = HTRANS_NONSEQ or htrans = HTRANS_SEQ) and addr_oob = '1') then
           oob_q <= '1';
         else
           oob_q <= '0';
         end if;
       end if;
     end if;
-  end process;
 
+  end process p_decode_error;
+
+  -- Convert host requests to bus transfers.
   u_bfm_master : entity work.peripheral_bfm_master_ahb4
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => 32,
+      XLEN            => 32)
     port map (
-      HRESETn   => HRESETn,
-      HCLK      => HCLK,
+      hreset_n  => hreset_n,
+      hclk      => hclk,
       req_valid => req_valid,
       req_write => req_write,
       req_addr  => req_addr,
@@ -139,37 +157,41 @@ begin
       rsp_valid => rsp_valid,
       rsp_rdata => rsp_rdata,
       rsp_err   => rsp_err,
-      HSEL      => HSEL,
-      HADDR     => HADDR,
-      HWDATA    => HWDATA,
-      HRDATA    => HRDATA,
-      HWRITE    => HWRITE,
-      HSIZE     => HSIZE,
-      HBURST    => HBURST,
-      HPROT     => HPROT,
-      HTRANS    => HTRANS,
-      HMASTLOCK => HMASTLOCK,
-      HREADY    => HREADY,
-      HRESP     => HRESP
+      hsel      => hsel,
+      haddr     => haddr,
+      hwdata    => hwdata,
+      hrdata    => hrdata,
+      hwrite    => hwrite,
+      hsize     => hsize,
+      hburst    => hburst,
+      hprot     => hprot,
+      htrans    => htrans,
+      hmastlock => hmastlock,
+      hready    => hready,
+      hresp     => hresp
     );
 
+  -- Terminate the bus with the memory model.
   u_bfm_slave : entity work.peripheral_bfm_slave_ahb4
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
-      HRESETn   => HRESETn,
-      HCLK      => HCLK,
-      HSEL      => hsel_slv,
-      HADDR     => HADDR,
-      HWDATA    => HWDATA,
-      HRDATA    => HRDATA_slv,
-      HWRITE    => HWRITE,
-      HSIZE     => HSIZE,
-      HBURST    => HBURST,
-      HPROT     => HPROT,
-      HTRANS    => HTRANS,
-      HMASTLOCK => HMASTLOCK,
-      HREADY    => HREADY,
-      HREADYOUT => HREADYOUT_slv,
-      HRESP     => HRESP_slv
+      hreset_n  => hreset_n,
+      hclk      => hclk,
+      hsel      => hsel_slv,
+      haddr     => haddr,
+      hwdata    => hwdata,
+      hrdata    => hrdata_slv,
+      hwrite    => hwrite,
+      hsize     => hsize,
+      hburst    => hburst,
+      hprot     => hprot,
+      htrans    => htrans,
+      hmastlock => hmastlock,
+      hready    => hready,
+      hreadyout => hreadyout_slv,
+      hresp     => hresp_slv
     );
+
 end architecture rtl;

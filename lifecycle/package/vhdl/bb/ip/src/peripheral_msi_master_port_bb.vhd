@@ -40,45 +40,51 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_bb_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_bb_pkg.all;
+-- Decode BB addresses and select the target for one master.
 
 entity peripheral_msi_master_port_bb is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN    : integer := 14;
     XLEN    : integer := 16;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
-    );
+  );
   port (
-    puc_rst : in std_logic;
-    mclk    : in std_logic;
+    -- BB clock, reset and transfer signals.
+    puc_rst : in    std_logic;
+    mclk    : in    std_logic;
 
     -- BackBone Bus Initiator Port
-    mst_priority : in  std_logic_vector(2 downto 0);
-    mst_per_addr : in  std_logic_vector(PLEN-1 downto 0);
-    mst_per_en   : in  std_logic;
-    mst_per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
-    mst_per_din  : in  std_logic_vector(XLEN-1 downto 0);
-    mst_per_dout : out std_logic_vector(XLEN-1 downto 0);
+    mst_priority : in    std_logic_vector(2 downto 0);
+    mst_per_addr : in    std_logic_vector(PLEN - 1 downto 0);
+    mst_per_en   : in    std_logic;
+    mst_per_we   : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    mst_per_din  : in    std_logic_vector(XLEN - 1 downto 0);
+    mst_per_dout : out   std_logic_vector(XLEN - 1 downto 0);
 
     -- Crossbar Slave-facing Ports
-    slvADDRmask  : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slvADDRbase  : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slvpriority  : out std_logic_vector(2 downto 0);
-    slv_per_en   : out std_logic_vector(SLAVES-1 downto 0);
-    slv_per_addr : out std_logic_vector(PLEN-1 downto 0);
-    slv_per_we   : out std_logic_vector(XLEN/8-1 downto 0);
-    slv_per_din  : out std_logic_vector(XLEN-1 downto 0);
-    slv_per_dout : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
+    slv_addr_mask : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_addr_base : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_priority  : out   std_logic_vector(2 downto 0);
+    slv_per_en    : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_per_addr  : out   std_logic_vector(PLEN - 1 downto 0);
+    slv_per_we    : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+    slv_per_din   : out   std_logic_vector(XLEN - 1 downto 0);
+    slv_per_dout  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
 
-    can_switch     : out std_logic;
-    master_granted : in  std_logic_vector(SLAVES-1 downto 0)
-    );
-end peripheral_msi_master_port_bb;
+    -- Indicate when arbitration can change the selected master.
+    can_switch     : out   std_logic;
+    master_granted : in    std_logic_vector(SLAVES - 1 downto 0)
+  );
+end entity peripheral_msi_master_port_bb;
+
+-- Compare addresses with the target windows and route the selected response.
 
 architecture rtl of peripheral_msi_master_port_bb is
 
@@ -86,50 +92,66 @@ architecture rtl of peripheral_msi_master_port_bb is
   -- Constants
   ------------------------------------------------------------------------------
 
+  -- Width of the encoded slave selection.
   constant SLAVES_BITS : integer := sel_bits(SLAVES);
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
-  signal addr_match   : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_per_en_s : std_logic_vector(SLAVES-1 downto 0);
+  -- Identify matching address windows.
+  signal addr_match   : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_per_en_s : std_logic_vector(SLAVES - 1 downto 0);
   signal is_granted   : std_logic;
-  signal slave_sel    : std_logic_vector(SLAVES_BITS-1 downto 0);
+  signal slave_sel    : std_logic_vector(SLAVES_BITS - 1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Functions
   ------------------------------------------------------------------------------
 
+  -- Encode the asserted bit position as an integer.
+
   function onehot2int (
-    onehot : std_logic_vector(SLAVES-1 downto 0)
-    ) return std_logic_vector is
-    variable res : std_logic_vector(SLAVES_BITS-1 downto 0) := (others => '0');
+    -- One-hot selection vector.
+    onehot : std_logic_vector(SLAVES - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Hold intermediate transaction results.
+    variable res : std_logic_vector(SLAVES_BITS - 1 downto 0) := (others => '0');
+
   begin
+
     for i in 0 to SLAVES - 1 loop
+
       if (onehot(i) = '1') then
         res := std_logic_vector(to_unsigned(i, SLAVES_BITS));
       end if;
+
     end loop;
+
     return res;
-  end onehot2int;
+
+  end function onehot2int;
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  generating_0 : for s in 0 to SLAVES - 1 generate
-    addr_match(s)   <= to_stdlogic((mst_per_addr and slvADDRmask(s)) = (slvADDRbase(s) and slvADDRmask(s)));
-    slv_per_en_s(s) <= mst_per_en and addr_match(s);
-  end generate;
+  -- Decode each target window independently.
+
+  gen_address_decode : for slave_index in 0 to SLAVES - 1 generate
+    addr_match(slave_index)   <= to_stdlogic((mst_per_addr and slv_addr_mask(slave_index)) = (slv_addr_base(slave_index) and slv_addr_mask(slave_index)));
+    slv_per_en_s(slave_index) <= mst_per_en and addr_match(slave_index);
+  end generate gen_address_decode;
 
   slv_per_en <= slv_per_en_s;
   is_granted <= reduce_or(slv_per_en_s and master_granted);
   slave_sel  <= onehot2int(slv_per_en_s);
   can_switch <= '1';
 
-  slvpriority  <= mst_priority;
+  slv_priority <= mst_priority;
   slv_per_addr <= mst_per_addr;
   slv_per_we   <= mst_per_we;
   slv_per_din  <= mst_per_din;
@@ -137,6 +159,6 @@ begin
   -- BackBone Bus OR-bus read mux: drives 0 when unselected, unmapped, not granted, or during write
   mst_per_dout <= slv_per_dout(to_integer(unsigned(slave_sel)))
                   when (mst_per_en = '1' and is_granted = '1' and reduce_or(mst_per_we) = '0')
-                  else (others => '0');
+                    else (others => '0');
 
-end rtl;
+end architecture rtl;

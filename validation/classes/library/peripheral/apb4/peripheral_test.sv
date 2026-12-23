@@ -38,29 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Start the APB4 verification environment after reset.
 module peripheral_test (
+  // Shared bus interface for stimulus and observation.
   peripheral_design_if vif
 );
+  // Connect stimulus generation to response checking.
   peripheral_environment environment;
 
-  initial begin
+  // Reset the bus and run the configured transaction generator.
+  initial begin : p_run_environment
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold the bus in its idle state during reset.
   task apply_reset();
-    vif.PRESETn = 1'b0;
-    vif.PSEL    = 1'b0;
-    vif.PENABLE = 1'b0;
-    vif.PADDR   = 32'h0;
-    vif.PWDATA  = 32'h0;
-    vif.PWRITE  = 1'b0;
-    vif.PSTRB   = 4'h0;
-    vif.PPROT   = PPROT_NORMAL;
-    repeat (3) @(negedge vif.PCLK);
-    vif.PRESETn = 1'b1;
-    repeat (2) @(negedge vif.PCLK);
+    vif.preset_n = 1'b0;
+    vif.psel     = 1'b0;
+    vif.penable  = 1'b0;
+    vif.paddr    = 32'h0;
+    vif.pwdata   = 32'h0;
+    vif.pwrite   = 1'b0;
+    vif.pstrb    = 4'h0;
+    vif.pprot    = PPROT_NORMAL;
+    repeat (3) @(negedge vif.pclk);
+    vif.preset_n = 1'b1;
+    repeat (2) @(negedge vif.pclk);
   endtask
 endmodule

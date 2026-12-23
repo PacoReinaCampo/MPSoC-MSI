@@ -39,14 +39,30 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+  use work.vhdl_pkg.all;
 
-use work.vhdl_pkg.all;
+-- Constrain AXI4 signal widths for the packaged bus ports.
+package peripheral_msi_axi4_types_pkg is
 
-package peripheral_msi_axi4_types is
-  subtype axi4_ports_3  is std_logic_matrix(4 downto 0)(2 downto 0);
-  subtype axi4_ports_64 is std_logic_matrix(4 downto 0)(63 downto 0);
-  subtype axi4_ports_4  is std_logic_matrix(4 downto 0)(3 downto 0);
-  subtype axi4_ports_8  is std_logic_matrix(4 downto 0)(7 downto 0);
-  subtype axi4_ports_2  is std_logic_matrix(4 downto 0)(1 downto 0);
-end package peripheral_msi_axi4_types;
+  -- Group 3-bit AXI signals by interface.
+
+  subtype axi4_ports_3_t is std_logic_matrix_t(4 downto 0)(2 downto 0);
+
+  -- Group 64-bit AXI signals by interface.
+
+  subtype axi4_ports_64_t is std_logic_matrix_t(4 downto 0)(63 downto 0);
+
+  -- Group 4-bit AXI signals by interface.
+
+  subtype axi4_ports_4_t is std_logic_matrix_t(4 downto 0)(3 downto 0);
+
+  -- Group 8-bit AXI signals by interface.
+
+  subtype axi4_ports_8_t is std_logic_matrix_t(4 downto 0)(7 downto 0);
+
+  -- Group 2-bit AXI signals by interface.
+
+  subtype axi4_ports_2_t is std_logic_matrix_t(4 downto 0)(1 downto 0);
+
+end package peripheral_msi_axi4_types_pkg;

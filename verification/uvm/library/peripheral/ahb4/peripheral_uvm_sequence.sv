@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Generate paired write and read requests for the driver.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+  // Number of write and readback pairs.
   int count = 8;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Register the object name with its base class.
+  function new(
+    /* Factory instance name. */ string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
+  // Issue paired write and read transactions through the sequencer.
   task body();
-    peripheral_uvm_sequence_item wr_item, rd_item;
+    // Separate handles for writes and their readback requests.
+    peripheral_uvm_sequence_item wr_item;
+    peripheral_uvm_sequence_item rd_item;
     for (int i = 0; i < count; i++) begin
       wr_item = peripheral_uvm_sequence_item::type_id::create("wr_item");
       start_item(wr_item);

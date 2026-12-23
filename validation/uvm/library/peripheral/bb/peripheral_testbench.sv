@@ -43,37 +43,47 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Clock the BB design and run the UVM testbench.
+module peripheral_uvm_tb;
+  // Clock source for the BB test.
   bit mclk;
 
-  always #5 mclk = ~mclk;
-
-  peripheral_design_if vif (mclk);
-
-  peripheral_design dut (
-    .per_dout(vif.per_dout),
-    .mclk    (vif.mclk),
-    .per_addr(vif.per_addr),
-    .per_din (vif.per_din),
-    .per_en  (vif.per_en),
-    .per_we  (vif.per_we),
-    .puc_rst (vif.puc_rst)
-  );
-
-  initial begin
-    vif.puc_rst  = 1'b1;
-    vif.per_addr = 14'h0000;
-    vif.per_en   = 1'b0;
-    vif.per_we   = 2'b00;
-    vif.per_din  = 16'h0000;
-    repeat (3) @(negedge mclk);
-    vif.puc_rst = 1'b0;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 mclk = ~mclk;
   end
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(null, "*", "vif", vif);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (mclk);
+
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .per_dout(u_bus.per_dout),
+    .mclk    (u_bus.mclk),
+    .per_addr(u_bus.per_addr),
+    .per_din (u_bus.per_din),
+    .per_en  (u_bus.per_en),
+    .per_we  (u_bus.per_we),
+    .puc_rst (u_bus.puc_rst)
+  );
+
+  // Initialize the peripheral inputs and assert reset.
+  initial begin : p_reset_bus
+    u_bus.puc_rst  = 1'b1;
+    u_bus.per_addr = 14'h0000;
+    u_bus.per_en   = 1'b0;
+    u_bus.per_we   = 2'b00;
+    u_bus.per_din  = 16'h0000;
+    repeat (3) @(negedge mclk);
+    u_bus.puc_rst = 1'b0;
+  end
+
+  // Start the configured test with waveform recording enabled.
+  initial begin : p_run_uvm
+    // Shared bus interface for stimulus and observation.
+    uvm_config_db#(virtual peripheral_design_if)::set(null, "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

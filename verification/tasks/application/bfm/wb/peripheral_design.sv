@@ -38,14 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the Wishbone bus functional models to the host test interface.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic              wb_clk_i,
-  input  logic              wb_rst_i,
+  // Clock for Wishbone transfers.
+  input logic wb_clk_i,
+  input logic wb_rst_i,
 
+  // Host command and response handshakes.
   input  logic              req_valid,
   input  logic              req_write,
   input  logic [  PLEN-1:0] req_addr,
@@ -56,6 +60,7 @@ module peripheral_design #(
   output logic [  XLEN-1:0] rsp_rdata,
   output logic              rsp_err
 );
+  // Wishbone request and completion signals.
   logic [  PLEN-1:0] wb_adr;
   logic [  XLEN-1:0] wb_dat_m2s;
   logic [  XLEN-1:0] wb_dat_s2m;
@@ -73,7 +78,8 @@ module peripheral_design #(
 
   assign addr_oob = (wb_adr[PLEN-1:10] != '0);
 
-  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Track the response to an unmapped address.
+  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin : p_decode_error
     if (wb_rst_i) begin
       oob_err_q <= 1'b0;
     end else if (wb_cyc && wb_stb && addr_oob && !oob_err_q) begin
@@ -83,6 +89,7 @@ module peripheral_design #(
     end
   end
 
+  // Translate host commands into bus transfers.
   peripheral_bfm_master_wb #(
     .PLEN(PLEN),
     .XLEN(XLEN)
@@ -112,6 +119,7 @@ module peripheral_design #(
     .wb_rty_i (wb_rty_slv)
   );
 
+  // Service the bus with the functional target model.
   peripheral_bfm_slave_wb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

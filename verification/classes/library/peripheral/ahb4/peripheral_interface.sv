@@ -38,23 +38,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect AHB4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic HCLK
+  // Clock for AHB4 transfers.
+  input logic hclk
 );
-  logic        HRESETn;
-  logic        HSEL;
-  logic [31:0] HADDR;
-  logic [31:0] HWDATA;
-  logic [31:0] HRDATA;
-  logic        HWRITE;
-  logic [ 2:0] HSIZE;
-  logic [ 2:0] HBURST;
-  logic [ 3:0] HPROT;
-  logic [ 1:0] HTRANS;
-  logic        HMASTLOCK;
-  logic        HREADY;
-  logic        HREADYOUT;
-  logic        HRESP;
+  // AHB4 bus controls with active-low reset.
+  logic        hreset_n;
+  logic        hsel;
+  logic [31:0] haddr;
+  logic [31:0] hwdata;
+  logic [31:0] hrdata;
+  logic        hwrite;
+  logic [ 2:0] hsize;
+  logic [ 2:0] hburst;
+  logic [ 3:0] hprot;
+  logic [ 1:0] htrans;
+  logic        hmastlock;
+  logic        hready;
+  logic        hreadyout;
+  logic        hresp;
 
-  assign HREADY = HREADYOUT;
+  assign hready = hreadyout;
 endinterface

@@ -40,10 +40,11 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- Define shared BB widths and protocol encodings.
 package peripheral_bb_pkg is
 
   ------------------------------------------------------------------------------
@@ -55,22 +56,26 @@ package peripheral_bb_pkg is
   constant BB_DATA_WIDTH : integer                       := 16;
   constant BB_WE_WIDTH   : integer                       := 2;
   constant BB_BASE_ADDR  : std_logic_vector(14 downto 0) := "000000110010000"; -- 15'h0190
-  constant BB_BASE_WORD  : std_logic_vector(13 downto 0) := BB_BASE_ADDR(14 downto 1); -- 14'h00C8
-  constant BB_DEC_WD     : integer                       := 3;
+
+  -- Address and selection constants for the BB register bank.
+  constant BB_BASE_WORD : std_logic_vector(13 downto 0) := BB_BASE_ADDR(14 downto 1); -- 14'h00C8
+
+  -- BB interface widths and configuration values.
+  constant BB_DEC_WD : integer := 3;
 
   -- Register word offsets (0..3 -> byte offsets 0x0, 0x2, 0x4, 0x6)
-  constant BB_CNTRL1     : std_logic_vector(1 downto 0)  := "00";
-  constant BB_CNTRL2     : std_logic_vector(1 downto 0)  := "01";
-  constant BB_CNTRL3     : std_logic_vector(1 downto 0)  := "10";
-  constant BB_CNTRL4     : std_logic_vector(1 downto 0)  := "11";
+  constant BB_CNTRL1 : std_logic_vector(1 downto 0) := "00";
+  constant BB_CNTRL2 : std_logic_vector(1 downto 0) := "01";
+  constant BB_CNTRL3 : std_logic_vector(1 downto 0) := "10";
+  constant BB_CNTRL4 : std_logic_vector(1 downto 0) := "11";
 
   -- Address bus (14-bit word address)
-  constant AW            : integer                       := BB_ADDR_WIDTH;
+  constant AW : integer := BB_ADDR_WIDTH;
 
   -- Data bus (16-bit word data)
-  constant DW            : integer                       := BB_DATA_WIDTH;
+  constant DW : integer := BB_DATA_WIDTH;
 
   -- Peripheral address space size in 16-bit words (16384 words = 32 KB)
-  constant MEMORY_SIZE   : std_logic_vector(13 downto 0) := "11111111111111";
+  constant MEMORY_SIZE : std_logic_vector(13 downto 0) := "11111111111111";
 
-end peripheral_bb_pkg;
+end package peripheral_bb_pkg;

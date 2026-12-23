@@ -38,27 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track expected data and compare observed reads and status.
 class peripheral_scoreboard;
+  // Comparison counters and expected memory contents.
   int compare_cnt;
   int errors;
-  logic [BB_DATA_WIDTH-1:0] golden [0:7];
+  logic [BB_DATA_WIDTH-1:0] golden[0:7];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Connect this component to the verification environment.
+  function new(
+    /* Completed transfer queue. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    compare_cnt = 0;
-    errors      = 0;
+    compare_cnt                = 0;
+    errors                     = 0;
     for (int i = 0; i < 8; i++) golden[i] = 16'h0000;
   endfunction
 
+  // Check each completion against the reference data.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       monitor_to_scoreboard.get(tr);
       begin
-        string msg;
-        bit sel;
-        logic [2:0] idx;
+        // Diagnostic and address checks for this transaction.
+        string       msg;
+        bit          sel;
+        logic  [2:0] idx;
         sel = (tr.addr >= BB_BASE_WORD) && (tr.addr < (BB_BASE_WORD + 14'd8));
         idx = tr.addr - BB_BASE_WORD;
         if (!sel) begin
@@ -73,7 +80,7 @@ class peripheral_scoreboard;
             errors++;
             $fatal(1, "%s", msg);
           end
-          if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+          if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
           if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
         end else begin
           if (tr.rdata !== golden[idx]) begin

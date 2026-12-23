@@ -38,21 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share APB4 widths and protocol encodings across the design and testbench.
 package peripheral_apb4_pkg;
 
+  // Default bus widths in bits.
   localparam PADDR_SIZE = 32;
   localparam PDATA_SIZE = 32;
 
-  // PPROT
-  localparam [2:0] PPROT_NORMAL      = 3'b000;
-  localparam [2:0] PPROT_PRIVILEGED  = 3'b001;
-  localparam [2:0] PPROT_SECURE      = 3'b000;
-  localparam [2:0] PPROT_NONSECURE   = 3'b010;
-  localparam [2:0] PPROT_DATA        = 3'b000;
+  // APB protection attribute encodings.
+  localparam [2:0] PPROT_NORMAL = 3'b000;
+  localparam [2:0] PPROT_PRIVILEGED = 3'b001;
+  localparam [2:0] PPROT_SECURE = 3'b000;
+  localparam [2:0] PPROT_NONSECURE = 3'b010;
+  localparam [2:0] PPROT_DATA = 3'b000;
   localparam [2:0] PPROT_INSTRUCTION = 3'b100;
 
-  // PSLVERR
-  localparam PRESP_OKAY   = 1'b0;
+  // APB slave response encodings.
+  localparam PRESP_OKAY = 1'b0;
   localparam PRESP_SLVERR = 1'b1;
 
   // Address Test

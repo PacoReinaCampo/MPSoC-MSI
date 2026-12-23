@@ -40,131 +40,135 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_axi4_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_axi4_pkg.all;
+-- Route AXI4 transfers between the configured masters and slaves.
 
 entity peripheral_msi_interface_axi4 is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN     : integer := 64;
     XLEN     : integer := 64;
     ID_WIDTH : integer := 4;
     MASTERS  : integer := 5;
     SLAVES   : integer := 5
-    );
+  );
   port (
     -- Common signals
-    ARESETn : in std_logic;
-    ACLK    : in std_logic;
+    areset_n : in    std_logic;
+    aclk     : in    std_logic;
 
     -- Master Ports; AXI4 masters connect to these
-    mst_priority : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
+    mst_priority : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
 
     -- Write Address Channel (Masters)
-    mst_AWID     : in  std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-    mst_AWADDR   : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-    mst_AWLEN    : in  std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-    mst_AWSIZE   : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_AWBURST  : in  std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-    mst_AWLOCK   : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_AWCACHE  : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_AWPROT   : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_AWQOS    : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_AWREGION : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_AWVALID  : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_AWREADY  : out std_logic_vector(MASTERS-1 downto 0);
+    mst_awid     : in    std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    mst_awaddr   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+    mst_awlen    : in    std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+    mst_awsize   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+    mst_awburst  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+    mst_awlock   : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_awcache  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_awprot   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+    mst_awqos    : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_awregion : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_awvalid  : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_awready  : out   std_logic_vector(MASTERS - 1 downto 0);
 
     -- Write Data Channel (Masters)
-    mst_WDATA  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mst_WSTRB  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-    mst_WLAST  : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_WVALID : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_WREADY : out std_logic_vector(MASTERS-1 downto 0);
+    mst_wdata  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+    mst_wstrb  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+    mst_wlast  : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_wvalid : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_wready : out   std_logic_vector(MASTERS - 1 downto 0);
 
     -- Write Response Channel (Masters)
-    mst_BID    : out std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-    mst_BRESP  : out std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-    mst_BVALID : out std_logic_vector(MASTERS-1 downto 0);
-    mst_BREADY : in  std_logic_vector(MASTERS-1 downto 0);
+    mst_bid    : out   std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    mst_bresp  : out   std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+    mst_bvalid : out   std_logic_vector(MASTERS - 1 downto 0);
+    mst_bready : in    std_logic_vector(MASTERS - 1 downto 0);
 
     -- Read Address Channel (Masters)
-    mst_ARID     : in  std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-    mst_ARADDR   : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-    mst_ARLEN    : in  std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-    mst_ARSIZE   : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_ARBURST  : in  std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-    mst_ARLOCK   : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_ARCACHE  : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_ARPROT   : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_ARQOS    : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_ARREGION : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-    mst_ARVALID  : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_ARREADY  : out std_logic_vector(MASTERS-1 downto 0);
+    mst_arid     : in    std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    mst_araddr   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+    mst_arlen    : in    std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+    mst_arsize   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+    mst_arburst  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+    mst_arlock   : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_arcache  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_arprot   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+    mst_arqos    : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_arregion : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+    mst_arvalid  : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_arready  : out   std_logic_vector(MASTERS - 1 downto 0);
 
     -- Read Data Channel (Masters)
-    mst_RID    : out std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-    mst_RDATA  : out std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mst_RRESP  : out std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-    mst_RLAST  : out std_logic_vector(MASTERS-1 downto 0);
-    mst_RVALID : out std_logic_vector(MASTERS-1 downto 0);
-    mst_RREADY : in  std_logic_vector(MASTERS-1 downto 0);
+    mst_rid    : out   std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    mst_rdata  : out   std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+    mst_rresp  : out   std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+    mst_rlast  : out   std_logic_vector(MASTERS - 1 downto 0);
+    mst_rvalid : out   std_logic_vector(MASTERS - 1 downto 0);
+    mst_rready : in    std_logic_vector(MASTERS - 1 downto 0);
 
     -- Slave Ports; AXI4 slaves connect to these
-    slv_addr_mask : in std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_addr_base : in std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
+    slv_addr_mask : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_addr_base : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
 
     -- Write Address Channel (Slaves)
-    slv_AWID     : out std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-    slv_AWADDR   : out std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_AWLEN    : out std_logic_matrix(SLAVES-1 downto 0)(7 downto 0);
-    slv_AWSIZE   : out std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-    slv_AWBURST  : out std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-    slv_AWLOCK   : out std_logic_vector(SLAVES-1 downto 0);
-    slv_AWCACHE  : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_AWPROT   : out std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-    slv_AWQOS    : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_AWREGION : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_AWVALID  : out std_logic_vector(SLAVES-1 downto 0);
-    slv_AWREADY  : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_awid     : out   std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    slv_awaddr   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_awlen    : out   std_logic_matrix_t(SLAVES - 1 downto 0)(7 downto 0);
+    slv_awsize   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+    slv_awburst  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+    slv_awlock   : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_awcache  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_awprot   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+    slv_awqos    : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_awregion : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_awvalid  : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_awready  : in    std_logic_vector(SLAVES - 1 downto 0);
 
     -- Write Data Channel (Slaves)
-    slv_WDATA  : out std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-    slv_WSTRB  : out std_logic_matrix(SLAVES-1 downto 0)(XLEN/8-1 downto 0);
-    slv_WLAST  : out std_logic_vector(SLAVES-1 downto 0);
-    slv_WVALID : out std_logic_vector(SLAVES-1 downto 0);
-    slv_WREADY : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_wdata  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+    slv_wstrb  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN / 8 - 1 downto 0);
+    slv_wlast  : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_wvalid : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_wready : in    std_logic_vector(SLAVES - 1 downto 0);
 
     -- Write Response Channel (Slaves)
-    slv_BID    : in  std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-    slv_BRESP  : in  std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-    slv_BVALID : in  std_logic_vector(SLAVES-1 downto 0);
-    slv_BREADY : out std_logic_vector(SLAVES-1 downto 0);
+    slv_bid    : in    std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    slv_bresp  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+    slv_bvalid : in    std_logic_vector(SLAVES - 1 downto 0);
+    slv_bready : out   std_logic_vector(SLAVES - 1 downto 0);
 
     -- Read Address Channel (Slaves)
-    slv_ARID     : out std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-    slv_ARADDR   : out std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_ARLEN    : out std_logic_matrix(SLAVES-1 downto 0)(7 downto 0);
-    slv_ARSIZE   : out std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-    slv_ARBURST  : out std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-    slv_ARLOCK   : out std_logic_vector(SLAVES-1 downto 0);
-    slv_ARCACHE  : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_ARPROT   : out std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-    slv_ARQOS    : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_ARREGION : out std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-    slv_ARVALID  : out std_logic_vector(SLAVES-1 downto 0);
-    slv_ARREADY  : in  std_logic_vector(SLAVES-1 downto 0);
+    slv_arid     : out   std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    slv_araddr   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_arlen    : out   std_logic_matrix_t(SLAVES - 1 downto 0)(7 downto 0);
+    slv_arsize   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+    slv_arburst  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+    slv_arlock   : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_arcache  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_arprot   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+    slv_arqos    : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_arregion : out   std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+    slv_arvalid  : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_arready  : in    std_logic_vector(SLAVES - 1 downto 0);
 
     -- Read Data Channel (Slaves)
-    slv_RID    : in  std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-    slv_RDATA  : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-    slv_RRESP  : in  std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-    slv_RLAST  : in  std_logic_vector(SLAVES-1 downto 0);
-    slv_RVALID : in  std_logic_vector(SLAVES-1 downto 0);
-    slv_RREADY : out std_logic_vector(SLAVES-1 downto 0)
-    );
-end peripheral_msi_interface_axi4;
+    slv_rid    : in    std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+    slv_rdata  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+    slv_rresp  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+    slv_rlast  : in    std_logic_vector(SLAVES - 1 downto 0);
+    slv_rvalid : in    std_logic_vector(SLAVES - 1 downto 0);
+    slv_rready : out   std_logic_vector(SLAVES - 1 downto 0)
+  );
+end entity peripheral_msi_interface_axi4;
+
+-- Connect the master and slave port arrays through the crossbar.
 
 architecture rtl of peripheral_msi_interface_axi4 is
 
@@ -174,577 +178,610 @@ architecture rtl of peripheral_msi_interface_axi4 is
 
   component peripheral_msi_master_port_axi4
     generic (
+      -- Address and data widths for the attached bus interfaces.
       PLEN     : integer := 64;
       XLEN     : integer := 64;
       ID_WIDTH : integer := 4;
       MASTERS  : integer := 5;
       SLAVES   : integer := 5
-      );
+    );
     port (
-      ARESETn           : in  std_logic;
-      ACLK              : in  std_logic;
-      mst_priority      : in  std_logic_vector(2 downto 0);
-      mst_AWID          : in  std_logic_vector(ID_WIDTH-1 downto 0);
-      mst_AWADDR        : in  std_logic_vector(PLEN-1 downto 0);
-      mst_AWLEN         : in  std_logic_vector(7 downto 0);
-      mst_AWSIZE        : in  std_logic_vector(2 downto 0);
-      mst_AWBURST       : in  std_logic_vector(1 downto 0);
-      mst_AWLOCK        : in  std_logic;
-      mst_AWCACHE       : in  std_logic_vector(3 downto 0);
-      mst_AWPROT        : in  std_logic_vector(2 downto 0);
-      mst_AWQOS         : in  std_logic_vector(3 downto 0);
-      mst_AWREGION      : in  std_logic_vector(3 downto 0);
-      mst_AWVALID       : in  std_logic;
-      mst_AWREADY       : out std_logic;
-      mst_WDATA         : in  std_logic_vector(XLEN-1 downto 0);
-      mst_WSTRB         : in  std_logic_vector(XLEN/8-1 downto 0);
-      mst_WLAST         : in  std_logic;
-      mst_WVALID        : in  std_logic;
-      mst_WREADY        : out std_logic;
-      mst_BID           : out std_logic_vector(ID_WIDTH-1 downto 0);
-      mst_BRESP         : out std_logic_vector(1 downto 0);
-      mst_BVALID        : out std_logic;
-      mst_BREADY        : in  std_logic;
-      mst_ARID          : in  std_logic_vector(ID_WIDTH-1 downto 0);
-      mst_ARADDR        : in  std_logic_vector(PLEN-1 downto 0);
-      mst_ARLEN         : in  std_logic_vector(7 downto 0);
-      mst_ARSIZE        : in  std_logic_vector(2 downto 0);
-      mst_ARBURST       : in  std_logic_vector(1 downto 0);
-      mst_ARLOCK        : in  std_logic;
-      mst_ARCACHE       : in  std_logic_vector(3 downto 0);
-      mst_ARPROT        : in  std_logic_vector(2 downto 0);
-      mst_ARQOS         : in  std_logic_vector(3 downto 0);
-      mst_ARREGION      : in  std_logic_vector(3 downto 0);
-      mst_ARVALID       : in  std_logic;
-      mst_ARREADY       : out std_logic;
-      mst_RID           : out std_logic_vector(ID_WIDTH-1 downto 0);
-      mst_RDATA         : out std_logic_vector(XLEN-1 downto 0);
-      mst_RRESP         : out std_logic_vector(1 downto 0);
-      mst_RLAST         : out std_logic;
-      mst_RVALID        : out std_logic;
-      mst_RREADY        : in  std_logic;
-      slvADDRmask       : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-      slvADDRbase       : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-      slvpriority       : out std_logic_vector(2 downto 0);
-      slvAWREQ          : out std_logic_vector(SLAVES-1 downto 0);
-      slvAWID           : out std_logic_vector(ID_WIDTH-1 downto 0);
-      slvAWADDR         : out std_logic_vector(PLEN-1 downto 0);
-      slvAWLEN          : out std_logic_vector(7 downto 0);
-      slvAWSIZE         : out std_logic_vector(2 downto 0);
-      slvAWBURST        : out std_logic_vector(1 downto 0);
-      slvAWLOCK         : out std_logic;
-      slvAWCACHE        : out std_logic_vector(3 downto 0);
-      slvAWPROT         : out std_logic_vector(2 downto 0);
-      slvAWQOS          : out std_logic_vector(3 downto 0);
-      slvAWREGION       : out std_logic_vector(3 downto 0);
-      slvAWVALID        : out std_logic;
-      slvAWREADY        : in  std_logic_vector(SLAVES-1 downto 0);
-      slvWDATA          : out std_logic_vector(XLEN-1 downto 0);
-      slvWSTRB          : out std_logic_vector(XLEN/8-1 downto 0);
-      slvWLAST          : out std_logic;
-      slvWVALID         : out std_logic;
-      slvWREADY         : in  std_logic_vector(SLAVES-1 downto 0);
-      slvBID            : in  std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-      slvBRESP          : in  std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-      slvBVALID         : in  std_logic_vector(SLAVES-1 downto 0);
-      slvBREADY         : out std_logic;
-      slvARREQ          : out std_logic_vector(SLAVES-1 downto 0);
-      slvARID           : out std_logic_vector(ID_WIDTH-1 downto 0);
-      slvARADDR         : out std_logic_vector(PLEN-1 downto 0);
-      slvARLEN          : out std_logic_vector(7 downto 0);
-      slvARSIZE         : out std_logic_vector(2 downto 0);
-      slvARBURST        : out std_logic_vector(1 downto 0);
-      slvARLOCK         : out std_logic;
-      slvARCACHE        : out std_logic_vector(3 downto 0);
-      slvARPROT         : out std_logic_vector(2 downto 0);
-      slvARQOS          : out std_logic_vector(3 downto 0);
-      slvARREGION       : out std_logic_vector(3 downto 0);
-      slvARVALID        : out std_logic;
-      slvARREADY        : in  std_logic_vector(SLAVES-1 downto 0);
-      slvRID            : in  std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-      slvRDATA          : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-      slvRRESP          : in  std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-      slvRLAST          : in  std_logic_vector(SLAVES-1 downto 0);
-      slvRVALID         : in  std_logic_vector(SLAVES-1 downto 0);
-      slvRREADY         : out std_logic;
-      can_switch_wr     : out std_logic;
-      can_switch_rd     : out std_logic;
-      master_granted_wr : in  std_logic_vector(SLAVES-1 downto 0);
-      master_granted_rd : in  std_logic_vector(SLAVES-1 downto 0)
-      );
-  end component;
+      -- AXI4 clock, active-low reset and transfer signals.
+      areset_n          : in    std_logic;
+      aclk              : in    std_logic;
+      mst_priority      : in    std_logic_vector(2 downto 0);
+      mst_awid          : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_awaddr        : in    std_logic_vector(PLEN - 1 downto 0);
+      mst_awlen         : in    std_logic_vector(7 downto 0);
+      mst_awsize        : in    std_logic_vector(2 downto 0);
+      mst_awburst       : in    std_logic_vector(1 downto 0);
+      mst_awlock        : in    std_logic;
+      mst_awcache       : in    std_logic_vector(3 downto 0);
+      mst_awprot        : in    std_logic_vector(2 downto 0);
+      mst_awqos         : in    std_logic_vector(3 downto 0);
+      mst_awregion      : in    std_logic_vector(3 downto 0);
+      mst_awvalid       : in    std_logic;
+      mst_awready       : out   std_logic;
+      mst_wdata         : in    std_logic_vector(XLEN - 1 downto 0);
+      mst_wstrb         : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+      mst_wlast         : in    std_logic;
+      mst_wvalid        : in    std_logic;
+      mst_wready        : out   std_logic;
+      mst_bid           : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_bresp         : out   std_logic_vector(1 downto 0);
+      mst_bvalid        : out   std_logic;
+      mst_bready        : in    std_logic;
+      mst_arid          : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_araddr        : in    std_logic_vector(PLEN - 1 downto 0);
+      mst_arlen         : in    std_logic_vector(7 downto 0);
+      mst_arsize        : in    std_logic_vector(2 downto 0);
+      mst_arburst       : in    std_logic_vector(1 downto 0);
+      mst_arlock        : in    std_logic;
+      mst_arcache       : in    std_logic_vector(3 downto 0);
+      mst_arprot        : in    std_logic_vector(2 downto 0);
+      mst_arqos         : in    std_logic_vector(3 downto 0);
+      mst_arregion      : in    std_logic_vector(3 downto 0);
+      mst_arvalid       : in    std_logic;
+      mst_arready       : out   std_logic;
+      mst_rid           : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_rdata         : out   std_logic_vector(XLEN - 1 downto 0);
+      mst_rresp         : out   std_logic_vector(1 downto 0);
+      mst_rlast         : out   std_logic;
+      mst_rvalid        : out   std_logic;
+      mst_rready        : in    std_logic;
+      slv_addr_mask     : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+      slv_addr_base     : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+      slv_priority      : out   std_logic_vector(2 downto 0);
+      slv_awreq         : out   std_logic_vector(SLAVES - 1 downto 0);
+      slv_awid          : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_awaddr        : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_awlen         : out   std_logic_vector(7 downto 0);
+      slv_awsize        : out   std_logic_vector(2 downto 0);
+      slv_awburst       : out   std_logic_vector(1 downto 0);
+      slv_awlock        : out   std_logic;
+      slv_awcache       : out   std_logic_vector(3 downto 0);
+      slv_awprot        : out   std_logic_vector(2 downto 0);
+      slv_awqos         : out   std_logic_vector(3 downto 0);
+      slv_awregion      : out   std_logic_vector(3 downto 0);
+      slv_awvalid       : out   std_logic;
+      slv_awready       : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_wdata         : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_wstrb         : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+      slv_wlast         : out   std_logic;
+      slv_wvalid        : out   std_logic;
+      slv_wready        : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_bid           : in    std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+      slv_bresp         : in    std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+      slv_bvalid        : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_bready        : out   std_logic;
+      slv_arreq         : out   std_logic_vector(SLAVES - 1 downto 0);
+      slv_arid          : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_araddr        : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_arlen         : out   std_logic_vector(7 downto 0);
+      slv_arsize        : out   std_logic_vector(2 downto 0);
+      slv_arburst       : out   std_logic_vector(1 downto 0);
+      slv_arlock        : out   std_logic;
+      slv_arcache       : out   std_logic_vector(3 downto 0);
+      slv_arprot        : out   std_logic_vector(2 downto 0);
+      slv_arqos         : out   std_logic_vector(3 downto 0);
+      slv_arregion      : out   std_logic_vector(3 downto 0);
+      slv_arvalid       : out   std_logic;
+      slv_arready       : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_rid           : in    std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+      slv_rdata         : in    std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+      slv_rresp         : in    std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+      slv_rlast         : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_rvalid        : in    std_logic_vector(SLAVES - 1 downto 0);
+      slv_rready        : out   std_logic;
+      can_switch_wr     : out   std_logic;
+      can_switch_rd     : out   std_logic;
+      master_granted_wr : in    std_logic_vector(SLAVES - 1 downto 0);
+      master_granted_rd : in    std_logic_vector(SLAVES - 1 downto 0)
+    );
+  end component peripheral_msi_master_port_axi4;
 
   component peripheral_msi_slave_port_axi4
     generic (
+      -- Address and data widths for the attached bus interfaces.
       PLEN     : integer := 64;
       XLEN     : integer := 64;
       ID_WIDTH : integer := 4;
       MASTERS  : integer := 5;
       SLAVES   : integer := 5
-      );
+    );
     port (
-      ARESETn           : in  std_logic;
-      ACLK              : in  std_logic;
-      mstpriority       : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mstAWREQ          : in  std_logic_vector(MASTERS-1 downto 0);
-      mstAWID           : in  std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-      mstAWADDR         : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-      mstAWLEN          : in  std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-      mstAWSIZE         : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mstAWBURST        : in  std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-      mstAWLOCK         : in  std_logic_vector(MASTERS-1 downto 0);
-      mstAWCACHE        : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstAWPROT         : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mstAWQOS          : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstAWREGION       : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstAWVALID        : in  std_logic_vector(MASTERS-1 downto 0);
-      mstAWREADY        : out std_logic;
-      mstWDATA          : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-      mstWSTRB          : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-      mstWLAST          : in  std_logic_vector(MASTERS-1 downto 0);
-      mstWVALID         : in  std_logic_vector(MASTERS-1 downto 0);
-      mstWREADY         : out std_logic;
-      mstBID            : out std_logic_vector(ID_WIDTH-1 downto 0);
-      mstBRESP          : out std_logic_vector(1 downto 0);
-      mstBVALID         : out std_logic;
-      mstBREADY         : in  std_logic_vector(MASTERS-1 downto 0);
-      mstARREQ          : in  std_logic_vector(MASTERS-1 downto 0);
-      mstARID           : in  std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-      mstARADDR         : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-      mstARLEN          : in  std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-      mstARSIZE         : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mstARBURST        : in  std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-      mstARLOCK         : in  std_logic_vector(MASTERS-1 downto 0);
-      mstARCACHE        : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstARPROT         : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mstARQOS          : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstARREGION       : in  std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-      mstARVALID        : in  std_logic_vector(MASTERS-1 downto 0);
-      mstARREADY        : out std_logic;
-      mstRID            : out std_logic_vector(ID_WIDTH-1 downto 0);
-      mstRDATA          : out std_logic_vector(XLEN-1 downto 0);
-      mstRRESP          : out std_logic_vector(1 downto 0);
-      mstRLAST          : out std_logic;
-      mstRVALID         : out std_logic;
-      mstRREADY         : in  std_logic_vector(MASTERS-1 downto 0);
-      slv_AWID          : out std_logic_vector(ID_WIDTH-1 downto 0);
-      slv_AWADDR        : out std_logic_vector(PLEN-1 downto 0);
-      slv_AWLEN         : out std_logic_vector(7 downto 0);
-      slv_AWSIZE        : out std_logic_vector(2 downto 0);
-      slv_AWBURST       : out std_logic_vector(1 downto 0);
-      slv_AWLOCK        : out std_logic;
-      slv_AWCACHE       : out std_logic_vector(3 downto 0);
-      slv_AWPROT        : out std_logic_vector(2 downto 0);
-      slv_AWQOS         : out std_logic_vector(3 downto 0);
-      slv_AWREGION      : out std_logic_vector(3 downto 0);
-      slv_AWVALID       : out std_logic;
-      slv_AWREADY       : in  std_logic;
-      slv_WDATA         : out std_logic_vector(XLEN-1 downto 0);
-      slv_WSTRB         : out std_logic_vector(XLEN/8-1 downto 0);
-      slv_WLAST         : out std_logic;
-      slv_WVALID        : out std_logic;
-      slv_WREADY        : in  std_logic;
-      slv_BID           : in  std_logic_vector(ID_WIDTH-1 downto 0);
-      slv_BRESP         : in  std_logic_vector(1 downto 0);
-      slv_BVALID        : in  std_logic;
-      slv_BREADY        : out std_logic;
-      slv_ARID          : out std_logic_vector(ID_WIDTH-1 downto 0);
-      slv_ARADDR        : out std_logic_vector(PLEN-1 downto 0);
-      slv_ARLEN         : out std_logic_vector(7 downto 0);
-      slv_ARSIZE        : out std_logic_vector(2 downto 0);
-      slv_ARBURST       : out std_logic_vector(1 downto 0);
-      slv_ARLOCK        : out std_logic;
-      slv_ARCACHE       : out std_logic_vector(3 downto 0);
-      slv_ARPROT        : out std_logic_vector(2 downto 0);
-      slv_ARQOS         : out std_logic_vector(3 downto 0);
-      slv_ARREGION      : out std_logic_vector(3 downto 0);
-      slv_ARVALID       : out std_logic;
-      slv_ARREADY       : in  std_logic;
-      slv_RID           : in  std_logic_vector(ID_WIDTH-1 downto 0);
-      slv_RDATA         : in  std_logic_vector(XLEN-1 downto 0);
-      slv_RRESP         : in  std_logic_vector(1 downto 0);
-      slv_RLAST         : in  std_logic;
-      slv_RVALID        : in  std_logic;
-      slv_RREADY        : out std_logic;
-      can_switch_wr     : in  std_logic_vector(MASTERS-1 downto 0);
-      can_switch_rd     : in  std_logic_vector(MASTERS-1 downto 0);
-      granted_master_wr : out std_logic_vector(MASTERS-1 downto 0);
-      granted_master_rd : out std_logic_vector(MASTERS-1 downto 0)
-      );
-  end component;
+      -- AXI4 clock, active-low reset and transfer signals.
+      areset_n          : in    std_logic;
+      aclk              : in    std_logic;
+      mst_priority      : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_awreq         : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_awid          : in    std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+      mst_awaddr        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+      mst_awlen         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+      mst_awsize        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_awburst       : in    std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+      mst_awlock        : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_awcache       : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_awprot        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_awqos         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_awregion      : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_awvalid       : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_awready       : out   std_logic;
+      mst_wdata         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+      mst_wstrb         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+      mst_wlast         : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_wvalid        : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_wready        : out   std_logic;
+      mst_bid           : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_bresp         : out   std_logic_vector(1 downto 0);
+      mst_bvalid        : out   std_logic;
+      mst_bready        : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_arreq         : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_arid          : in    std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+      mst_araddr        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+      mst_arlen         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+      mst_arsize        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_arburst       : in    std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+      mst_arlock        : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_arcache       : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_arprot        : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_arqos         : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_arregion      : in    std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+      mst_arvalid       : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_arready       : out   std_logic;
+      mst_rid           : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      mst_rdata         : out   std_logic_vector(XLEN - 1 downto 0);
+      mst_rresp         : out   std_logic_vector(1 downto 0);
+      mst_rlast         : out   std_logic;
+      mst_rvalid        : out   std_logic;
+      mst_rready        : in    std_logic_vector(MASTERS - 1 downto 0);
+      slv_awid          : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_awaddr        : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_awlen         : out   std_logic_vector(7 downto 0);
+      slv_awsize        : out   std_logic_vector(2 downto 0);
+      slv_awburst       : out   std_logic_vector(1 downto 0);
+      slv_awlock        : out   std_logic;
+      slv_awcache       : out   std_logic_vector(3 downto 0);
+      slv_awprot        : out   std_logic_vector(2 downto 0);
+      slv_awqos         : out   std_logic_vector(3 downto 0);
+      slv_awregion      : out   std_logic_vector(3 downto 0);
+      slv_awvalid       : out   std_logic;
+      slv_awready       : in    std_logic;
+      slv_wdata         : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_wstrb         : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+      slv_wlast         : out   std_logic;
+      slv_wvalid        : out   std_logic;
+      slv_wready        : in    std_logic;
+      slv_bid           : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_bresp         : in    std_logic_vector(1 downto 0);
+      slv_bvalid        : in    std_logic;
+      slv_bready        : out   std_logic;
+      slv_arid          : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_araddr        : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_arlen         : out   std_logic_vector(7 downto 0);
+      slv_arsize        : out   std_logic_vector(2 downto 0);
+      slv_arburst       : out   std_logic_vector(1 downto 0);
+      slv_arlock        : out   std_logic;
+      slv_arcache       : out   std_logic_vector(3 downto 0);
+      slv_arprot        : out   std_logic_vector(2 downto 0);
+      slv_arqos         : out   std_logic_vector(3 downto 0);
+      slv_arregion      : out   std_logic_vector(3 downto 0);
+      slv_arvalid       : out   std_logic;
+      slv_arready       : in    std_logic;
+      slv_rid           : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+      slv_rdata         : in    std_logic_vector(XLEN - 1 downto 0);
+      slv_rresp         : in    std_logic_vector(1 downto 0);
+      slv_rlast         : in    std_logic;
+      slv_rvalid        : in    std_logic;
+      slv_rready        : out   std_logic;
+      can_switch_wr     : in    std_logic_vector(MASTERS - 1 downto 0);
+      can_switch_rd     : in    std_logic_vector(MASTERS - 1 downto 0);
+      granted_master_wr : out   std_logic_vector(MASTERS - 1 downto 0);
+      granted_master_rd : out   std_logic_vector(MASTERS - 1 downto 0)
+    );
+  end component peripheral_msi_slave_port_axi4;
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
-  signal frommstpriority : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommstAWREQ    : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal frommstAWID     : std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal frommstAWADDR   : std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal frommstAWLEN    : std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-  signal frommstAWSIZE   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommstAWBURST  : std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-  signal frommstAWLOCK   : std_logic_vector(MASTERS-1 downto 0);
-  signal frommstAWCACHE  : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstAWPROT   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommstAWQOS    : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstAWREGION : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstAWVALID  : std_logic_vector(MASTERS-1 downto 0);
-  signal tomstAWREADY    : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
+  -- Collect signals from the master ports.
+  signal from_mst_priority : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_awreq    : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal from_mst_awid     : std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal from_mst_awaddr   : std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal from_mst_awlen    : std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+  signal from_mst_awsize   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_awburst  : std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+  signal from_mst_awlock   : std_logic_vector(MASTERS - 1 downto 0);
+  signal from_mst_awcache  : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_awprot   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_awqos    : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_awregion : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_awvalid  : std_logic_vector(MASTERS - 1 downto 0);
+  signal to_mst_awready    : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
 
-  signal frommstWDATA  : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-  signal frommstWSTRB  : std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-  signal frommstWLAST  : std_logic_vector(MASTERS-1 downto 0);
-  signal frommstWVALID : std_logic_vector(MASTERS-1 downto 0);
-  signal tomstWREADY   : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
+  -- Collect signals from the master ports.
+  signal from_mst_wdata  : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+  signal from_mst_wstrb  : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal from_mst_wlast  : std_logic_vector(MASTERS - 1 downto 0);
+  signal from_mst_wvalid : std_logic_vector(MASTERS - 1 downto 0);
+  signal to_mst_wready   : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
 
-  signal tomstBID      : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal tomstBRESP    : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(1 downto 0);
-  signal tomstBVALID   : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal frommstBREADY : std_logic_vector(MASTERS-1 downto 0);
+  -- Route signals to the master ports.
+  signal to_mst_bid      : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal to_mst_bresp    : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(1 downto 0);
+  signal to_mst_bvalid   : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal from_mst_bready : std_logic_vector(MASTERS - 1 downto 0);
 
-  signal frommstARREQ    : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal frommstARID     : std_logic_matrix(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal frommstARADDR   : std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal frommstARLEN    : std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-  signal frommstARSIZE   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommstARBURST  : std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-  signal frommstARLOCK   : std_logic_vector(MASTERS-1 downto 0);
-  signal frommstARCACHE  : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstARPROT   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommstARQOS    : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstARREGION : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal frommstARVALID  : std_logic_vector(MASTERS-1 downto 0);
-  signal tomstARREADY    : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
+  -- Collect signals from the master ports.
+  signal from_mst_arreq    : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal from_mst_arid     : std_logic_matrix_t(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal from_mst_araddr   : std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal from_mst_arlen    : std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+  signal from_mst_arsize   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_arburst  : std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+  signal from_mst_arlock   : std_logic_vector(MASTERS - 1 downto 0);
+  signal from_mst_arcache  : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_arprot   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_arqos    : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_arregion : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal from_mst_arvalid  : std_logic_vector(MASTERS - 1 downto 0);
+  signal to_mst_arready    : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
 
-  signal tomstRID      : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal tomstRDATA    : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(XLEN-1 downto 0);
-  signal tomstRRESP    : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(1 downto 0);
-  signal tomstRLAST    : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal tomstRVALID   : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal frommstRREADY : std_logic_vector(MASTERS-1 downto 0);
+  -- Route signals to the master ports.
+  signal to_mst_rid      : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal to_mst_rdata    : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+  signal to_mst_rresp    : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(1 downto 0);
+  signal to_mst_rlast    : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal to_mst_rvalid   : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal from_mst_rready : std_logic_vector(MASTERS - 1 downto 0);
 
-  signal frommst_canswitch_wr : std_logic_vector(MASTERS-1 downto 0);
-  signal frommst_canswitch_rd : std_logic_vector(MASTERS-1 downto 0);
-  signal tomstgrant_wr        : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal tomstgrant_rd        : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
+  -- Collect signals from the master ports.
+  signal from_mst_can_switch_wr : std_logic_vector(MASTERS - 1 downto 0);
+  signal from_mst_can_switch_rd : std_logic_vector(MASTERS - 1 downto 0);
+  signal to_mst_grant_wr        : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal to_mst_grant_rd        : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
 
-  signal toslvpriority : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslvAWREQ    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslvAWID     : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal toslvAWADDR   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal toslvAWLEN    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(7 downto 0);
-  signal toslvAWSIZE   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslvAWBURST  : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(1 downto 0);
-  signal toslvAWLOCK   : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslvAWCACHE  : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvAWPROT   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslvAWQOS    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvAWREGION : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvAWVALID  : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvAWREADY : std_logic_vector(SLAVES-1 downto 0);
+  -- Route signals to the slave ports.
+  signal to_slv_priority  : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_awreq     : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_awid      : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal to_slv_awaddr    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal to_slv_awlen     : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(7 downto 0);
+  signal to_slv_awsize    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_awburst   : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(1 downto 0);
+  signal to_slv_awlock    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_awcache   : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_awprot    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_awqos     : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_awregion  : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_awvalid   : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_awready : std_logic_vector(SLAVES - 1 downto 0);
 
-  signal toslvWDATA    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(XLEN-1 downto 0);
-  signal toslvWSTRB    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-  signal toslvWLAST    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslvWVALID   : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvWREADY : std_logic_vector(SLAVES-1 downto 0);
+  -- Route signals to the slave ports.
+  signal to_slv_wdata    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+  signal to_slv_wstrb    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal to_slv_wlast    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_wvalid   : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_wready : std_logic_vector(SLAVES - 1 downto 0);
 
-  signal fromslvBID    : std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal fromslvBRESP  : std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-  signal fromslvBVALID : std_logic_vector(SLAVES-1 downto 0);
-  signal toslvBREADY   : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
+  -- Collect signals from the slave ports.
+  signal from_slv_bid    : std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal from_slv_bresp  : std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+  signal from_slv_bvalid : std_logic_vector(SLAVES - 1 downto 0);
+  signal to_slv_bready   : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
 
-  signal toslvARREQ     : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslvARID      : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal toslvARADDR    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal toslvARLEN     : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(7 downto 0);
-  signal toslvARSIZE    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslvARBURST   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(1 downto 0);
-  signal toslvARLOCK    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslvARCACHE   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvARPROT    : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslvARQOS     : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvARREGION  : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(3 downto 0);
-  signal toslvARVALID   : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvARREADY : std_logic_vector(SLAVES-1 downto 0);
+  -- Route signals to the slave ports.
+  signal to_slv_arreq     : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_arid      : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal to_slv_araddr    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal to_slv_arlen     : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(7 downto 0);
+  signal to_slv_arsize    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_arburst   : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(1 downto 0);
+  signal to_slv_arlock    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_arcache   : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_arprot    : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_arqos     : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_arregion  : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(3 downto 0);
+  signal to_slv_arvalid   : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_arready : std_logic_vector(SLAVES - 1 downto 0);
 
-  signal fromslvRID    : std_logic_matrix(SLAVES-1 downto 0)(ID_WIDTH-1 downto 0);
-  signal fromslvRDATA  : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-  signal fromslvRRESP  : std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-  signal fromslvRLAST  : std_logic_vector(SLAVES-1 downto 0);
-  signal fromslvRVALID : std_logic_vector(SLAVES-1 downto 0);
-  signal toslvRREADY   : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
+  -- Collect signals from the slave ports.
+  signal from_slv_rid    : std_logic_matrix_t(SLAVES - 1 downto 0)(ID_WIDTH - 1 downto 0);
+  signal from_slv_rdata  : std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+  signal from_slv_rresp  : std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+  signal from_slv_rlast  : std_logic_vector(SLAVES - 1 downto 0);
+  signal from_slv_rvalid : std_logic_vector(SLAVES - 1 downto 0);
+  signal to_slv_rready   : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
 
-  signal toslv_canswitch_wr : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslv_canswitch_rd : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvgrant_wr    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvgrant_rd    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
+  -- Route signals to the slave ports.
+  signal to_slv_can_switch_wr : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_can_switch_rd : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_grant_wr    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_grant_rd    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  generating_0 : for m in 0 to MASTERS - 1 generate
-    master_port : peripheral_msi_master_port_axi4
+  -- Provide a request path for every master.
+
+  gen_master_ports : for master_index in 0 to MASTERS - 1 generate
+    -- Decode one master request stream.
+    u_master_port : peripheral_msi_master_port_axi4
       generic map (
         PLEN     => PLEN,
         XLEN     => XLEN,
         ID_WIDTH => ID_WIDTH,
         MASTERS  => MASTERS,
         SLAVES   => SLAVES
-        )
+      )
       port map (
-        ARESETn           => ARESETn,
-        ACLK              => ACLK,
-        mst_priority      => mst_priority(m),
-        mst_AWID          => mst_AWID(m),
-        mst_AWADDR        => mst_AWADDR(m),
-        mst_AWLEN         => mst_AWLEN(m),
-        mst_AWSIZE        => mst_AWSIZE(m),
-        mst_AWBURST       => mst_AWBURST(m),
-        mst_AWLOCK        => mst_AWLOCK(m),
-        mst_AWCACHE       => mst_AWCACHE(m),
-        mst_AWPROT        => mst_AWPROT(m),
-        mst_AWQOS         => mst_AWQOS(m),
-        mst_AWREGION      => mst_AWREGION(m),
-        mst_AWVALID       => mst_AWVALID(m),
-        mst_AWREADY       => mst_AWREADY(m),
-        mst_WDATA         => mst_WDATA(m),
-        mst_WSTRB         => mst_WSTRB(m),
-        mst_WLAST         => mst_WLAST(m),
-        mst_WVALID        => mst_WVALID(m),
-        mst_WREADY        => mst_WREADY(m),
-        mst_BID           => mst_BID(m),
-        mst_BRESP         => mst_BRESP(m),
-        mst_BVALID        => mst_BVALID(m),
-        mst_BREADY        => mst_BREADY(m),
-        mst_ARID          => mst_ARID(m),
-        mst_ARADDR        => mst_ARADDR(m),
-        mst_ARLEN         => mst_ARLEN(m),
-        mst_ARSIZE        => mst_ARSIZE(m),
-        mst_ARBURST       => mst_ARBURST(m),
-        mst_ARLOCK        => mst_ARLOCK(m),
-        mst_ARCACHE       => mst_ARCACHE(m),
-        mst_ARPROT        => mst_ARPROT(m),
-        mst_ARQOS         => mst_ARQOS(m),
-        mst_ARREGION      => mst_ARREGION(m),
-        mst_ARVALID       => mst_ARVALID(m),
-        mst_ARREADY       => mst_ARREADY(m),
-        mst_RID           => mst_RID(m),
-        mst_RDATA         => mst_RDATA(m),
-        mst_RRESP         => mst_RRESP(m),
-        mst_RLAST         => mst_RLAST(m),
-        mst_RVALID        => mst_RVALID(m),
-        mst_RREADY        => mst_RREADY(m),
-        slvADDRmask       => slv_addr_mask,
-        slvADDRbase       => slv_addr_base,
-        slvpriority       => frommstpriority(m),
-        slvAWREQ          => frommstAWREQ(m),
-        slvAWID           => frommstAWID(m),
-        slvAWADDR         => frommstAWADDR(m),
-        slvAWLEN          => frommstAWLEN(m),
-        slvAWSIZE         => frommstAWSIZE(m),
-        slvAWBURST        => frommstAWBURST(m),
-        slvAWLOCK         => frommstAWLOCK(m),
-        slvAWCACHE        => frommstAWCACHE(m),
-        slvAWPROT         => frommstAWPROT(m),
-        slvAWQOS          => frommstAWQOS(m),
-        slvAWREGION       => frommstAWREGION(m),
-        slvAWVALID        => frommstAWVALID(m),
-        slvAWREADY        => tomstAWREADY(m),
-        slvWDATA          => frommstWDATA(m),
-        slvWSTRB          => frommstWSTRB(m),
-        slvWLAST          => frommstWLAST(m),
-        slvWVALID         => frommstWVALID(m),
-        slvWREADY         => tomstWREADY(m),
-        slvBID            => tomstBID(m),
-        slvBRESP          => tomstBRESP(m),
-        slvBVALID         => tomstBVALID(m),
-        slvBREADY         => frommstBREADY(m),
-        slvARREQ          => frommstARREQ(m),
-        slvARID           => frommstARID(m),
-        slvARADDR         => frommstARADDR(m),
-        slvARLEN          => frommstARLEN(m),
-        slvARSIZE         => frommstARSIZE(m),
-        slvARBURST        => frommstARBURST(m),
-        slvARLOCK         => frommstARLOCK(m),
-        slvARCACHE        => frommstARCACHE(m),
-        slvARPROT         => frommstARPROT(m),
-        slvARQOS          => frommstARQOS(m),
-        slvARREGION       => frommstARREGION(m),
-        slvARVALID        => frommstARVALID(m),
-        slvARREADY        => tomstARREADY(m),
-        slvRID            => tomstRID(m),
-        slvRDATA          => tomstRDATA(m),
-        slvRRESP          => tomstRRESP(m),
-        slvRLAST          => tomstRLAST(m),
-        slvRVALID         => tomstRVALID(m),
-        slvRREADY         => frommstRREADY(m),
-        can_switch_wr     => frommst_canswitch_wr(m),
-        can_switch_rd     => frommst_canswitch_rd(m),
-        master_granted_wr => tomstgrant_wr(m),
-        master_granted_rd => tomstgrant_rd(m)
-        );
-  end generate;
+        areset_n          => areset_n,
+        aclk              => aclk,
+        mst_priority      => mst_priority(master_index),
+        mst_awid          => mst_awid(master_index),
+        mst_awaddr        => mst_awaddr(master_index),
+        mst_awlen         => mst_awlen(master_index),
+        mst_awsize        => mst_awsize(master_index),
+        mst_awburst       => mst_awburst(master_index),
+        mst_awlock        => mst_awlock(master_index),
+        mst_awcache       => mst_awcache(master_index),
+        mst_awprot        => mst_awprot(master_index),
+        mst_awqos         => mst_awqos(master_index),
+        mst_awregion      => mst_awregion(master_index),
+        mst_awvalid       => mst_awvalid(master_index),
+        mst_awready       => mst_awready(master_index),
+        mst_wdata         => mst_wdata(master_index),
+        mst_wstrb         => mst_wstrb(master_index),
+        mst_wlast         => mst_wlast(master_index),
+        mst_wvalid        => mst_wvalid(master_index),
+        mst_wready        => mst_wready(master_index),
+        mst_bid           => mst_bid(master_index),
+        mst_bresp         => mst_bresp(master_index),
+        mst_bvalid        => mst_bvalid(master_index),
+        mst_bready        => mst_bready(master_index),
+        mst_arid          => mst_arid(master_index),
+        mst_araddr        => mst_araddr(master_index),
+        mst_arlen         => mst_arlen(master_index),
+        mst_arsize        => mst_arsize(master_index),
+        mst_arburst       => mst_arburst(master_index),
+        mst_arlock        => mst_arlock(master_index),
+        mst_arcache       => mst_arcache(master_index),
+        mst_arprot        => mst_arprot(master_index),
+        mst_arqos         => mst_arqos(master_index),
+        mst_arregion      => mst_arregion(master_index),
+        mst_arvalid       => mst_arvalid(master_index),
+        mst_arready       => mst_arready(master_index),
+        mst_rid           => mst_rid(master_index),
+        mst_rdata         => mst_rdata(master_index),
+        mst_rresp         => mst_rresp(master_index),
+        mst_rlast         => mst_rlast(master_index),
+        mst_rvalid        => mst_rvalid(master_index),
+        mst_rready        => mst_rready(master_index),
+        slv_addr_mask     => slv_addr_mask,
+        slv_addr_base     => slv_addr_base,
+        slv_priority      => from_mst_priority(master_index),
+        slv_awreq         => from_mst_awreq(master_index),
+        slv_awid          => from_mst_awid(master_index),
+        slv_awaddr        => from_mst_awaddr(master_index),
+        slv_awlen         => from_mst_awlen(master_index),
+        slv_awsize        => from_mst_awsize(master_index),
+        slv_awburst       => from_mst_awburst(master_index),
+        slv_awlock        => from_mst_awlock(master_index),
+        slv_awcache       => from_mst_awcache(master_index),
+        slv_awprot        => from_mst_awprot(master_index),
+        slv_awqos         => from_mst_awqos(master_index),
+        slv_awregion      => from_mst_awregion(master_index),
+        slv_awvalid       => from_mst_awvalid(master_index),
+        slv_awready       => to_mst_awready(master_index),
+        slv_wdata         => from_mst_wdata(master_index),
+        slv_wstrb         => from_mst_wstrb(master_index),
+        slv_wlast         => from_mst_wlast(master_index),
+        slv_wvalid        => from_mst_wvalid(master_index),
+        slv_wready        => to_mst_wready(master_index),
+        slv_bid           => to_mst_bid(master_index),
+        slv_bresp         => to_mst_bresp(master_index),
+        slv_bvalid        => to_mst_bvalid(master_index),
+        slv_bready        => from_mst_bready(master_index),
+        slv_arreq         => from_mst_arreq(master_index),
+        slv_arid          => from_mst_arid(master_index),
+        slv_araddr        => from_mst_araddr(master_index),
+        slv_arlen         => from_mst_arlen(master_index),
+        slv_arsize        => from_mst_arsize(master_index),
+        slv_arburst       => from_mst_arburst(master_index),
+        slv_arlock        => from_mst_arlock(master_index),
+        slv_arcache       => from_mst_arcache(master_index),
+        slv_arprot        => from_mst_arprot(master_index),
+        slv_arqos         => from_mst_arqos(master_index),
+        slv_arregion      => from_mst_arregion(master_index),
+        slv_arvalid       => from_mst_arvalid(master_index),
+        slv_arready       => to_mst_arready(master_index),
+        slv_rid           => to_mst_rid(master_index),
+        slv_rdata         => to_mst_rdata(master_index),
+        slv_rresp         => to_mst_rresp(master_index),
+        slv_rlast         => to_mst_rlast(master_index),
+        slv_rvalid        => to_mst_rvalid(master_index),
+        slv_rready        => from_mst_rready(master_index),
+        can_switch_wr     => from_mst_can_switch_wr(master_index),
+        can_switch_rd     => from_mst_can_switch_rd(master_index),
+        master_granted_wr => to_mst_grant_wr(master_index),
+        master_granted_rd => to_mst_grant_rd(master_index)
+      );
+
+  end generate gen_master_ports;
 
   -- Crossbar wire mangling: Master --> Slave
-  generating_1 : for s in 0 to SLAVES - 1 generate
-    generating_2 : for m in 0 to MASTERS - 1 generate
-      toslvpriority(s)(m)      <= frommstpriority(m);
-      toslvAWREQ(s)(m)         <= frommstAWREQ(m)(s);
-      toslvAWID(s)(m)          <= frommstAWID(m);
-      toslvAWADDR(s)(m)        <= frommstAWADDR(m);
-      toslvAWLEN(s)(m)         <= frommstAWLEN(m);
-      toslvAWSIZE(s)(m)        <= frommstAWSIZE(m);
-      toslvAWBURST(s)(m)       <= frommstAWBURST(m);
-      toslvAWLOCK(s)(m)        <= frommstAWLOCK(m);
-      toslvAWCACHE(s)(m)       <= frommstAWCACHE(m);
-      toslvAWPROT(s)(m)        <= frommstAWPROT(m);
-      toslvAWQOS(s)(m)         <= frommstAWQOS(m);
-      toslvAWREGION(s)(m)      <= frommstAWREGION(m);
-      toslvAWVALID(s)(m)       <= frommstAWVALID(m) and frommstAWREQ(m)(s);
-      toslvWDATA(s)(m)         <= frommstWDATA(m);
-      toslvWSTRB(s)(m)         <= frommstWSTRB(m);
-      toslvWLAST(s)(m)         <= frommstWLAST(m);
-      toslvWVALID(s)(m)        <= frommstWVALID(m) and frommstAWREQ(m)(s);
-      toslvBREADY(s)(m)        <= frommstBREADY(m) and frommstAWREQ(m)(s);
-      toslvARREQ(s)(m)         <= frommstARREQ(m)(s);
-      toslvARID(s)(m)          <= frommstARID(m);
-      toslvARADDR(s)(m)        <= frommstARADDR(m);
-      toslvARLEN(s)(m)         <= frommstARLEN(m);
-      toslvARSIZE(s)(m)        <= frommstARSIZE(m);
-      toslvARBURST(s)(m)       <= frommstARBURST(m);
-      toslvARLOCK(s)(m)        <= frommstARLOCK(m);
-      toslvARCACHE(s)(m)       <= frommstARCACHE(m);
-      toslvARPROT(s)(m)        <= frommstARPROT(m);
-      toslvARQOS(s)(m)         <= frommstARQOS(m);
-      toslvARREGION(s)(m)      <= frommstARREGION(m);
-      toslvARVALID(s)(m)       <= frommstARVALID(m) and frommstARREQ(m)(s);
-      toslvRREADY(s)(m)        <= frommstRREADY(m) and frommstARREQ(m)(s);
-      toslv_canswitch_wr(s)(m) <= frommst_canswitch_wr(m) or not frommstAWREQ(m)(s);
-      toslv_canswitch_rd(s)(m) <= frommst_canswitch_rd(m) or not frommstARREQ(m)(s);
-    end generate;
-  end generate;
+
+  gen_slave_requests : for slave_index in 0 to SLAVES - 1 generate
+    -- Collect the request from each master for this target.
+
+    gen_request_sources : for master_index in 0 to MASTERS - 1 generate
+      to_slv_priority(slave_index)(master_index)      <= from_mst_priority(master_index);
+      to_slv_awreq(slave_index)(master_index)         <= from_mst_awreq(master_index)(slave_index);
+      to_slv_awid(slave_index)(master_index)          <= from_mst_awid(master_index);
+      to_slv_awaddr(slave_index)(master_index)        <= from_mst_awaddr(master_index);
+      to_slv_awlen(slave_index)(master_index)         <= from_mst_awlen(master_index);
+      to_slv_awsize(slave_index)(master_index)        <= from_mst_awsize(master_index);
+      to_slv_awburst(slave_index)(master_index)       <= from_mst_awburst(master_index);
+      to_slv_awlock(slave_index)(master_index)        <= from_mst_awlock(master_index);
+      to_slv_awcache(slave_index)(master_index)       <= from_mst_awcache(master_index);
+      to_slv_awprot(slave_index)(master_index)        <= from_mst_awprot(master_index);
+      to_slv_awqos(slave_index)(master_index)         <= from_mst_awqos(master_index);
+      to_slv_awregion(slave_index)(master_index)      <= from_mst_awregion(master_index);
+      to_slv_awvalid(slave_index)(master_index)       <= from_mst_awvalid(master_index) and from_mst_awreq(master_index)(slave_index);
+      to_slv_wdata(slave_index)(master_index)         <= from_mst_wdata(master_index);
+      to_slv_wstrb(slave_index)(master_index)         <= from_mst_wstrb(master_index);
+      to_slv_wlast(slave_index)(master_index)         <= from_mst_wlast(master_index);
+      to_slv_wvalid(slave_index)(master_index)        <= from_mst_wvalid(master_index) and from_mst_awreq(master_index)(slave_index);
+      to_slv_bready(slave_index)(master_index)        <= from_mst_bready(master_index) and from_mst_awreq(master_index)(slave_index);
+      to_slv_arreq(slave_index)(master_index)         <= from_mst_arreq(master_index)(slave_index);
+      to_slv_arid(slave_index)(master_index)          <= from_mst_arid(master_index);
+      to_slv_araddr(slave_index)(master_index)        <= from_mst_araddr(master_index);
+      to_slv_arlen(slave_index)(master_index)         <= from_mst_arlen(master_index);
+      to_slv_arsize(slave_index)(master_index)        <= from_mst_arsize(master_index);
+      to_slv_arburst(slave_index)(master_index)       <= from_mst_arburst(master_index);
+      to_slv_arlock(slave_index)(master_index)        <= from_mst_arlock(master_index);
+      to_slv_arcache(slave_index)(master_index)       <= from_mst_arcache(master_index);
+      to_slv_arprot(slave_index)(master_index)        <= from_mst_arprot(master_index);
+      to_slv_arqos(slave_index)(master_index)         <= from_mst_arqos(master_index);
+      to_slv_arregion(slave_index)(master_index)      <= from_mst_arregion(master_index);
+      to_slv_arvalid(slave_index)(master_index)       <= from_mst_arvalid(master_index) and from_mst_arreq(master_index)(slave_index);
+      to_slv_rready(slave_index)(master_index)        <= from_mst_rready(master_index) and from_mst_arreq(master_index)(slave_index);
+      to_slv_can_switch_wr(slave_index)(master_index) <= from_mst_can_switch_wr(master_index) or not from_mst_awreq(master_index)(slave_index);
+      to_slv_can_switch_rd(slave_index)(master_index) <= from_mst_can_switch_rd(master_index) or not from_mst_arreq(master_index)(slave_index);
+    end generate gen_request_sources;
+
+  end generate gen_slave_requests;
 
   -- Crossbar wire mangling: Slave --> Master
-  generating_3 : for m in 0 to MASTERS - 1 generate
-    generating_4 : for s in 0 to SLAVES - 1 generate
-      tomstgrant_wr(m)(s) <= fromslvgrant_wr(s)(m);
-      tomstgrant_rd(m)(s) <= fromslvgrant_rd(s)(m);
-      tomstAWREADY(m)(s)  <= fromslvAWREADY(s);
-      tomstWREADY(m)(s)   <= fromslvWREADY(s);
-      tomstBID(m)(s)      <= fromslvBID(s);
-      tomstBRESP(m)(s)    <= fromslvBRESP(s);
-      tomstBVALID(m)(s)   <= fromslvBVALID(s);
-      tomstARREADY(m)(s)  <= fromslvARREADY(s);
-      tomstRID(m)(s)      <= fromslvRID(s);
-      tomstRDATA(m)(s)    <= fromslvRDATA(s);
-      tomstRRESP(m)(s)    <= fromslvRRESP(s);
-      tomstRLAST(m)(s)    <= fromslvRLAST(s);
-      tomstRVALID(m)(s)   <= fromslvRVALID(s);
-    end generate;
-  end generate;
 
-  generating_5 : for s in 0 to SLAVES - 1 generate
-    slave_port : peripheral_msi_slave_port_axi4
+  gen_master_responses : for master_index in 0 to MASTERS - 1 generate
+    -- Route each target response back to this master.
+
+    gen_response_sources : for slave_index in 0 to SLAVES - 1 generate
+      to_mst_grant_wr(master_index)(slave_index) <= from_slv_grant_wr(slave_index)(master_index);
+      to_mst_grant_rd(master_index)(slave_index) <= from_slv_grant_rd(slave_index)(master_index);
+      to_mst_awready(master_index)(slave_index)  <= from_slv_awready(slave_index);
+      to_mst_wready(master_index)(slave_index)   <= from_slv_wready(slave_index);
+      to_mst_bid(master_index)(slave_index)      <= from_slv_bid(slave_index);
+      to_mst_bresp(master_index)(slave_index)    <= from_slv_bresp(slave_index);
+      to_mst_bvalid(master_index)(slave_index)   <= from_slv_bvalid(slave_index);
+      to_mst_arready(master_index)(slave_index)  <= from_slv_arready(slave_index);
+      to_mst_rid(master_index)(slave_index)      <= from_slv_rid(slave_index);
+      to_mst_rdata(master_index)(slave_index)    <= from_slv_rdata(slave_index);
+      to_mst_rresp(master_index)(slave_index)    <= from_slv_rresp(slave_index);
+      to_mst_rlast(master_index)(slave_index)    <= from_slv_rlast(slave_index);
+      to_mst_rvalid(master_index)(slave_index)   <= from_slv_rvalid(slave_index);
+    end generate gen_response_sources;
+
+  end generate gen_master_responses;
+
+  -- Provide an arbitration path for every slave.
+
+  gen_slave_ports : for slave_index in 0 to SLAVES - 1 generate
+    -- Arbitrate requests for one target.
+    u_slave_port : peripheral_msi_slave_port_axi4
       generic map (
         PLEN     => PLEN,
         XLEN     => XLEN,
         ID_WIDTH => ID_WIDTH,
         MASTERS  => MASTERS,
         SLAVES   => SLAVES
-        )
+      )
       port map (
-        ARESETn           => ARESETn,
-        ACLK              => ACLK,
-        mstpriority       => toslvpriority(s),
-        mstAWREQ          => toslvAWREQ(s),
-        mstAWID           => toslvAWID(s),
-        mstAWADDR         => toslvAWADDR(s),
-        mstAWLEN          => toslvAWLEN(s),
-        mstAWSIZE         => toslvAWSIZE(s),
-        mstAWBURST        => toslvAWBURST(s),
-        mstAWLOCK         => toslvAWLOCK(s),
-        mstAWCACHE        => toslvAWCACHE(s),
-        mstAWPROT         => toslvAWPROT(s),
-        mstAWQOS          => toslvAWQOS(s),
-        mstAWREGION       => toslvAWREGION(s),
-        mstAWVALID        => toslvAWVALID(s),
-        mstAWREADY        => fromslvAWREADY(s),
-        mstWDATA          => toslvWDATA(s),
-        mstWSTRB          => toslvWSTRB(s),
-        mstWLAST          => toslvWLAST(s),
-        mstWVALID         => toslvWVALID(s),
-        mstWREADY         => fromslvWREADY(s),
-        mstBID            => fromslvBID(s),
-        mstBRESP          => fromslvBRESP(s),
-        mstBVALID         => fromslvBVALID(s),
-        mstBREADY         => toslvBREADY(s),
-        mstARREQ          => toslvARREQ(s),
-        mstARID           => toslvARID(s),
-        mstARADDR         => toslvARADDR(s),
-        mstARLEN          => toslvARLEN(s),
-        mstARSIZE         => toslvARSIZE(s),
-        mstARBURST        => toslvARBURST(s),
-        mstARLOCK         => toslvARLOCK(s),
-        mstARCACHE        => toslvARCACHE(s),
-        mstARPROT         => toslvARPROT(s),
-        mstARQOS          => toslvARQOS(s),
-        mstARREGION       => toslvARREGION(s),
-        mstARVALID        => toslvARVALID(s),
-        mstARREADY        => fromslvARREADY(s),
-        mstRID            => fromslvRID(s),
-        mstRDATA          => fromslvRDATA(s),
-        mstRRESP          => fromslvRRESP(s),
-        mstRLAST          => fromslvRLAST(s),
-        mstRVALID         => fromslvRVALID(s),
-        mstRREADY         => toslvRREADY(s),
-        slv_AWID          => slv_AWID(s),
-        slv_AWADDR        => slv_AWADDR(s),
-        slv_AWLEN         => slv_AWLEN(s),
-        slv_AWSIZE        => slv_AWSIZE(s),
-        slv_AWBURST       => slv_AWBURST(s),
-        slv_AWLOCK        => slv_AWLOCK(s),
-        slv_AWCACHE       => slv_AWCACHE(s),
-        slv_AWPROT        => slv_AWPROT(s),
-        slv_AWQOS         => slv_AWQOS(s),
-        slv_AWREGION      => slv_AWREGION(s),
-        slv_AWVALID       => slv_AWVALID(s),
-        slv_AWREADY       => slv_AWREADY(s),
-        slv_WDATA         => slv_WDATA(s),
-        slv_WSTRB         => slv_WSTRB(s),
-        slv_WLAST         => slv_WLAST(s),
-        slv_WVALID        => slv_WVALID(s),
-        slv_WREADY        => slv_WREADY(s),
-        slv_BID           => slv_BID(s),
-        slv_BRESP         => slv_BRESP(s),
-        slv_BVALID        => slv_BVALID(s),
-        slv_BREADY        => slv_BREADY(s),
-        slv_ARID          => slv_ARID(s),
-        slv_ARADDR        => slv_ARADDR(s),
-        slv_ARLEN         => slv_ARLEN(s),
-        slv_ARSIZE        => slv_ARSIZE(s),
-        slv_ARBURST       => slv_ARBURST(s),
-        slv_ARLOCK        => slv_ARLOCK(s),
-        slv_ARCACHE       => slv_ARCACHE(s),
-        slv_ARPROT        => slv_ARPROT(s),
-        slv_ARQOS         => slv_ARQOS(s),
-        slv_ARREGION      => slv_ARREGION(s),
-        slv_ARVALID       => slv_ARVALID(s),
-        slv_ARREADY       => slv_ARREADY(s),
-        slv_RID           => slv_RID(s),
-        slv_RDATA         => slv_RDATA(s),
-        slv_RRESP         => slv_RRESP(s),
-        slv_RLAST         => slv_RLAST(s),
-        slv_RVALID        => slv_RVALID(s),
-        slv_RREADY        => slv_RREADY(s),
-        can_switch_wr     => toslv_canswitch_wr(s),
-        can_switch_rd     => toslv_canswitch_rd(s),
-        granted_master_wr => fromslvgrant_wr(s),
-        granted_master_rd => fromslvgrant_rd(s)
-        );
-  end generate;
+        areset_n          => areset_n,
+        aclk              => aclk,
+        mst_priority      => to_slv_priority(slave_index),
+        mst_awreq         => to_slv_awreq(slave_index),
+        mst_awid          => to_slv_awid(slave_index),
+        mst_awaddr        => to_slv_awaddr(slave_index),
+        mst_awlen         => to_slv_awlen(slave_index),
+        mst_awsize        => to_slv_awsize(slave_index),
+        mst_awburst       => to_slv_awburst(slave_index),
+        mst_awlock        => to_slv_awlock(slave_index),
+        mst_awcache       => to_slv_awcache(slave_index),
+        mst_awprot        => to_slv_awprot(slave_index),
+        mst_awqos         => to_slv_awqos(slave_index),
+        mst_awregion      => to_slv_awregion(slave_index),
+        mst_awvalid       => to_slv_awvalid(slave_index),
+        mst_awready       => from_slv_awready(slave_index),
+        mst_wdata         => to_slv_wdata(slave_index),
+        mst_wstrb         => to_slv_wstrb(slave_index),
+        mst_wlast         => to_slv_wlast(slave_index),
+        mst_wvalid        => to_slv_wvalid(slave_index),
+        mst_wready        => from_slv_wready(slave_index),
+        mst_bid           => from_slv_bid(slave_index),
+        mst_bresp         => from_slv_bresp(slave_index),
+        mst_bvalid        => from_slv_bvalid(slave_index),
+        mst_bready        => to_slv_bready(slave_index),
+        mst_arreq         => to_slv_arreq(slave_index),
+        mst_arid          => to_slv_arid(slave_index),
+        mst_araddr        => to_slv_araddr(slave_index),
+        mst_arlen         => to_slv_arlen(slave_index),
+        mst_arsize        => to_slv_arsize(slave_index),
+        mst_arburst       => to_slv_arburst(slave_index),
+        mst_arlock        => to_slv_arlock(slave_index),
+        mst_arcache       => to_slv_arcache(slave_index),
+        mst_arprot        => to_slv_arprot(slave_index),
+        mst_arqos         => to_slv_arqos(slave_index),
+        mst_arregion      => to_slv_arregion(slave_index),
+        mst_arvalid       => to_slv_arvalid(slave_index),
+        mst_arready       => from_slv_arready(slave_index),
+        mst_rid           => from_slv_rid(slave_index),
+        mst_rdata         => from_slv_rdata(slave_index),
+        mst_rresp         => from_slv_rresp(slave_index),
+        mst_rlast         => from_slv_rlast(slave_index),
+        mst_rvalid        => from_slv_rvalid(slave_index),
+        mst_rready        => to_slv_rready(slave_index),
+        slv_awid          => slv_awid(slave_index),
+        slv_awaddr        => slv_awaddr(slave_index),
+        slv_awlen         => slv_awlen(slave_index),
+        slv_awsize        => slv_awsize(slave_index),
+        slv_awburst       => slv_awburst(slave_index),
+        slv_awlock        => slv_awlock(slave_index),
+        slv_awcache       => slv_awcache(slave_index),
+        slv_awprot        => slv_awprot(slave_index),
+        slv_awqos         => slv_awqos(slave_index),
+        slv_awregion      => slv_awregion(slave_index),
+        slv_awvalid       => slv_awvalid(slave_index),
+        slv_awready       => slv_awready(slave_index),
+        slv_wdata         => slv_wdata(slave_index),
+        slv_wstrb         => slv_wstrb(slave_index),
+        slv_wlast         => slv_wlast(slave_index),
+        slv_wvalid        => slv_wvalid(slave_index),
+        slv_wready        => slv_wready(slave_index),
+        slv_bid           => slv_bid(slave_index),
+        slv_bresp         => slv_bresp(slave_index),
+        slv_bvalid        => slv_bvalid(slave_index),
+        slv_bready        => slv_bready(slave_index),
+        slv_arid          => slv_arid(slave_index),
+        slv_araddr        => slv_araddr(slave_index),
+        slv_arlen         => slv_arlen(slave_index),
+        slv_arsize        => slv_arsize(slave_index),
+        slv_arburst       => slv_arburst(slave_index),
+        slv_arlock        => slv_arlock(slave_index),
+        slv_arcache       => slv_arcache(slave_index),
+        slv_arprot        => slv_arprot(slave_index),
+        slv_arqos         => slv_arqos(slave_index),
+        slv_arregion      => slv_arregion(slave_index),
+        slv_arvalid       => slv_arvalid(slave_index),
+        slv_arready       => slv_arready(slave_index),
+        slv_rid           => slv_rid(slave_index),
+        slv_rdata         => slv_rdata(slave_index),
+        slv_rresp         => slv_rresp(slave_index),
+        slv_rlast         => slv_rlast(slave_index),
+        slv_rvalid        => slv_rvalid(slave_index),
+        slv_rready        => slv_rready(slave_index),
+        can_switch_wr     => to_slv_can_switch_wr(slave_index),
+        can_switch_rd     => to_slv_can_switch_rd(slave_index),
+        granted_master_wr => from_slv_grant_wr(slave_index),
+        granted_master_rd => from_slv_grant_rd(slave_index)
+      );
 
-end rtl;
+  end generate gen_slave_ports;
+
+end architecture rtl;

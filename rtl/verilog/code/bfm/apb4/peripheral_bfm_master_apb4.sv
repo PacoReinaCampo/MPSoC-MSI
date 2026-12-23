@@ -38,13 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive APB4 transfers from the host request interface.
 module peripheral_bfm_master_apb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN = 32,
   parameter XLEN = 32
 ) (
   // Global Signals
-  input logic PRESETn,
-  input logic PCLK,
+  input logic preset_n,
+  input logic pclk,
 
   // Host Command Interface
   input  logic                req_valid,
@@ -58,50 +60,41 @@ module peripheral_bfm_master_apb4 #(
   output logic                rsp_err,
 
   // APB4 Master Interface
-  output logic                PSEL,
-  output logic                PENABLE,
-  output logic [  PLEN  -1:0] PADDR,
-  output logic [  XLEN  -1:0] PWDATA,
-  input  logic [  XLEN  -1:0] PRDATA,
-  output logic                PWRITE,
-  output logic [XLEN/8  -1:0] PSTRB,
-  output logic [         2:0] PPROT,
-  input  logic                PREADY,
-  input  logic                PSLVERR
+  output logic                psel,
+  output logic                penable,
+  output logic [  PLEN  -1:0] paddr,
+  output logic [  XLEN  -1:0] pwdata,
+  input  logic [  XLEN  -1:0] prdata,
+  output logic                pwrite,
+  output logic [XLEN/8  -1:0] pstrb,
+  output logic [         2:0] pprot,
+  input  logic                pready,
+  input  logic                pslverr
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   import peripheral_apb4_pkg::*;
 
-  localparam [1:0] ST_IDLE   = 2'b00;
-  localparam [1:0] ST_SETUP  = 2'b01;
-  localparam [1:0] ST_ACCESS = 2'b10;
+  // State encodings for transaction sequencing.
+  localparam [1:0] STATE_IDLE = 2'b00;
+  localparam [1:0] STATE_SETUP = 2'b01;
+  localparam [1:0] STATE_ACCESS = 2'b10;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Current transaction phase and retained request information.
   logic [1:0] state;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign req_ready = (state == STATE_IDLE);
 
-  assign req_ready = (state == ST_IDLE);
-
-  always_ff @(posedge PCLK or negedge PRESETn) begin
-    if (!PRESETn) begin
-      state     <= ST_IDLE;
-      PSEL      <= 1'b0;
-      PENABLE   <= 1'b0;
-      PADDR     <= '0;
-      PWDATA    <= '0;
-      PWRITE    <= 1'b0;
-      PSTRB     <= '0;
-      PPROT     <= PPROT_NORMAL;
+  // Sequence host requests and capture bus responses.
+  always_ff @(posedge pclk or negedge preset_n) begin : p_issue_request
+    if (!preset_n) begin
+      state     <= STATE_IDLE;
+      psel      <= 1'b0;
+      penable   <= 1'b0;
+      paddr     <= '0;
+      pwdata    <= '0;
+      pwrite    <= 1'b0;
+      pstrb     <= '0;
+      pprot     <= PPROT_NORMAL;
       rsp_valid <= 1'b0;
       rsp_rdata <= '0;
       rsp_err   <= 1'b0;
@@ -109,39 +102,39 @@ module peripheral_bfm_master_apb4 #(
       rsp_valid <= 1'b0;
 
       case (state)
-        ST_IDLE: begin
-          PSEL    <= 1'b0;
-          PENABLE <= 1'b0;
+        STATE_IDLE: begin
+          psel    <= 1'b0;
+          penable <= 1'b0;
           if (req_valid) begin
-            PSEL    <= 1'b1;
-            PENABLE <= 1'b0;
-            PADDR   <= req_addr;
-            PWDATA  <= req_wdata;
-            PWRITE  <= req_write;
-            PSTRB   <= req_write ? req_strb : '0;
-            PPROT   <= PPROT_NORMAL;
-            state   <= ST_SETUP;
+            psel    <= 1'b1;
+            penable <= 1'b0;
+            paddr   <= req_addr;
+            pwdata  <= req_wdata;
+            pwrite  <= req_write;
+            pstrb   <= req_write ? req_strb : '0;
+            pprot   <= PPROT_NORMAL;
+            state   <= STATE_SETUP;
           end
         end
 
-        ST_SETUP: begin
-          PENABLE <= 1'b1;
-          state   <= ST_ACCESS;
+        STATE_SETUP: begin
+          penable <= 1'b1;
+          state   <= STATE_ACCESS;
         end
 
-        ST_ACCESS: begin
-          if (PREADY) begin
-            PSEL      <= 1'b0;
-            PENABLE   <= 1'b0;
+        STATE_ACCESS: begin
+          if (pready) begin
+            psel      <= 1'b0;
+            penable   <= 1'b0;
             rsp_valid <= 1'b1;
-            rsp_rdata <= PRDATA;
-            rsp_err   <= PSLVERR;
-            state     <= ST_IDLE;
+            rsp_rdata <= prdata;
+            rsp_err   <= pslverr;
+            state     <= STATE_IDLE;
           end
         end
 
         default: begin
-          state <= ST_IDLE;
+          state <= STATE_IDLE;
         end
       endcase
     end

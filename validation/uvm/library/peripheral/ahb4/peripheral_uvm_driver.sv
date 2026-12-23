@@ -38,39 +38,46 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_driver)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
 
-  function new(string name = "driver", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "driver",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Drive queued requests in order and wait for each response.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     peripheral_uvm_sequence_item tr;
     forever begin
       seq_item_port.get_next_item(tr);
-      @(negedge vif.HCLK);
-      vif.HSEL   = 1'b1;
-      vif.HADDR  = tr.addr;
-      vif.HWRITE = tr.is_write;
-      vif.HSIZE  = HSIZE_WORD;
-      vif.HBURST = HBURST_SINGLE;
-      vif.HTRANS = HTRANS_NONSEQ;
-      @(posedge vif.HCLK);
-      while (vif.HREADYOUT !== 1'b1) @(posedge vif.HCLK);
-      @(negedge vif.HCLK);
-      vif.HSEL   = 1'b0;
-      vif.HTRANS = HTRANS_IDLE;
-      vif.HWDATA = tr.wdata;
-      @(posedge vif.HCLK);
-      while (vif.HREADYOUT !== 1'b1) @(posedge vif.HCLK);
+      @(negedge vif.hclk);
+      vif.hsel   = 1'b1;
+      vif.haddr  = tr.addr;
+      vif.hwrite = tr.is_write;
+      vif.hsize  = HSIZE_WORD;
+      vif.hburst = HBURST_SINGLE;
+      vif.htrans = HTRANS_NONSEQ;
+      @(posedge vif.hclk);
+      while (vif.hreadyout !== 1'b1) @(posedge vif.hclk);
+      @(negedge vif.hclk);
+      vif.hsel   = 1'b0;
+      vif.htrans = HTRANS_IDLE;
+      vif.hwdata = tr.wdata;
+      @(posedge vif.hclk);
+      while (vif.hreadyout !== 1'b1) @(posedge vif.hclk);
       seq_item_port.item_done();
     end
   endtask

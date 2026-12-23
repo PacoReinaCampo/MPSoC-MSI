@@ -40,30 +40,34 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
 
-use work.vhdl_pkg.all;
+-- Service BB transactions against a local memory.
 
 entity peripheral_bfm_slave_bb is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN      : integer := 14;
     XLEN      : integer := 16;
     MEM_DEPTH : integer := 256
-    );
+  );
   port (
     -- Global Signals
-    puc_rst : in std_logic;
-    mclk    : in std_logic;
+    puc_rst : in    std_logic;
+    mclk    : in    std_logic;
 
     -- BackBone Bus Target Interface
-    per_addr : in  std_logic_vector(PLEN-1 downto 0);
-    per_en   : in  std_logic;
-    per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
-    per_din  : in  std_logic_vector(XLEN-1 downto 0);
-    per_dout : out std_logic_vector(XLEN-1 downto 0)
-    );
-end peripheral_bfm_slave_bb;
+    per_addr : in    std_logic_vector(PLEN - 1 downto 0);
+    per_en   : in    std_logic;
+    per_we   : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    per_din  : in    std_logic_vector(XLEN - 1 downto 0);
+    per_dout : out   std_logic_vector(XLEN - 1 downto 0)
+  );
+end entity peripheral_bfm_slave_bb;
+
+-- Implement the target address decode, memory access and bus response.
 
 architecture rtl of peripheral_bfm_slave_bb is
 
@@ -71,40 +75,50 @@ architecture rtl of peripheral_bfm_slave_bb is
   -- Constants
   ------------------------------------------------------------------------------
 
+  -- Derive the memory geometry from the bus width.
   constant BYTES_PER_WORD : integer := XLEN / 8;
   constant IDX_BITS       : integer := sel_bits(MEM_DEPTH);
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
-  signal mem      : std_logic_matrix(0 to MEM_DEPTH-1)(XLEN-1 downto 0) := (others => (others => '0'));
-  signal addr_idx : std_logic_vector(IDX_BITS-1 downto 0);
+  -- Local memory and bus response state.
+  signal mem      : std_logic_matrix_t(0 to MEM_DEPTH - 1)(XLEN - 1 downto 0) := (others => (others => '0'));
+  signal addr_idx : std_logic_vector(IDX_BITS - 1 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
   -- BackBone Bus per_addr is a 14-bit word address (logical byte address = {per_addr, 1'b0})
-  addr_idx <= per_addr(IDX_BITS-1 downto 0);
+  addr_idx <= per_addr(IDX_BITS - 1 downto 0);
 
   -- BackBone Bus OR-bus combinational read: drives 0 when unselected or during write
   per_dout <= mem(to_integer(unsigned(addr_idx))) when (per_en = '1' and reduce_or(per_we) = '0') else (others => '0');
 
-  processing_0 : process (mclk, puc_rst)
+  -- Service transfers to the local memory on rising mclk edges with asynchronous reset.
+  p_service_request : process (mclk, puc_rst)
   begin
+
     if (puc_rst = '1') then
       mem <= (others => (others => '0'));
     elsif (rising_edge(mclk)) then
       if (per_en = '1' and reduce_or(per_we) = '1') then
+
         for b in 0 to BYTES_PER_WORD - 1 loop
+
           if (per_we(b) = '1') then
-            mem(to_integer(unsigned(addr_idx)))((b+1)*8-1 downto b*8) <= per_din((b+1)*8-1 downto b*8);
+            mem(to_integer(unsigned(addr_idx)))((b + 1) * 8 - 1 downto b * 8) <= per_din((b + 1) * 8 - 1 downto b * 8);
           end if;
+
         end loop;
+
       end if;
     end if;
-  end process;
 
-end rtl;
+  end process p_service_request;
+
+end architecture rtl;

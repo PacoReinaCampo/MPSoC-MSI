@@ -40,57 +40,65 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
-use work.peripheral_bb_pkg.all;
+-- Translate host commands into BB transfers and return responses.
 
 entity peripheral_bfm_master_bb is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN : integer := 14;
     XLEN : integer := 16
-    );
+  );
   port (
     -- Global Signals
-    puc_rst : in std_logic;
-    mclk    : in std_logic;
+    puc_rst : in    std_logic;
+    mclk    : in    std_logic;
 
     -- Host Command Interface
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(PLEN-1 downto 0);
-    req_wdata : in  std_logic_vector(XLEN-1 downto 0);
-    req_strb  : in  std_logic_vector(XLEN/8-1 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(XLEN-1 downto 0);
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(PLEN - 1 downto 0);
+    req_wdata : in    std_logic_vector(XLEN - 1 downto 0);
+    req_strb  : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(XLEN - 1 downto 0);
 
     -- BackBone Bus Initiator Interface
-    per_addr : out std_logic_vector(PLEN-1 downto 0);
-    per_en   : out std_logic;
-    per_we   : out std_logic_vector(XLEN/8-1 downto 0);
-    per_din  : out std_logic_vector(XLEN-1 downto 0);
-    per_dout : in  std_logic_vector(XLEN-1 downto 0)
-    );
-end peripheral_bfm_master_bb;
+    per_addr : out   std_logic_vector(PLEN - 1 downto 0);
+    per_en   : out   std_logic;
+    per_we   : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+    per_din  : out   std_logic_vector(XLEN - 1 downto 0);
+    per_dout : in    std_logic_vector(XLEN - 1 downto 0)
+  );
+end entity peripheral_bfm_master_bb;
+
+-- Sequence the bus handshake and capture each completed transfer.
 
 architecture rtl of peripheral_bfm_master_bb is
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
+  -- Remember the outstanding access until completion.
   signal busy_q : std_logic;
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
   req_ready <= not busy_q;
 
-  processing_0 : process (mclk, puc_rst)
+  -- Sequence host requests and bus responses on rising mclk edges with asynchronous reset.
+  p_issue_request : process (mclk, puc_rst)
   begin
+
     if (puc_rst = '1') then
       busy_q    <= '0';
       per_en    <= '0';
@@ -122,6 +130,7 @@ begin
         rsp_rdata <= per_dout;
       end if;
     end if;
-  end process;
 
-end rtl;
+  end process p_issue_request;
+
+end architecture rtl;

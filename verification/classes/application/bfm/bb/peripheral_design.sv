@@ -38,15 +38,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the BB bus functional models to the host test interface.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter        PLEN      = peripheral_bb_pkg::BB_ADDR_WIDTH,
   parameter        XLEN      = peripheral_bb_pkg::BB_DATA_WIDTH,
   parameter        MEM_DEPTH = 4,
   parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR
 ) (
-  input  logic              mclk,
-  input  logic              puc_rst,
+  // Clock for BB transfers.
+  input logic mclk,
+  input logic puc_rst,
 
+  // Host command and response handshakes.
   input  logic              req_valid,
   input  logic              req_write,
   input  logic [  PLEN-1:0] req_addr,
@@ -56,6 +60,7 @@ module peripheral_design #(
   output logic              rsp_valid,
   output logic [  XLEN-1:0] rsp_rdata
 );
+  // Peripheral address, data and write controls.
   logic [  PLEN-1:0] per_addr;
   logic              per_en;
   logic [XLEN/8-1:0] per_we;
@@ -66,6 +71,7 @@ module peripheral_design #(
   // BackBone Bus address decode: 4 x 16-bit registers at BASE_ADDR..BASE_ADDR+6
   assign reg_sel = per_en & (per_addr[PLEN-1:2] == BASE_ADDR[14:3]);
 
+  // Translate host commands into bus transfers.
   peripheral_bfm_master_bb #(
     .PLEN(PLEN),
     .XLEN(XLEN)
@@ -87,6 +93,7 @@ module peripheral_design #(
     .per_dout (per_dout)
   );
 
+  // Service the bus with the functional target model.
   peripheral_bfm_slave_bb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

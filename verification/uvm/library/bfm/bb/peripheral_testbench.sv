@@ -43,41 +43,51 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Clock the BB design and run the UVM testbench.
+module peripheral_uvm_tb;
+  // Clock source for the BB test.
   bit mclk;
 
-  always #5 mclk = ~mclk;
-
-  peripheral_design_if vif (mclk);
-
-  peripheral_design dut (
-    .mclk     (vif.mclk),
-    .puc_rst  (vif.puc_rst),
-    .req_valid(vif.req_valid),
-    .req_write(vif.req_write),
-    .req_addr (vif.req_addr),
-    .req_wdata(vif.req_wdata),
-    .req_strb (vif.req_strb),
-    .req_ready(vif.req_ready),
-    .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata)
-  );
-
-  initial begin
-    vif.puc_rst   = 1'b1;
-    vif.req_valid = 1'b0;
-    vif.req_write = 1'b0;
-    vif.req_addr  = 14'h0000;
-    vif.req_wdata = 16'h0000;
-    vif.req_strb  = 2'b00;
-    repeat (3) @(negedge mclk);
-    vif.puc_rst = 1'b0;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 mclk = ~mclk;
   end
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(null, "*", "vif", vif);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (mclk);
+
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .mclk     (u_bus.mclk),
+    .puc_rst  (u_bus.puc_rst),
+    .req_valid(u_bus.req_valid),
+    .req_write(u_bus.req_write),
+    .req_addr (u_bus.req_addr),
+    .req_wdata(u_bus.req_wdata),
+    .req_strb (u_bus.req_strb),
+    .req_ready(u_bus.req_ready),
+    .rsp_valid(u_bus.rsp_valid),
+    .rsp_rdata(u_bus.rsp_rdata)
+  );
+
+  // Initialize the peripheral inputs and assert reset.
+  initial begin : p_reset_bus
+    u_bus.puc_rst   = 1'b1;
+    u_bus.req_valid = 1'b0;
+    u_bus.req_write = 1'b0;
+    u_bus.req_addr  = 14'h0000;
+    u_bus.req_wdata = 16'h0000;
+    u_bus.req_strb  = 2'b00;
+    repeat (3) @(negedge mclk);
+    u_bus.puc_rst = 1'b0;
+  end
+
+  // Start the configured test with waveform recording enabled.
+  initial begin : p_run_uvm
+    // Shared bus interface for stimulus and observation.
+    uvm_config_db#(virtual peripheral_design_if)::set(null, "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

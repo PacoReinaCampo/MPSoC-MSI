@@ -38,17 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect stimulus generation, bus driving and transaction monitoring.
 class peripheral_uvm_agent extends uvm_agent;
   `uvm_component_utils(peripheral_uvm_agent)
+  // Components that drive and observe transfers.
   peripheral_uvm_driver    driver;
   peripheral_uvm_sequencer sequencer;
   peripheral_uvm_monitor   monitor;
 
-  function new(string name = "agent", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "agent",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Construct or configure the resources used by this component.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (get_is_active() == UVM_ACTIVE) begin
       driver    = peripheral_uvm_driver::type_id::create("driver", this);
@@ -57,7 +63,9 @@ class peripheral_uvm_agent extends uvm_agent;
     monitor = peripheral_uvm_monitor::type_id::create("monitor", this);
   endfunction
 
-  function void connect_phase(uvm_phase phase);
+  // Forward sequence items to the driver only when this agent is active.
+  function void connect_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     if (get_is_active() == UVM_ACTIVE) begin
       driver.seq_item_port.connect(sequencer.seq_item_export);
     end

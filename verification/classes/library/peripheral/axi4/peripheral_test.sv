@@ -38,50 +38,55 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Start the AXI4 verification environment after reset.
 module peripheral_test (
+  // Shared bus interface for stimulus and observation.
   peripheral_design_if vif
 );
+  // Connect stimulus generation to response checking.
   peripheral_environment environment;
 
-  initial begin
+  // Reset the bus and run the configured transaction generator.
+  initial begin : p_run_environment
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold the bus in its idle state during reset.
   task apply_reset();
-    vif.ARESETn  = 1'b0;
-    vif.AWID     = 4'h0;
-    vif.AWADDR   = 32'h0;
-    vif.AWLEN    = 8'd0;
-    vif.AWSIZE   = AXI_BURST_SIZE_WORD;
-    vif.AWBURST  = AXI_BURST_TYPE_INCR;
-    vif.AWLOCK   = 1'b0;
-    vif.AWCACHE  = 4'h0;
-    vif.AWPROT   = AXI_PROTECTION_NORMAL;
-    vif.AWQOS    = 4'h0;
-    vif.AWREGION = 4'h0;
-    vif.AWVALID  = 1'b0;
-    vif.WDATA    = 32'h0;
-    vif.WSTRB    = 4'h0;
-    vif.WLAST    = 1'b0;
-    vif.WVALID   = 1'b0;
-    vif.BREADY   = 1'b0;
-    vif.ARID     = 4'h0;
-    vif.ARADDR   = 32'h0;
-    vif.ARLEN    = 8'd0;
-    vif.ARSIZE   = AXI_BURST_SIZE_WORD;
-    vif.ARBURST  = AXI_BURST_TYPE_INCR;
-    vif.ARLOCK   = 1'b0;
-    vif.ARCACHE  = 4'h0;
-    vif.ARPROT   = AXI_PROTECTION_NORMAL;
-    vif.ARQOS    = 4'h0;
-    vif.ARREGION = 4'h0;
-    vif.ARVALID  = 1'b0;
-    vif.RREADY   = 1'b0;
-    repeat (3) @(negedge vif.ACLK);
-    vif.ARESETn  = 1'b1;
-    repeat (2) @(negedge vif.ACLK);
+    vif.areset_n = 1'b0;
+    vif.awid     = 4'h0;
+    vif.awaddr   = 32'h0;
+    vif.awlen    = 8'd0;
+    vif.awsize   = AXI_BURST_SIZE_WORD;
+    vif.awburst  = AXI_BURST_TYPE_INCR;
+    vif.awlock   = 1'b0;
+    vif.awcache  = 4'h0;
+    vif.awprot   = AXI_PROTECTION_NORMAL;
+    vif.awqos    = 4'h0;
+    vif.awregion = 4'h0;
+    vif.awvalid  = 1'b0;
+    vif.wdata    = 32'h0;
+    vif.wstrb    = 4'h0;
+    vif.wlast    = 1'b0;
+    vif.wvalid   = 1'b0;
+    vif.bready   = 1'b0;
+    vif.arid     = 4'h0;
+    vif.araddr   = 32'h0;
+    vif.arlen    = 8'd0;
+    vif.arsize   = AXI_BURST_SIZE_WORD;
+    vif.arburst  = AXI_BURST_TYPE_INCR;
+    vif.arlock   = 1'b0;
+    vif.arcache  = 4'h0;
+    vif.arprot   = AXI_PROTECTION_NORMAL;
+    vif.arqos    = 4'h0;
+    vif.arregion = 4'h0;
+    vif.arvalid  = 1'b0;
+    vif.rready   = 1'b0;
+    repeat (3) @(negedge vif.aclk);
+    vif.areset_n = 1'b1;
+    repeat (2) @(negedge vif.aclk);
   endtask
 endmodule

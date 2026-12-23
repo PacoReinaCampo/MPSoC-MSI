@@ -38,27 +38,32 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Start the TileLink verification environment after reset.
 module peripheral_test (
+  // Shared bus interface for stimulus and observation.
   peripheral_design_if vif
 );
+  // Connect stimulus generation to response checking.
   peripheral_environment environment;
 
-  initial begin
+  // Reset the bus and run the configured transaction generator.
+  initial begin : p_run_environment
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold the bus in its idle state during reset.
   task apply_reset();
-    vif.rst     = 1'b1;
+    vif.rst       = 1'b1;
     vif.req_valid = 1'b0;
     vif.req_write = 1'b0;
     vif.req_addr  = 32'h0;
     vif.req_wdata = 32'h0;
     vif.req_strb  = 4'h0;
     repeat (3) @(negedge vif.clk);
-    vif.rst     = 1'b0;
+    vif.rst = 1'b0;
     repeat (2) @(negedge vif.clk);
   endtask
 endmodule

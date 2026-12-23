@@ -38,59 +38,71 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track expected data and compare observed reads and status.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+  // Analysis endpoint and reference data for checking observed transfers.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [31:0] golden [0:511];
+  logic [31:0] golden[0:511];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "scoreboard",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 512; i++) golden[i] = 32'h0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
-      begin
-        string msg;
-        bit oob;
-        logic [8:0] idx;
-        oob = (tr.addr[31:11] != 21'h0);
-        idx = tr.addr[10:2];
-        if (tr.err !== oob) begin
-          msg = $sformatf("WB error flag mismatch at %h: got %b expected %b", tr.addr, tr.err, oob);
-          errors++;
-          `uvm_error("SCOREBOARD", msg);
-        end else if (!oob) begin
-          if (tr.is_write) begin
-            for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
-            end
-          end else begin
-            if (tr.rdata !== golden[idx]) begin
-              msg = $sformatf("WB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
-              errors++;
-              `uvm_error("SCOREBOARD", msg);
-            end
+  // Check observed transfers and update expected memory on writes.
+  function void write(
+    /* Observed transfer. */ peripheral_uvm_sequence_item tr);
+    begin
+      // Diagnostic and address checks for this transaction.
+      string       msg;
+      bit          oob;
+      logic  [8:0] idx;
+      oob = (tr.addr[31:11] != 21'h0);
+      idx = tr.addr[10:2];
+      if (tr.err !== oob) begin
+        msg = $sformatf("WB error flag mismatch at %h: got %b expected %b", tr.addr, tr.err, oob);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
+      end else if (!oob) begin
+        if (tr.is_write) begin
+          for (int b = 0; b < 4; b++) begin
+            if (tr.strb[b]) golden[idx][8*b+:8] = tr.wdata[8*b+:8];
+          end
+        end else begin
+          if (tr.rdata !== golden[idx]) begin
+            msg = $sformatf("WB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
+            errors++;
+            `uvm_error("SCOREBOARD", msg);
           end
         end
-        compare_cnt++;
       end
+      compare_cnt++;
+    end
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Require the expected number of comparisons and no mismatches.
+  function void check_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.check_phase(phase);
     if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM PERIPHERAL WB check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
+      `uvm_fatal(
+        get_type_name(), $sformatf(
+        "UVM PERIPHERAL WB check failed: compared=%0d expected=%0d errors=%0d", compare_cnt, expected_cnt, errors))
   endfunction
 
-  function void report_phase(uvm_phase phase);
+  // Report the completed comparison count.
+  function void report_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.report_phase(phase);
     $display("MPSoC-MSI uvm PERIPHERAL WB PASS (%0d transactions)", compare_cnt);
   endfunction

@@ -12,7 +12,7 @@
 --        Defines Base randomization, seed definition, seed generation,
 --        and seed IO functionality for RandomPkg.vhd
 --        Defines:
---          Procedure Uniform - baseline randomization 
+--          Procedure Uniform - baseline randomization
 --          Type RandomSeedType - the seed as a single object
 --          function GenRandSeed from integer_vector, integer, or string
 --          IO function to_string, & procedures write, read
@@ -29,17 +29,17 @@
 --
 --  Revision History:
 --    Date       Version    Description
---    10/2022    2022.10    Added SetRandomSalt(string or integer), GetRandomSalt (integer), 
+--    10/2022    2022.10    Added SetRandomSalt(string or integer), GetRandomSalt (integer),
 --                          RandomSalt is added to all versions of GenRandSeed
---    06/2021    2021.06    Updated GenRandSeed hash to DJBX33A 
+--    06/2021    2021.06    Updated GenRandSeed hash to DJBX33A
 --    01/2020    2020.01    Updated Licenses to Apache
 --    6/2015     2015.06    Changed GenRandSeed to impure
 --    1/2015     2015.01    Changed Assert/Report to Alert
 --    5/2013     2013.05    No Changes
 --    4/2013     2013.04    No Changes
 --    03/01/2011 2.0        STANDARD VERSION
---                          Fixed abstraction by moving RandomParmType to RandomPkg.vhd 
---    02/25/2009 1.1        Replaced reference to std_2008 with a reference 
+--                          Fixed abstraction by moving RandomParmType to RandomPkg.vhd
+--    02/25/2009 1.1        Replaced reference to std_2008 with a reference
 --                          to ieee_proposed.standard_additions.all ;
 --    02/2009:   1.0        First Public Released Version
 --    01/2008:   0.1        Initial revision
@@ -47,152 +47,263 @@
 --
 --
 --  This file is part of OSVVM.
---  
---  Copyright (c) 2008 - 2020 by SynthWorks Design Inc.  
---  
+--
+--  Copyright (c) 2008 - 2020 by SynthWorks Design Inc.
+--
 --  Licensed under the Apache License, Version 2.0 (the "License");
 --  you may not use this file except in compliance with the License.
 --  You may obtain a copy of the License at
---  
+--
 --      https://www.apache.org/licenses/LICENSE-2.0
---  
+--
 --  Unless required by applicable law or agreed to in writing, software
 --  distributed under the License is distributed on an "AS IS" BASIS,
 --  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 --  See the License for the specific language governing permissions and
 --  limitations under the License.
---  
+--
 
-library ieee ;
-use ieee.math_real.all ;
-use std.textio.all ;
+library ieee;
+  use ieee.math_real.all;
+  use std.textio.all;
+  use work.OsvvmGlobalPkg.all;
+  use work.AlertLogPkg.all;
+  use work.SortListPkg_int.all;
 
-use work.OsvvmGlobalPkg.all ; 
-use work.AlertLogPkg.all ; 
-use work.SortListPkg_int.all ;
+-- VHDL-2008 supplies the standard additions that older environments imported from ieee_proposed.
 
--- comment out following 2 lines with VHDL-2008.  Leave in for VHDL-2002 
--- library ieee_proposed ;						          -- remove with VHDL-2008
--- use ieee_proposed.standard_additions.all ;   -- remove with VHDL-2008
-
-
+-- Define random seed types, initialization and text conversions.
 package RandomBasePkg is
 
-  constant OSVVM_RANDOM_ALERTLOG_ID : AlertLogIDType := OSVVM_ALERTLOG_ID ;
+  constant OSVVM_RANDOM_ALERTLOG_ID : AlertLogIDType := OSVVM_ALERTLOG_ID;
 
   -----------------------------------------------------------------
   -- note NULL_RANGE_TYPE should probably be in std.standard
-  subtype NULL_RANGE_TYPE is integer range 0 downto 1 ;
-  constant NULL_INTV : integer_vector (NULL_RANGE_TYPE) := (others => 0) ;
+
+  subtype NULL_RANGE_TYPE is integer range 0 downto 1;
+
+  constant NULL_INTV : integer_vector (NULL_RANGE_TYPE) := (others => 0);
 
   -----------------------------------------------------------------
   -- RandomSeedType - Abstract the type for randomization
-  type RandomSeedType is array (1 to 2) of integer ;
-  
+
+  type RandomSeedType is array (1 to 2) of integer;
+
   -----------------------------------------------------------------
   -- Uniform
   --   Generate a random number with a Uniform distribution
   --   Required by RandomPkg.  All randomization is derived from here.
-  --   Value produced must be either: 
+  --   Value produced must be either:
   --     0 <= Value < 1  or  0 < Value < 1
   --
   --   Current version uses ieee.math_real.Uniform
-  --   This abstraction allows higher precision version 
+  --   This abstraction allows higher precision version
   --   of a uniform distribution to be used provided
   --
-  procedure Uniform (Result : out real ;  Seed : inout RandomSeedType) ;
+
+  procedure Uniform (
+    Result : out real;
+    Seed   : inout RandomSeedType
+  );
 
   -----------------------------------------------------------------
   --  GenRandSeed
   --    Generate / hash a seed from a value that is integer_vector, String, Time, or Integer to RandomSeedType
   --    Used by RandomPkg.InitSeed
   --    GenRandSeed makes sure all values are in a valid range
-  impure function  GenRandSeed   (IV : integer_vector) return RandomSeedType ;
-  impure function  OldGenRandSeed(IV : integer_vector) return RandomSeedType ;
-  impure function  GenRandSeed   (I  : integer) return RandomSeedType ;
-  impure function  OldGenRandSeed(I  : integer) return RandomSeedType ;
-  impure function  GenRandSeed   (S  : string)  return RandomSeedType ;
-  impure function  OldGenRandSeed(S  : string)  return RandomSeedType ;
-  procedure SetRandomSalt (I : integer) ; 
-  impure function SetRandomSalt (I : integer) return boolean ; 
-  procedure SetRandomSalt (S : string) ; 
-  impure function SetRandomSalt (S : string) return boolean ;
-  impure function GetRandomSalt return integer ; 
-  
+
+  impure function GenRandSeed (IV : integer_vector) return RandomSeedType;
+
+  impure function OldGenRandSeed (IV : integer_vector) return RandomSeedType;
+
+  impure function GenRandSeed (I  : integer) return RandomSeedType;
+
+  impure function OldGenRandSeed (I  : integer) return RandomSeedType;
+
+  impure function GenRandSeed (S  : string) return RandomSeedType;
+
+  impure function OldGenRandSeed (S  : string) return RandomSeedType;
+
+  procedure SetRandomSalt (I : integer);
+
+  impure function SetRandomSalt (I : integer) return boolean;
+
+  procedure SetRandomSalt (S : string);
+
+  impure function SetRandomSalt (S : string) return boolean;
+
+  impure function GetRandomSalt return integer;
+
   -----------------------------------------------------------------
   --- RandomSeedType IO
-  function  to_string(A : RandomSeedType; Separator : string := " ") return string ;
-  procedure write(variable L: inout line ; A : RandomSeedType ) ;
-  procedure read (variable L: inout line ; A : out RandomSeedType ; good : out boolean ) ;
-  procedure read (variable L: inout line ; A : out RandomSeedType ) ;
+
+  function to_string (
+    A : RandomSeedType;
+    Separator : string := " "
+  ) return string;
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomSeedType
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomSeedType;
+    good       : out boolean
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomSeedType
+  );
 
   -----------------------------------------------------------------
   --- Distribution Types and read/write procedures
-  type RandomDistType is (NONE, UNIFORM, FAVOR_SMALL, FAVOR_BIG, NORMAL, POISSON) ;
+
+  type RandomDistType is (NONE, UNIFORM, FAVOR_SMALL, FAVOR_BIG, NORMAL, POISSON);
 
   type RandomParmType is record
-    Distribution : RandomDistType ;
-    Mean         : Real ; -- also used as probability of success
-    StdDeviation : Real ; -- also used as number of trials for binomial
-  end record ;
+    Distribution : RandomDistType;
+    Mean         : Real; -- also used as probability of success
+    StdDeviation : Real; -- also used as number of trials for binomial
+  end record;
 
   -----------------------------------------------------------------
   -- RandomParm IO
-  function to_string(A : RandomDistType) return string ;
-  procedure write(variable L : inout line ; A : RandomDistType ) ;
-  procedure read (variable L : inout line ; A : out RandomDistType ; good : out boolean ) ;
-  procedure read (variable L : inout line ; A : out RandomDistType ) ;
-  function to_string(A : RandomParmType) return string ;
-  procedure write(variable L : inout line ; A : RandomParmType ) ;
-  procedure read (variable L : inout line ; A : out RandomParmType ; good : out boolean ) ;
-  procedure read (variable L : inout line ; A : out RandomParmType ) ;
+
+  function to_string (A : RandomDistType) return string;
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomDistType
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomDistType;
+    good       : out boolean
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomDistType
+  );
+
+  function to_string (A : RandomParmType) return string;
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomParmType
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomParmType;
+    good       : out boolean
+  );
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomParmType
+  );
 
   -----------------------------------------------------------------
   ---  Randomization Support
   ---    Scale                - Scale a value to be within a given range
   ---    FavorSmall, FavorBig - Distribution Support
-  ---    RemoveExclude 
-  function Scale (A, Min, Max : real) return real ;
-  function Scale (A : real ; Min, Max : integer) return integer ;
+  ---    RemoveExclude
 
-  function FavorSmall (A : real) return real ;
-  function FavorBig   (A : real) return real ;
-  
-  function to_time_vector    (A : integer_vector ; Unit : time) return time_vector ;
-  function to_integer_vector (A : time_vector ; Unit : time) return integer_vector ;
-  procedure RemoveExclude    (A, Exclude : integer_vector ; variable NewA : out integer_vector ; variable NewALength : inout natural ) ;
-  function inside            (A : real ; Exclude : real_vector) return boolean ;
-  procedure RemoveExclude    (A, Exclude : real_vector ; variable NewA : out real_vector ; variable NewALength : inout natural ) ;
-  function inside            (A : time ; Exclude : time_vector) return boolean ;
-  procedure RemoveExclude    (A, Exclude : time_vector ; variable NewA : out time_vector ; variable NewALength : inout natural ) ;
-end RandomBasePkg ;
+  function Scale (
+    A : real;
+    Min : real;
+    Max : real
+  ) return real;
+
+  function Scale (
+    A : real;
+    Min : integer;
+    Max : integer
+  ) return integer;
+
+  function FavorSmall (A : real) return real;
+
+  function FavorBig (A : real) return real;
+
+  function to_time_vector (
+    A : integer_vector;
+    Unit : time
+  ) return time_vector;
+
+  function to_integer_vector (
+    A : time_vector;
+    Unit : time
+  ) return integer_vector;
+
+  procedure RemoveExclude (
+    A                   : integer_vector;
+    Exclude             : integer_vector;
+    variable NewA       : out integer_vector;
+    variable NewALength : inout natural
+  );
+
+  function inside (
+    A : real;
+    Exclude : real_vector
+  ) return boolean;
+
+  procedure RemoveExclude (
+    A                   : real_vector;
+    Exclude             : real_vector;
+    variable NewA       : out real_vector;
+    variable NewALength : inout natural
+  );
+
+  function inside (
+    A : time;
+    Exclude : time_vector
+  ) return boolean;
+
+  procedure RemoveExclude (
+    A                   : time_vector;
+    Exclude             : time_vector;
+    variable NewA       : out time_vector;
+    variable NewALength : inout natural
+  );
+
+end RandomBasePkg;
 
 --- ///////////////////////////////////////////////////////////////////////////
 --- ///////////////////////////////////////////////////////////////////////////
 --- ///////////////////////////////////////////////////////////////////////////
+
+-- Initialize and serialize the seed state used by random generators.
 
 package body RandomBasePkg is
+
   -----------------------------------------------------------------
   -- Uniform
   --   Generate a random number with a Uniform distribution
   --   Required by RandomPkg.  All randomization is derived from here.
-  --   Value produced must be either: 
+  --   Value produced must be either:
   --     0 <= Value < 1  or  0 < Value < 1
   --
   --   Current version uses ieee.math_real.Uniform
-  --   This abstraction allows higher precision version 
+  --   This abstraction allows higher precision version
   --   of a uniform distribution to be used provided
   --
   -----------------------------------------------------------------
+
   procedure Uniform (
-  -----------------------------------------------------------------
-    Result : out   real ;
-    Seed   : inout RandomSeedType 
+    -----------------------------------------------------------------
+    Result : out   real;
+    Seed   : inout RandomSeedType
   ) is
   begin
-    ieee.math_real.Uniform (Seed(Seed'left), Seed(Seed'right), Result) ;
-  end procedure Uniform ;
 
+    ieee.math_real.Uniform (Seed(Seed'left), Seed(Seed'right), Result);
+
+  end procedure Uniform;
 
   -----------------------------------------------------------------
   --  GenRandSeed
@@ -200,468 +311,758 @@ package body RandomBasePkg is
   --    Uniform requires two seed values of the form:
   --        1 <= SEED1 <= 2147483562; 1 <= SEED2 <= 2147483398
   --
-  --    if 2 seed values are passed to GenRandSeed and they are 
+  --    if 2 seed values are passed to GenRandSeed and they are
   --    in the above range, then they must remain unmodified.
   ------------------------------------------------------------
-  impure function GenRandSeed(IV : integer_vector) return RandomSeedType is
-  ------------------------------------------------------------
-    alias iIV : integer_vector(1 to IV'length) is IV ;
-    variable Seed1 : integer ;
-    variable Seed2 : integer ;
-    constant SEED1_MAX : integer := 2147483562 ;
-    constant SEED2_MAX : integer := 2147483398 ;
+
+  impure function GenRandSeed (IV : integer_vector) return RandomSeedType is
+
+    ------------------------------------------------------------
+    alias iIV : integer_vector(1 to IV'length) is IV;
+    variable seed1 : integer;
+    variable seed2 : integer;
+    constant SEED1_MAX : integer := 2147483562;
+    constant SEED2_MAX : integer := 2147483398;
+
   begin
-    if iIV'Length <= 0 then  -- no seed
-      Alert(OSVVM_ALERTLOG_ID, "RandomBasePkg.GenRandSeed received NULL integer_vector", FAILURE) ; 
-      return GenRandSeed(integer_vector'(3, 17)) ;  -- if continue seed = (3, 17)
 
-    elsif iIV'Length = 1 then  -- one seed value
+    if iIV'length <= 0 then  -- no seed
+      Alert(OSVVM_ALERTLOG_ID, "RandomBasePkg.GenRandSeed received NULL integer_vector", FAILURE);
+      return GenRandSeed(integer_vector'(3, 17));  -- if continue seed = (3, 17)
+    elsif iIV'length = 1 then  -- one seed value
       -- inefficient handling, but condition is unlikely
-      return GenRandSeed(iIV(1)) ;  -- generate a seed
-
+      return GenRandSeed(iIV(1));  -- generate a seed
     else  -- only use the left two values
       -- mod returns 0 to MAX-1, the -1 adjusts legal values, +1 adjusts them back
       -- 1 <= SEED1 <= 2147483562
-      Seed1 := ((iIV(1)-1 + GetRandomSalt) mod SEED1_MAX) + 1 ;
-     -- 1 <= SEED2 <= 2147483398
-      Seed2 := ((iIV(2)-1) mod SEED2_MAX) + 1 ;
-      return (Seed1, Seed2) ;
-    end if ;
-  end function GenRandSeed ;
-
-  ------------------------------------------------------------
-  impure function OldGenRandSeed(IV : integer_vector) return RandomSeedType is
-  ------------------------------------------------------------
-    alias iIV : integer_vector(1 to IV'length) is IV ;
-    variable Seed1 : integer ;
-    variable Seed2 : integer ;
-    constant SEED1_MAX : integer := 2147483562 ;
-    constant SEED2_MAX : integer := 2147483398 ;
-  begin
-    if iIV'Length <= 0 then  -- no seed
-      Alert(OSVVM_ALERTLOG_ID, "RandomBasePkg.GenRandSeed received NULL integer_vector", FAILURE) ; 
-      return OldGenRandSeed(integer_vector'(3, 17)) ;  -- if continue seed = (3, 17)
-
-    elsif iIV'Length = 1 then  -- one seed value
-      -- inefficient handling, but condition is unlikely
-      return OldGenRandSeed(iIV(1)) ;  -- generate a seed
-
-    else  -- only use the left two values
-      -- mod returns 0 to MAX-1, the -1 adjusts legal values, +1 adjusts them back
-      -- 1 <= SEED1 <= 2147483562
-      Seed1 := ((iIV(1)-1 + GetRandomSalt) mod SEED1_MAX) + 1 ;
+      seed1 := ((iIV(1) - 1 + GetRandomSalt) mod SEED1_MAX) + 1;
       -- 1 <= SEED2 <= 2147483398
-      Seed2 := ((iIV(2)-1) mod SEED2_MAX) + 1 ;
-      return (Seed1, Seed2) ;
-    end if ;
-  end function OldGenRandSeed ;
+      seed2 := ((iIV(2) - 1) mod SEED2_MAX) + 1;
+      return (seed1, seed2);
+    end if;
 
+  end function GenRandSeed;
+
+  ------------------------------------------------------------
+
+  impure function OldGenRandSeed (IV : integer_vector) return RandomSeedType is
+
+    ------------------------------------------------------------
+    alias iIV : integer_vector(1 to IV'length) is IV;
+    variable seed1 : integer;
+    variable seed2 : integer;
+    constant SEED1_MAX : integer := 2147483562;
+    constant SEED2_MAX : integer := 2147483398;
+
+  begin
+
+    if iIV'length <= 0 then  -- no seed
+      Alert(OSVVM_ALERTLOG_ID, "RandomBasePkg.GenRandSeed received NULL integer_vector", FAILURE);
+      return OldGenRandSeed(integer_vector'(3, 17));  -- if continue seed = (3, 17)
+    elsif iIV'length = 1 then  -- one seed value
+      -- inefficient handling, but condition is unlikely
+      return OldGenRandSeed(iIV(1));  -- generate a seed
+    else  -- only use the left two values
+      -- mod returns 0 to MAX-1, the -1 adjusts legal values, +1 adjusts them back
+      -- 1 <= SEED1 <= 2147483562
+      seed1 := ((iIV(1) - 1 + GetRandomSalt) mod SEED1_MAX) + 1;
+      -- 1 <= SEED2 <= 2147483398
+      seed2 := ((iIV(2) - 1) mod SEED2_MAX) + 1;
+      return (seed1, seed2);
+    end if;
+
+  end function OldGenRandSeed;
 
   -----------------------------------------------------------------
   --  GenRandSeed - Integer
-  impure function GenRandSeed(I : integer) return RandomSeedType is
-  -----------------------------------------------------------------
-    variable result : RandomSeedType ;
+
+  impure function GenRandSeed (I : integer) return RandomSeedType is
+
+    -----------------------------------------------------------------
+    variable result : RandomSeedType;
+
   begin
-    result(1) := integer((real(I + GetRandomSalt) * 5381.0 + 313.0) mod 2.0 ** 30) ;
-    result(2) := integer((real(I) * 313.0 + 5381.0) mod 2.0 ** 30) ; 
-    return result ; -- make value ranges legal
-  end function GenRandSeed ;
+
+    result(1) := integer((real(I + GetRandomSalt) * 5381.0 + 313.0) mod 2.0 ** 30);
+    result(2) := integer((real(I) * 313.0 + 5381.0) mod 2.0 ** 30);
+    return result; -- make value ranges legal
+
+  end function GenRandSeed;
 
   -----------------------------------------------------------------
-  impure function OldGenRandSeed(I : integer) return RandomSeedType is
-  -----------------------------------------------------------------
-    variable result : integer_vector(1 to 2) ;
+
+  impure function OldGenRandSeed (I : integer) return RandomSeedType is
+
+    -----------------------------------------------------------------
+    variable result : integer_vector(1 to 2);
+
   begin
-    result(1) := I ;
-    result(2) := I/3 + 1 ;
-    return OldGenRandSeed(result) ; -- make value ranges legal
-  end function OldGenRandSeed ;
+
+    result(1) := I;
+    result(2) := I / 3 + 1;
+    return OldGenRandSeed(result); -- make value ranges legal
+
+  end function OldGenRandSeed;
 
   -----------------------------------------------------------------
   --  GenRandSeed - String
   --    usage:  RV.GenRandSeed(RV'instance_path));
   --    hash based on DJBX33A
-  impure function  GenRandSeed(S : string) return RandomSeedType is
-  -----------------------------------------------------------------
-    constant LEN : integer := S'length ;
-    constant HALF_LEN : integer := LEN/2 ;
-    alias revS : string(LEN downto 1) is S ;
-    variable result : RandomSeedType ;
-    variable temp : real := 5381.0 ;
+
+  impure function GenRandSeed (S : string) return RandomSeedType is
+
+    -----------------------------------------------------------------
+    constant LEN : integer      := S'length;
+    constant HALF_LEN : integer := LEN / 2;
+
+    alias revS : string(LEN downto 1) is S;
+    variable result : RandomSeedType;
+    variable temp : real := 5381.0;
+
   begin
+
     for i in 1 to HALF_LEN loop
-      temp := (temp*33.0 + real(character'pos(revS(i)))) mod (2.0**30) ;
-    end loop ;
-    result(1) := (integer(temp) + GetRandomSalt) mod (2**30) ;
+
+      temp := (temp * 33.0 + real(character'pos(revS(i)))) mod (2.0 ** 30);
+
+    end loop;
+
+    result(1) := (integer(temp) + GetRandomSalt) mod (2 ** 30);
+
     for i in HALF_LEN + 1 to LEN loop
-      temp := (temp*33.0 + real(character'pos(revS(i)))) mod (2.0**30) ;
-    end loop ;
-    result(2) := integer(temp) ;
-    return result ;  
-  end function GenRandSeed ;
-  
-  -----------------------------------------------------------------
-  impure function OldGenRandSeed(S : string) return RandomSeedType is
-  -----------------------------------------------------------------
-    constant LEN : integer := S'length ;
-    constant HALF_LEN : integer := LEN/2 ;
-    alias revS : string(LEN downto 1) is S ;
-    variable result : integer_vector(1 to 2) ;
-    variable temp : integer := 0 ;
-  begin
-    for i in 1 to HALF_LEN loop
-      temp := (temp + character'pos(revS(i))) mod (integer'right - 2**8) ;
-    end loop ;
-    result(1) := (temp + GetRandomSalt) mod (integer'right - 2**8)  ;
-    for i in HALF_LEN + 1 to LEN loop
-      temp := (temp + character'pos(revS(i))) mod (integer'right - 2**8) ;
-    end loop ;
-    result(2) := temp ;
-    return OldGenRandSeed(result) ;  -- make value ranges legal
-  end function OldGenRandSeed ;
+
+      temp := (temp * 33.0 + real(character'pos(revS(i)))) mod (2.0 ** 30);
+
+    end loop;
+
+    result(2) := integer(temp);
+    return result;
+
+  end function GenRandSeed;
 
   -----------------------------------------------------------------
-  type LocalIntegerPType is protected 
+
+  impure function OldGenRandSeed (S : string) return RandomSeedType is
+
+    -----------------------------------------------------------------
+    constant LEN : integer      := S'length;
+    constant HALF_LEN : integer := LEN / 2;
+
+    alias revS : string(LEN downto 1) is S;
+    variable result : integer_vector(1 to 2);
+    variable temp : integer := 0;
+
+  begin
+
+    for i in 1 to HALF_LEN loop
+
+      temp := (temp + character'pos(revS(i))) mod (integer'right - 2 ** 8);
+
+    end loop;
+
+    result(1) := (temp + GetRandomSalt) mod (integer'right - 2 ** 8);
+
+    for i in HALF_LEN + 1 to LEN loop
+
+      temp := (temp + character'pos(revS(i))) mod (integer'right - 2 ** 8);
+
+    end loop;
+
+    result(2) := temp;
+    return OldGenRandSeed(result);  -- make value ranges legal
+
+  end function OldGenRandSeed;
+
   -----------------------------------------------------------------
-    procedure Set (A : Integer) ; 
-    impure function get return Integer ; 
-  end protected LocalIntegerPType ; 
+
+  type LocalIntegerPType is protected
+    -----------------------------------------------------------------
+
+    procedure Set (A : Integer);
+
+    impure function get return Integer;
+  end protected LocalIntegerPType;
+
   type LocalIntegerPType is protected body
-    variable SettingsVar : Integer := 0 ; 
+    variable settings_var : Integer := 0;
+
     procedure Set (A : Integer) is
     begin
-       SettingsVar := A ; 
-    end procedure Set ; 
+
+      settings_var := A;
+
+    end procedure Set;
+
     impure function get return Integer is
     begin
-      return SettingsVar ; 
-    end function get ; 
-  end protected body LocalIntegerPType ; 
-  
-  shared variable RandomSalt : LocalIntegerPType ; 
+
+      return settings_var;
+
+    end function get;
+
+  end protected body LocalIntegerPType;
+
+  shared variable random_salt : LocalIntegerPType;
 
   -----------------------------------------------------------------
+
   procedure SetRandomSalt (I : integer) is
-  -----------------------------------------------------------------
-  begin 
-    RandomSalt.Set(I) ; 
-  end procedure SetRandomSalt ; 
-  
-  -----------------------------------------------------------------
-  impure function  SetRandomSalt (I : integer) return boolean is
-  -----------------------------------------------------------------
-  begin 
-    SetRandomSalt(I) ; 
-    return TRUE ; 
-  end function SetRandomSalt ; 
-  
-  -----------------------------------------------------------------
-  procedure SetRandomSalt (S : string) is
-  -----------------------------------------------------------------
-    variable temp : real := 5381.0 ;
-  begin
-    for i in S'reverse_range loop
-      temp := (temp*33.0 + real(character'pos(S(i)))) mod (2.0**31 - 2.0**8 - 1.0) ;
-    end loop ;
-    RandomSalt.Set(integer(temp)) ; 
-  end procedure SetRandomSalt ; 
 
   -----------------------------------------------------------------
-  impure function  SetRandomSalt (S : string) return boolean is
+
+  begin
+
+    random_salt.Set(I);
+
+  end procedure SetRandomSalt;
+
   -----------------------------------------------------------------
-  begin 
-    SetRandomSalt(S) ; 
-    return TRUE ; 
-  end function SetRandomSalt ; 
-  
+
+  impure function SetRandomSalt (I : integer) return boolean is
+
   -----------------------------------------------------------------
-  impure function GetRandomSalt return integer is 
+
+  begin
+
+    SetRandomSalt(I);
+    return TRUE;
+
+  end function SetRandomSalt;
+
   -----------------------------------------------------------------
-  begin 
-    return RandomSalt.Get ; 
-  end function GetRandomSalt ; 
+
+  procedure SetRandomSalt (S : string) is
+
+    -----------------------------------------------------------------
+    variable temp : real := 5381.0;
+
+  begin
+
+    for i in S'reverse_range loop
+
+      temp := (temp * 33.0 + real(character'pos(S(i)))) mod (2.0 ** 31 - 2.0 ** 8 - 1.0);
+
+    end loop;
+
+    random_salt.Set(integer(temp));
+
+  end procedure SetRandomSalt;
+
+  -----------------------------------------------------------------
+
+  impure function SetRandomSalt (S : string) return boolean is
+
+  -----------------------------------------------------------------
+
+  begin
+
+    SetRandomSalt(S);
+    return TRUE;
+
+  end function SetRandomSalt;
+
+  -----------------------------------------------------------------
+
+  impure function GetRandomSalt return integer is
+
+  -----------------------------------------------------------------
+
+  begin
+
+    return random_salt.Get;
+
+  end function GetRandomSalt;
 
   -----------------------------------------------------------------
   --  RandomSeedType IO
-  -- 
+  --
   -----------------------------------------------------------------
-  function to_string(A : RandomSeedType; Separator : string := " ") return string is
-  -----------------------------------------------------------------
-  begin
-    return to_string(A(A'left)) & Separator & to_string(A(A'right)) ;
-  end function to_string ;
+
+  function to_string (
+    A : RandomSeedType;
+    Separator : string := " "
+  ) return string is
 
   -----------------------------------------------------------------
-  procedure write(variable L: inout line ; A : RandomSeedType ) is
-  -----------------------------------------------------------------
+
   begin
-    write(L, to_string(A)) ;
-  end procedure ;
+
+    return to_string(A(A'left)) & Separator & to_string(A(A'right));
+
+  end function to_string;
 
   -----------------------------------------------------------------
-  procedure read(variable L: inout line ; A : out RandomSeedType ; good : out boolean ) is
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomSeedType
+  ) is
+
   -----------------------------------------------------------------
-    variable iReadValid : boolean ;
+
   begin
+
+    write(L, to_string(A));
+
+  end procedure;
+
+  -----------------------------------------------------------------
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomSeedType;
+    good       : out boolean
+  ) is
+
+    -----------------------------------------------------------------
+    variable i_read_valid : boolean;
+
+  begin
+
     for i in A'range loop
-      read(L, A(i), iReadValid) ;
-      exit when not iReadValid ;
-    end loop ;
-    good := iReadValid ;
-  end procedure read ;
+
+      read(L, A(i), i_read_valid);
+      exit when not i_read_valid;
+
+    end loop;
+
+    good := i_read_valid;
+
+  end procedure read;
 
   -----------------------------------------------------------------
-  procedure read(variable L: inout line ; A : out RandomSeedType ) is
-  -----------------------------------------------------------------
-    variable ReadValid : boolean ;
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomSeedType
+  ) is
+
+    -----------------------------------------------------------------
+    variable read_valid : boolean;
+
   begin
-      read(L, A, ReadValid) ;
-      AlertIfNot(ReadValid, OSVVM_ALERTLOG_ID, "RandomBasePkg.read[line, RandomSeedType] failed", FAILURE) ;  
-  end procedure read ;
-  
+
+    read(L, A, read_valid);
+    AlertIfNot(read_valid, OSVVM_ALERTLOG_ID, "RandomBasePkg.read[line, RandomSeedType] failed", FAILURE);
+
+  end procedure read;
+
   -----------------------------------------------------------------
   --  RandomParmType IO
-  -- 
+  --
   -----------------------------------------------------------------
-  function to_string(A : RandomDistType) return string is
-  -----------------------------------------------------------------
-  begin
-    return RandomDistType'image(A) ;
-  end function to_string ;
+
+  function to_string (A : RandomDistType) return string is
 
   -----------------------------------------------------------------
-  procedure write(variable L : inout line ; A : RandomDistType ) is
-  -----------------------------------------------------------------
+
   begin
-    write(L, to_string(A)) ;
-  end procedure write ;
+
+    return RandomDistType'image(A);
+
+  end function to_string;
 
   -----------------------------------------------------------------
-  procedure read(variable L : inout line ; A : out RandomDistType ; good : out boolean ) is
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomDistType
+  ) is
+
   -----------------------------------------------------------------
-    variable strval : string(1 to 40) ;
-    variable len    : natural ;
+
   begin
+
+    write(L, to_string(A));
+
+  end procedure write;
+
+  -----------------------------------------------------------------
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomDistType;
+    good       : out boolean
+  ) is
+
+    -----------------------------------------------------------------
+    variable strval : string(1 to 40);
+    variable len    : natural;
+
+  begin
+
     -- procedure SREAD (L : inout LINE ; VALUE : out STRING ; STRLEN : out NATURAL) ;
-    sread(L, strval, len) ;
-    A := RandomDistType'value(strval(1 to len)) ;
-    good := len > 0 ;
-  end procedure read ;
+    sread(L, strval, len);
+    A    := RandomDistType'value(strval(1 to len));
+    good := len > 0;
+
+  end procedure read;
 
   -----------------------------------------------------------------
-  procedure read(variable L : inout line ; A : out RandomDistType ) is
-  -----------------------------------------------------------------
-    variable ReadValid : boolean ;
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomDistType
+  ) is
+
+    -----------------------------------------------------------------
+    variable read_valid : boolean;
+
   begin
-      read(L, A, ReadValid) ;
-      AlertIfNot( OSVVM_ALERTLOG_ID, ReadValid, "RandomPkg.read[line, RandomDistType] failed", FAILURE) ;
-  end procedure read ;
+
+    read(L, A, read_valid);
+    AlertIfNot(OSVVM_ALERTLOG_ID, read_valid, "RandomPkg.read[line, RandomDistType] failed", FAILURE);
+
+  end procedure read;
 
   -----------------------------------------------------------------
-  function to_string(A : RandomParmType) return string is
+
+  function to_string (A : RandomParmType) return string is
+
   -----------------------------------------------------------------
+
   begin
+
     return RandomDistType'image(A.Distribution) & " " &
-           to_string(A.Mean, 2) & " " & to_string(A.StdDeviation, 2) ;
-  end function to_string ;
+           to_string(A.Mean, 2) & " " & to_string(A.StdDeviation, 2);
+
+  end function to_string;
 
   -----------------------------------------------------------------
-  procedure write(variable L : inout line ; A : RandomParmType ) is
-  -----------------------------------------------------------------
-  begin
-    write(L, to_string(A)) ;
-  end procedure write ;
+
+  procedure write (
+    variable L : inout line;
+    A          : RandomParmType
+  ) is
 
   -----------------------------------------------------------------
-  procedure read(variable L : inout line ; A : out RandomParmType ; good : out boolean ) is
-  -----------------------------------------------------------------
-    variable strval : string(1 to 40) ;
-    variable len    : natural ;
-    variable igood  : boolean ;
+
   begin
+
+    write(L, to_string(A));
+
+  end procedure write;
+
+  -----------------------------------------------------------------
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomParmType;
+    good       : out boolean
+  ) is
+
+    -----------------------------------------------------------------
+    variable strval : string(1 to 40);
+    variable len    : natural;
+    variable igood  : boolean;
+
+  begin
+
     loop
+
       -- procedure SREAD (L : inout LINE ; VALUE : out STRING ; STRLEN : out NATURAL) ;
-      sread(L, strval, len) ;
-      A.Distribution := RandomDistType'value(strval(1 to len)) ;
-      igood := len > 0 ;
-      exit when not igood ;
+      sread(L, strval, len);
+      A.Distribution := RandomDistType'value(strval(1 to len));
+      igood          := len > 0;
+      exit when not igood;
 
-      read(L, A.Mean, igood) ;
-      exit when not igood ;
+      read(L, A.Mean, igood);
+      exit when not igood;
 
-      read(L, A.StdDeviation, igood) ;
-      exit ;
-    end loop ;
-    good := igood ;
-  end procedure read ;
+      read(L, A.StdDeviation, igood);
+      exit;
+
+    end loop;
+
+    good := igood;
+
+  end procedure read;
 
   -----------------------------------------------------------------
-  procedure read(variable L : inout line ; A : out RandomParmType ) is
-  -----------------------------------------------------------------
-    variable ReadValid : boolean ;
+
+  procedure read (
+    variable L : inout line;
+    A          : out RandomParmType
+  ) is
+
+    -----------------------------------------------------------------
+    variable read_valid : boolean;
+
   begin
-      read(L, A, ReadValid) ;
-      AlertIfNot( OSVVM_ALERTLOG_ID, ReadValid, "RandomPkg.read[line, RandomParmType] failed", FAILURE) ; 
-  end procedure read ;
 
+    read(L, A, read_valid);
+    AlertIfNot(OSVVM_ALERTLOG_ID, read_valid, "RandomPkg.read[line, RandomParmType] failed", FAILURE);
+
+  end procedure read;
 
   -----------------------------------------------------------------
   --  Randomization Support
   --    Scale                - Scale a value to be within a given range
   --    FavorSmall, FavorBig - Distribution Support
-  --    RemoveExclude 
-  --   
+  --    RemoveExclude
+  --
   -----------------------------------------------------------------
   --  Scale - Scale a value to be within a given range
-  function Scale (A, Min, Max : real) return real is
-  -----------------------------------------------------------------
-    variable ValRange : Real ;
+
+  function Scale (
+    A : real;
+    Min : real;
+    Max : real
+  ) return real is
+
+    -----------------------------------------------------------------
+    variable val_range : Real;
+
   begin
-    ValRange := Max - Min ;
-    return A * ValRange + Min ;
---!!    -- Already done checked and failed if error.
---!!    -- If continuing this calculation is no worse than returning real'left
---!!    if Max >= Min then
---!!      ValRange := Max - Min ;
---!!      return A * ValRange + Min ;
---!!    else
---!!      return real'left ;
---!!    end if ;
-  end function Scale ;
+
+    val_range := Max - Min;
+    return A * val_range + Min;
+  --!!    -- Already done checked and failed if error.
+  --!!    -- If continuing this calculation is no worse than returning real'left
+  --!!    if Max >= Min then
+  --!!      ValRange := Max - Min ;
+  --!!      return A * ValRange + Min ;
+  --!!    else
+  --!!      return real'left ;
+  --!!    end if ;
+
+  end function Scale;
 
   -----------------------------------------------------------------
-  function Scale (A : real ; Min, Max : integer) return integer is
-  -----------------------------------------------------------------
-    variable ValRange : real ;
-    variable rMin, rMax : real ;
+
+  function Scale (
+    A : real;
+    Min : integer;
+    Max : integer
+  ) return integer is
+
+    -----------------------------------------------------------------
+    variable val_range : real;
+    variable r_min : real;
+    variable r_max : real;
+
   begin
-    rMin := real(Min) - 0.5 ;
-    rMax := real(Max) + 0.5 ;
-    ValRange := rMax - rMin ;
-    return integer(round(A * ValRange + rMin)) ;
---!!    -- Already done checked and failed if error.
---!!    -- If continuing this calculation is no worse than returning real'left
---!!    if Max >= Min then
---!!      rMin := real(Min) - 0.5 ;
---!!      rMax := real(Max) + 0.5 ;
---!!      ValRange := rMax - rMin ;
---!!      return integer(round(A * ValRange + rMin)) ;
---!!    else
---!!      return integer'left ;
---!!    end if ;
-  end function Scale ;
+
+    r_min     := real(Min) - 0.5;
+    r_max     := real(Max) + 0.5;
+    val_range := r_max - r_min;
+    return integer(round(A * val_range + r_min));
+  --!!    -- Already done checked and failed if error.
+  --!!    -- If continuing this calculation is no worse than returning real'left
+  --!!    if Max >= Min then
+  --!!      rMin := real(Min) - 0.5 ;
+  --!!      rMax := real(Max) + 0.5 ;
+  --!!      ValRange := rMax - rMin ;
+  --!!      return integer(round(A * ValRange + rMin)) ;
+  --!!    else
+  --!!      return integer'left ;
+  --!!    end if ;
+
+  end function Scale;
 
   -----------------------------------------------------------------
   -- FavorSmall - create more smaller values
+
   function FavorSmall (A : real) return real is
+
   -----------------------------------------------------------------
+
   begin
-    return 1.0 - sqrt(A) ;
-  end FavorSmall ;
+
+    return 1.0 - sqrt(A);
+
+  end FavorSmall;
 
   -----------------------------------------------------------------
   -- FavorBig - create more larger values
   -- alias FavorBig is sqrt[real return real] ;
-  function FavorBig   (A : real) return real is
+
+  function FavorBig (A : real) return real is
+
   -----------------------------------------------------------------
+
   begin
-    return sqrt(A) ;
-  end FavorBig ;
+
+    return sqrt(A);
+
+  end FavorBig;
 
   -----------------------------------------------------------------
   -- local.
-  function to_time_vector (A : integer_vector ; Unit : time) return time_vector is
-  -----------------------------------------------------------------
-    variable result : time_vector(A'range) ;
+
+  function to_time_vector (
+    A : integer_vector;
+    Unit : time
+  ) return time_vector is
+
+    -----------------------------------------------------------------
+    variable result : time_vector(A'range);
+
   begin
+
     for i in A'range loop
-      result(i) := A(i) * Unit ;
-    end loop ;
-    return result ;
-  end function to_time_vector ;
+
+      result(i) := A(i) * Unit;
+
+    end loop;
+
+    return result;
+
+  end function to_time_vector;
 
   -----------------------------------------------------------------
   -- local
-  function to_integer_vector (A : time_vector ; Unit : time) return integer_vector is
-  -----------------------------------------------------------------
-    variable result : integer_vector(A'range) ;
+
+  function to_integer_vector (
+    A : time_vector;
+    Unit : time
+  ) return integer_vector is
+
+    -----------------------------------------------------------------
+    variable result : integer_vector(A'range);
+
   begin
+
     for i in A'range loop
-      result(i) := A(i) / Unit ;
-    end loop ;
-    return result ;
-  end function to_integer_vector ;
+
+      result(i) := A(i) / Unit;
+
+    end loop;
+
+    return result;
+
+  end function to_integer_vector;
 
   -----------------------------------------------------------------
   -- Remove the exclude list from the list - integer_vector
-  procedure RemoveExclude(A, Exclude : integer_vector ; variable NewA : out integer_vector ; variable NewALength : inout natural ) is
-  -----------------------------------------------------------------
-    alias norm_NewA : integer_vector(1 to NewA'length) is NewA ;
+
+  procedure RemoveExclude (
+    A                   : integer_vector;
+    Exclude             : integer_vector;
+    variable NewA       : out integer_vector;
+    variable NewALength : inout natural
+  ) is
+
+    -----------------------------------------------------------------
+    alias norm_NewA : integer_vector(1 to NewA'length) is NewA;
+
   begin
-    NewALength := 0 ;
+
+    NewALength := 0;
+
     for i in A'range loop
+
       if not inside(A(i), Exclude) then
-        NewALength := NewALength + 1 ;
-        norm_NewA(NewALength) := A(i) ;
-      end if ;
-    end loop ;
-  end procedure RemoveExclude ;
+        NewALength            := NewALength + 1;
+        norm_NewA(NewALength) := A(i);
+      end if;
+
+    end loop;
+
+  end procedure RemoveExclude;
 
   -----------------------------------------------------------------
   -- Inside - real_vector
-  function inside(A : real ; Exclude : real_vector) return boolean is
+
+  function inside (
+    A : real;
+    Exclude : real_vector
+  ) return boolean is
+
   -----------------------------------------------------------------
+
   begin
+
     for i in Exclude'range loop
+
       if A = Exclude(i) then
-        return TRUE ;
-      end if ;
-    end loop ;
-    return FALSE ;
-  end function inside ;
+        return TRUE;
+      end if;
+
+    end loop;
+
+    return FALSE;
+
+  end function inside;
 
   -----------------------------------------------------------------
   -- Remove the exclude list from the list - real_vector
-  procedure RemoveExclude(A, Exclude : real_vector ; variable NewA : out real_vector ; variable NewALength : inout natural ) is
-  -----------------------------------------------------------------
-    alias norm_NewA : real_vector(1 to NewA'length) is NewA ;
+
+  procedure RemoveExclude (
+    A                   : real_vector;
+    Exclude             : real_vector;
+    variable NewA       : out real_vector;
+    variable NewALength : inout natural
+  ) is
+
+    -----------------------------------------------------------------
+    alias norm_NewA : real_vector(1 to NewA'length) is NewA;
+
   begin
-    NewALength := 0 ;
+
+    NewALength := 0;
+
     for i in A'range loop
+
       if not inside(A(i), Exclude) then
-        NewALength := NewALength + 1 ;
-        norm_NewA(NewALength) := A(i) ;
-      end if ;
-    end loop ;
-  end procedure RemoveExclude ;
+        NewALength            := NewALength + 1;
+        norm_NewA(NewALength) := A(i);
+      end if;
+
+    end loop;
+
+  end procedure RemoveExclude;
 
   -----------------------------------------------------------------
   -- Inside - time_vector
-  function inside(A : time ; Exclude : time_vector) return boolean is
+
+  function inside (
+    A : time;
+    Exclude : time_vector
+  ) return boolean is
+
   -----------------------------------------------------------------
+
   begin
+
     for i in Exclude'range loop
+
       if A = Exclude(i) then
-        return TRUE ;
-      end if ;
-    end loop ;
-    return FALSE ;
-  end function inside ;
+        return TRUE;
+      end if;
+
+    end loop;
+
+    return FALSE;
+
+  end function inside;
 
   -----------------------------------------------------------------
   -- Remove the exclude list from the list - time_vector
-  procedure RemoveExclude(A, Exclude : time_vector ; variable NewA : out time_vector ; variable NewALength : inout natural ) is
-  -----------------------------------------------------------------
-    alias norm_NewA : time_vector(1 to NewA'length) is NewA ;
-  begin
-    NewALength := 0 ;
-    for i in A'range loop
-      if not inside(A(i), Exclude) then
-        NewALength := NewALength + 1 ;
-        norm_NewA(NewALength) := A(i) ;
-      end if ;
-    end loop ;
-  end procedure RemoveExclude ;
 
-end RandomBasePkg ;
+  procedure RemoveExclude (
+    A                   : time_vector;
+    Exclude             : time_vector;
+    variable NewA       : out time_vector;
+    variable NewALength : inout natural
+  ) is
+
+    -----------------------------------------------------------------
+    alias norm_NewA : time_vector(1 to NewA'length) is NewA;
+
+  begin
+
+    NewALength := 0;
+
+    for i in A'range loop
+
+      if not inside(A(i), Exclude) then
+        NewALength            := NewALength + 1;
+        norm_NewA(NewALength) := A(i);
+      end if;
+
+    end loop;
+
+  end procedure RemoveExclude;
+
+end RandomBasePkg;

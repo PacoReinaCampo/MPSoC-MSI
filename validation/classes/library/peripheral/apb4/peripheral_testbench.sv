@@ -40,32 +40,41 @@
 
 `include "peripheral_model.sv"
 
-module peripheral_testbench;
-  bit PCLK;
+// Clock the APB4 design and run the class-based testbench.
+module peripheral_tb;
+  // Clock source for the APB4 test.
+  bit pclk;
 
-  always #5 PCLK = ~PCLK;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 pclk = ~pclk;
+  end
 
-  peripheral_design_if vif (PCLK);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (pclk);
 
-  peripheral_design dut (
-    .PCLK   (vif.PCLK),
-    .PRESETn(vif.PRESETn),
-    .PSEL   (vif.PSEL),
-    .PENABLE(vif.PENABLE),
-    .PADDR  (vif.PADDR),
-    .PWDATA (vif.PWDATA),
-    .PRDATA (vif.PRDATA),
-    .PWRITE (vif.PWRITE),
-    .PSTRB  (vif.PSTRB),
-    .PPROT  (vif.PPROT),
-    .PREADY (vif.PREADY),
-    .PSLVERR(vif.PSLVERR)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .pclk    (u_bus.pclk),
+    .preset_n(u_bus.preset_n),
+    .psel    (u_bus.psel),
+    .penable (u_bus.penable),
+    .paddr   (u_bus.paddr),
+    .pwdata  (u_bus.pwdata),
+    .prdata  (u_bus.prdata),
+    .pwrite  (u_bus.pwrite),
+    .pstrb   (u_bus.pstrb),
+    .pprot   (u_bus.pprot),
+    .pready  (u_bus.pready),
+    .pslverr (u_bus.pslverr)
   );
 
-  peripheral_test t1 (vif);
+  // Run class-based stimulus through the shared interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the testbench hierarchy for waveform inspection.
+  initial begin : p_dump_waveforms
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

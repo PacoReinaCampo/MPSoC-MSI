@@ -38,42 +38,44 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share Wishbone widths and protocol encodings across the design and testbench.
 package peripheral_wb_pkg;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Default bus widths in bits.
   localparam AW = 32;
   localparam DW = 32;
 
+  // Distinguish single transfers from burst cycles.
   localparam CLASSIC_CYCLE = 1'b0;
-  localparam BURST_CYCLE   = 1'b1;
+  localparam BURST_CYCLE = 1'b1;
 
-  localparam READ  = 1'b0;
+  // Transfer direction encodings.
+  localparam READ = 1'b0;
   localparam WRITE = 1'b1;
 
-  localparam [2:0] CTI_CLASSIC      = 3'b000;
-  localparam [2:0] CTI_CONST_BURST  = 3'b001;
-  localparam [2:0] CTI_INC_BURST    = 3'b010;
+  // Wishbone cycle type identifiers.
+  localparam [2:0] CTI_CLASSIC = 3'b000;
+  localparam [2:0] CTI_CONST_BURST = 3'b001;
+  localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
-  localparam [1:0] BTE_LINEAR  = 2'd0;
-  localparam [1:0] BTE_WRAP_4  = 2'd1;
-  localparam [1:0] BTE_WRAP_8  = 2'd2;
+  // Wishbone burst extension encodings.
+  localparam [1:0] BTE_LINEAR = 2'd0;
+  localparam [1:0] BTE_WRAP_4 = 2'd1;
+  localparam [1:0] BTE_WRAP_8 = 2'd2;
   localparam [1:0] BTE_WRAP_16 = 2'd3;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic get_cycle_type(input logic [2:0] cti);
+  // Classify the cycle using its Wishbone type identifier.
+  function automatic logic get_cycle_type(
+    /* Cycle type identifier. */ input logic [2:0] cti);
     begin
       get_cycle_type = (cti == CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
-  function automatic logic wb_is_last(input logic [2:0] cti);
+  // Identify a terminating Wishbone transfer.
+  function automatic logic wb_is_last(
+    /* Cycle type identifier. */ input logic [2:0] cti);
     begin
       case (cti)
         CTI_CLASSIC:      wb_is_last = 1'b1;
@@ -85,12 +87,12 @@ package peripheral_wb_pkg;
     end
   endfunction
 
-  function automatic logic [31:0] wb_next_adr(
-    input logic [31:0] adr_i,
-    input logic [ 2:0] cti_i,
-    input logic [ 1:0] bte_i,
-    input integer      data_w
-  );
+  // Advance the address using the selected burst extension.
+  function automatic logic [31:0] wb_next_adr(input logic [31:0] adr_i,  // Current address.
+                                              input logic [2:0] cti_i,  // Cycle type identifier.
+                                              input logic [1:0] bte_i,  // Burst extension code.
+                                              /* Data bus width. */ input integer data_w);
+    // Intermediate address used to advance a burst.
     logic   [31:0] adr;
     integer        shift;
 

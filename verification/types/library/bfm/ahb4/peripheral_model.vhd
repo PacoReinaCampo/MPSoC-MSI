@@ -39,28 +39,34 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Define the AHB4 reference interface and transaction vectors.
 package peripheral_types_model_pkg is
+
   component peripheral_types_model is
     port (
-    HCLK     : in  std_logic;
-    HRESETn     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      -- AHB4 clock, active-low reset and transfer signals.
+      hclk      : in    std_logic;
+      hreset_n  : in    std_logic;
+      req_valid : in    std_logic;
+      req_write : in    std_logic;
+      req_addr  : in    std_logic_vector(31 downto 0);
+      req_wdata : in    std_logic_vector(31 downto 0);
+      req_strb  : in    std_logic_vector(3 downto 0);
+      req_ready : out   std_logic;
+      rsp_valid : out   std_logic;
+      rsp_rdata : out   std_logic_vector(31 downto 0);
+      rsp_err   : out   std_logic
     );
   end component peripheral_types_model;
 
+  -- Bundle one test transfer with its expected result.
+
   type bus_tx_t is record
+    -- Direction, address, payload and expected response.
     is_write : boolean;
     addr     : std_logic_vector(31 downto 0);
     strb     : std_logic_vector(3 downto 0);
@@ -68,62 +74,77 @@ package peripheral_types_model_pkg is
     exp_data : std_logic_vector(31 downto 0);
     exp_err  : std_logic;
   end record;
+
+  -- Keep the transactions in stimulus order.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 4) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", '0'),
-    (true,  x"00000008", "1111", x"96A55A69", x"00000000", '0'),
-    (false, x"00000004", "1111", x"00000000", x"12345678", '0'),
-    (false, x"00000008", "1111", x"00000000", x"96A55A69", '0'),
-    (false, x"00000400", "1111", x"00000000", x"00000000", '1')
-  );
+  -- Apply the writes and readbacks in the specified order.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 4) := ((true,  x"00000004", "1111", x"12345678", x"00000000", '0'), (true,  x"00000008", "1111", x"96A55A69", x"00000000", '0'), (false, x"00000004", "1111", x"00000000", x"12345678", '0'), (false, x"00000008", "1111", x"00000000", x"96A55A69", '0'), (false, x"00000400", "1111", x"00000000", x"00000000", '1'));
+
 end package peripheral_types_model_pkg;
 
-
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Model the expected AHB4 data and responses for the testbench.
 
 entity peripheral_types_model is
   port (
-    HCLK     : in  std_logic;
-    HRESETn     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    -- AHB4 clock, active-low reset and transfer signals.
+    hclk      : in    std_logic;
+    hreset_n  : in    std_logic;
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(31 downto 0);
+    req_wdata : in    std_logic_vector(31 downto 0);
+    req_strb  : in    std_logic_vector(3 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(31 downto 0);
+    rsp_err   : out   std_logic
   );
 end entity peripheral_types_model;
 
+-- Track memory contents and derive the expected response to each access.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Store the addressable words in the memory model.
+
   type mem_t is array (0 to 255) of std_logic_vector(31 downto 0);
-  signal memory    : mem_t := (others => (others => '0'));
-  signal rdata_q   : std_logic_vector(31 downto 0) := (others => '0');
-  signal err_q     : std_logic := '0';
-  signal valid_q   : std_logic := '0';
+
+  -- Reference storage and registered response signals.
+  signal memory  : mem_t                         := (others => (others => '0'));
+  signal rdata_q : std_logic_vector(31 downto 0) := (others => '0');
+  signal err_q   : std_logic                     := '0';
+  signal valid_q : std_logic                     := '0';
+
 begin
+
   req_ready <= '1';
   rsp_valid <= valid_q;
   rsp_rdata <= rdata_q;
   rsp_err   <= err_q;
 
-  process (HCLK, HRESETn)
+  -- Model the memory access and response on rising hclk edges with asynchronous reset.
+  p_reference_memory : process (hclk, hreset_n)
+
+    -- Decoded word index and local memory access values.
     variable idx      : integer range 0 to 255;
     variable addr_oob : boolean;
     variable word_v   : std_logic_vector(31 downto 0);
+
   begin
-    if (HRESETn = '0') then
+
+    if (hreset_n = '0') then
       memory  <= (others => (others => '0'));
       rdata_q <= (others => '0');
       err_q   <= '0';
       valid_q <= '0';
-    elsif rising_edge(HCLK) then
+    elsif rising_edge(hclk) then
       valid_q <= '0';
       if (req_valid = '1') then
         valid_q  <= '1';
@@ -142,5 +163,7 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_reference_memory;
+
 end architecture behavioral;

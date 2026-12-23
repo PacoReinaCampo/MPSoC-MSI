@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive BB transfers from the host request interface.
 module peripheral_bfm_master_bb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN = 14,
   parameter XLEN = 16
 ) (
@@ -64,19 +66,13 @@ module peripheral_bfm_master_bb #(
   input  logic [  XLEN  -1:0] per_dout
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Track whether a command is in flight.
   logic busy_q;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
 
   assign req_ready = !busy_q;
 
-  always_ff @(posedge mclk or posedge puc_rst) begin
+  // Sequence host requests and capture bus responses.
+  always_ff @(posedge mclk or posedge puc_rst) begin : p_issue_request
     if (puc_rst) begin
       busy_q    <= 1'b0;
       per_en    <= 1'b0;

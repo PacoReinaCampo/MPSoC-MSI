@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive Wishbone transfers from the host request interface.
 module peripheral_bfm_master_wb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN = 32,
   parameter XLEN = 32
 ) (
@@ -72,31 +74,22 @@ module peripheral_bfm_master_wb #(
   input  logic              wb_rty_i
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_wb_pkg::*;
 
-  localparam [1:0] ST_IDLE   = 2'd0;
-  localparam [1:0] ST_ACTIVE = 2'd1;
-  localparam [1:0] ST_RETRY  = 2'd2;
+  // State encodings for transaction sequencing.
+  localparam [1:0] STATE_IDLE = 2'd0;
+  localparam [1:0] STATE_ACTIVE = 2'd1;
+  localparam [1:0] STATE_RETRY = 2'd2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Current transaction phase and retained request information.
   logic [1:0] state;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign req_ready = (state == STATE_IDLE);
 
-  assign req_ready = (state == ST_IDLE);
-
-  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Sequence host requests and capture bus responses.
+  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin : p_issue_request
     if (wb_rst_i) begin
-      state     <= ST_IDLE;
+      state     <= STATE_IDLE;
       wb_adr_o  <= '0;
       wb_dat_o  <= '0;
       wb_sel_o  <= '0;
@@ -112,7 +105,7 @@ module peripheral_bfm_master_wb #(
       rsp_valid <= 1'b0;
 
       case (state)
-        ST_IDLE: begin
+        STATE_IDLE: begin
           if (req_valid) begin
             wb_adr_o <= req_addr;
             wb_dat_o <= req_wdata;
@@ -122,33 +115,33 @@ module peripheral_bfm_master_wb #(
             wb_stb_o <= 1'b1;
             wb_cti_o <= CTI_CLASSIC;
             wb_bte_o <= BTE_LINEAR;
-            state    <= ST_ACTIVE;
+            state    <= STATE_ACTIVE;
           end
         end
 
-        ST_ACTIVE: begin
+        STATE_ACTIVE: begin
           if (wb_ack_i || wb_err_i) begin
             wb_cyc_o  <= 1'b0;
             wb_stb_o  <= 1'b0;
             rsp_valid <= 1'b1;
             rsp_rdata <= wb_dat_i;
             rsp_err   <= wb_err_i;
-            state     <= ST_IDLE;
+            state     <= STATE_IDLE;
           end else if (wb_rty_i) begin
             wb_stb_o <= 1'b0;
-            state    <= ST_RETRY;
+            state    <= STATE_RETRY;
           end
         end
 
-        ST_RETRY: begin
+        STATE_RETRY: begin
           wb_stb_o <= 1'b1;
-          state    <= ST_ACTIVE;
+          state    <= STATE_ACTIVE;
         end
 
         default: begin
           wb_cyc_o <= 1'b0;
           wb_stb_o <= 1'b0;
-          state    <= ST_IDLE;
+          state    <= STATE_IDLE;
         end
       endcase
     end

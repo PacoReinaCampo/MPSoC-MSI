@@ -39,72 +39,85 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Declare the Wishbone test configuration for component instantiation.
 package peripheral_osvvm_design_pkg is
+
   component peripheral_osvvm_design is
     port (
-    wb_clk_i     : in  std_logic;
-    wb_rst_i     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      -- Wishbone clock, reset and transfer signals.
+      wb_clk_i  : in    std_logic;
+      wb_rst_i  : in    std_logic;
+      req_valid : in    std_logic;
+      req_write : in    std_logic;
+      req_addr  : in    std_logic_vector(31 downto 0);
+      req_wdata : in    std_logic_vector(31 downto 0);
+      req_strb  : in    std_logic_vector(3 downto 0);
+      req_ready : out   std_logic;
+      rsp_valid : out   std_logic;
+      rsp_rdata : out   std_logic_vector(31 downto 0);
+      rsp_err   : out   std_logic
     );
   end component peripheral_osvvm_design;
+
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Connect the Wishbone design to the testbench stimulus and response checks.
 
 entity peripheral_osvvm_design is
   port (
-    wb_clk_i     : in  std_logic;
-    wb_rst_i     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    -- Wishbone clock, reset and transfer signals.
+    wb_clk_i  : in    std_logic;
+    wb_rst_i  : in    std_logic;
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(31 downto 0);
+    req_wdata : in    std_logic_vector(31 downto 0);
+    req_strb  : in    std_logic_vector(3 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(31 downto 0);
+    rsp_err   : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Wire the Wishbone test configuration and return the design responses.
+
 architecture rtl of peripheral_osvvm_design is
-  signal wb_adr      : std_logic_vector(31 downto 0);
-  signal wb_dat_m2s  : std_logic_vector(31 downto 0);
-  signal wb_dat_s2m  : std_logic_vector(31 downto 0);
-  signal wb_dat_mst  : std_logic_vector(31 downto 0);
-  signal wb_sel      : std_logic_vector(3 downto 0);
-  signal wb_we       : std_logic;
-  signal wb_cyc      : std_logic;
-  signal wb_stb      : std_logic;
-  signal wb_cti      : std_logic_vector(2 downto 0);
-  signal wb_bte      : std_logic_vector(1 downto 0);
-  signal wb_ack_slv  : std_logic;
-  signal wb_err_slv  : std_logic;
-  signal wb_rty_slv  : std_logic;
-  signal wb_ack_mst  : std_logic;
-  signal wb_err_mst  : std_logic;
-  signal wb_cyc_slv  : std_logic;
-  signal wb_stb_slv  : std_logic;
-  signal addr_oob    : std_logic;
-  signal oob_err_q   : std_logic := '0';
+
+  -- Wishbone address, payload and transfer control.
+  signal wb_adr     : std_logic_vector(31 downto 0);
+  signal wb_dat_m2s : std_logic_vector(31 downto 0);
+  signal wb_dat_s2m : std_logic_vector(31 downto 0);
+  signal wb_dat_mst : std_logic_vector(31 downto 0);
+  signal wb_sel     : std_logic_vector(3 downto 0);
+  signal wb_we      : std_logic;
+  signal wb_cyc     : std_logic;
+  signal wb_stb     : std_logic;
+  signal wb_cti     : std_logic_vector(2 downto 0);
+  signal wb_bte     : std_logic_vector(1 downto 0);
+  signal wb_ack_slv : std_logic;
+  signal wb_err_slv : std_logic;
+  signal wb_rty_slv : std_logic;
+  signal wb_ack_mst : std_logic;
+  signal wb_err_mst : std_logic;
+  signal wb_cyc_slv : std_logic;
+  signal wb_stb_slv : std_logic;
+  signal addr_oob   : std_logic;
+  signal oob_err_q  : std_logic := '0';
+
 begin
+
   addr_oob   <= '1' when (wb_adr(31 downto 10) /= (21 downto 0 => '0')) else '0';
   wb_cyc_slv <= wb_cyc and (not addr_oob);
   wb_stb_slv <= wb_stb and (not addr_oob);
@@ -112,8 +125,10 @@ begin
   wb_ack_mst <= wb_ack_slv and (not addr_oob);
   wb_err_mst <= oob_err_q or wb_err_slv;
 
-  process (wb_clk_i, wb_rst_i)
+  -- Track error responses for unmapped accesses on rising wb_clk_i edges with asynchronous reset.
+  p_decode_error : process (wb_clk_i, wb_rst_i)
   begin
+
     if (wb_rst_i = '1') then
       oob_err_q <= '0';
     elsif rising_edge(wb_clk_i) then
@@ -123,10 +138,13 @@ begin
         oob_err_q <= '0';
       end if;
     end if;
-  end process;
 
+  end process p_decode_error;
+
+  -- Convert host requests to bus transfers.
   u_bfm_master : entity work.peripheral_bfm_master_wb
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => 32,
+      XLEN            => 32)
     port map (
       wb_rst_i  => wb_rst_i,
       wb_clk_i  => wb_clk_i,
@@ -153,8 +171,11 @@ begin
       wb_rty_i  => wb_rty_slv
     );
 
+  -- Terminate the bus with the memory model.
   u_bfm_slave : entity work.peripheral_bfm_slave_wb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
       wb_rst_i => wb_rst_i,
       wb_clk_i => wb_clk_i,
@@ -171,4 +192,5 @@ begin
       wb_err_o => wb_err_slv,
       wb_rty_o => wb_rty_slv
     );
+
 end architecture rtl;

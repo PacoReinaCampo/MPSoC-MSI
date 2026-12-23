@@ -40,9 +40,12 @@
 
 import peripheral_tl_pkg::*;
 
+// Connect TileLink test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for TileLink transfers.
   input logic clk
 );
+  // TileLink bus controls with active-high reset.
   logic        rst;
   logic        a_valid;
   logic        a_ready;
@@ -55,6 +58,7 @@ interface peripheral_design_if (
   logic [31:0] a_data;
   logic        a_corrupt;
 
+  // TileLink response channel.
   logic        d_valid;
   logic        d_ready;
   logic [ 2:0] d_opcode;
@@ -66,10 +70,11 @@ interface peripheral_design_if (
   logic [31:0] d_data;
   logic        d_corrupt;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
     rst       = 1'b1;
     a_valid   = 1'b0;
-    a_opcode  = TL_A_GET;
+    a_opcode  = OPCODE_TL_A_GET;
     a_param   = 3'd0;
     a_size    = 3'd2;
     a_source  = 8'd0;
@@ -79,21 +84,21 @@ interface peripheral_design_if (
     a_corrupt = 1'b0;
     d_ready   = 1'b0;
     repeat (3) @(negedge clk);
-    rst       = 1'b0;
+    rst = 1'b0;
     repeat (2) @(negedge clk);
   endtask
 
-  task automatic tl_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] mask,
-    input logic        is_write,
-    input bit          expect_denied
-  );
+  // Send a TileLink request and check the response channel.
+  task automatic tl_access(input logic [31:0] addr,  // Transfer address.
+                           input logic [31:0] value,  // Write data or expected readback.
+                           input logic [3:0] mask,  // Enabled byte lanes.
+                           input logic is_write,  // Write control.
+                           /* Expected denial flag. */ input bit expect_denied);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     @(negedge clk);
     a_valid   = 1'b1;
-    a_opcode  = is_write ? ((&mask) ? TL_A_PUTFULLDATA : TL_A_PUTPARTIALDATA) : TL_A_GET;
+    a_opcode  = is_write ? ((&mask) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) : OPCODE_TL_A_GET;
     a_param   = 3'd0;
     a_size    = 3'd2;
     a_source  = 8'h03;
@@ -127,7 +132,9 @@ interface peripheral_design_if (
     d_ready = 1'b0;
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     tl_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
     tl_access(32'h0000_0404, 32'hcafe_babe, 4'b1111, 1'b1, 1'b0);

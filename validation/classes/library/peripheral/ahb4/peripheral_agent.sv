@@ -38,21 +38,27 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect stimulus generation, bus driving and transaction monitoring.
 class peripheral_agent;
+  // Components that drive and observe transfers.
   peripheral_driver    driver;
   peripheral_monitor   monitor;
   peripheral_generator generator;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(virtual peripheral_design_if vif, mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Connect this component to the verification environment.
+  function new(virtual peripheral_design_if vif,  // Shared bus interface.
+               /* Completed transfer queue. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     generator_to_driver = new();
-    driver    = new(generator_to_driver, vif);
-    monitor   = new(monitor_to_scoreboard, vif);
-    generator = new(generator_to_driver);
+    driver              = new(generator_to_driver, vif);
+    monitor             = new(monitor_to_scoreboard, vif);
+    generator           = new(generator_to_driver);
   endfunction
 
+  // Run the driver, monitor and generator concurrently.
   task run();
-    fork
+    // Start the worker tasks without blocking the caller.
+    fork : blk_agent_tasks
       driver.run();
       monitor.run();
       generator.run();

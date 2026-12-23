@@ -40,62 +40,66 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_tl_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_tl_pkg.all;
+-- Translate host commands into TileLink transfers and return responses.
 
 entity peripheral_bfm_master_tl is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN     : integer := 32;
     XLEN     : integer := 32;
     TL_SRCW  : integer := 8;
     TL_SINKW : integer := 1;
     TL_SZW   : integer := 3
-    );
+  );
   port (
     -- Global Signals
-    rst : in std_logic;
-    clk : in std_logic;
+    rst : in    std_logic;
+    clk : in    std_logic;
 
     -- Host Command Interface
-    req_valid  : in  std_logic;
-    req_write  : in  std_logic;
-    req_source : in  std_logic_vector(TL_SRCW-1 downto 0);
-    req_addr   : in  std_logic_vector(PLEN-1 downto 0);
-    req_wdata  : in  std_logic_vector(XLEN-1 downto 0);
-    req_mask   : in  std_logic_vector(XLEN/8-1 downto 0);
-    req_ready  : out std_logic;
-    rsp_valid  : out std_logic;
-    rsp_rdata  : out std_logic_vector(XLEN-1 downto 0);
-    rsp_err    : out std_logic;
+    req_valid  : in    std_logic;
+    req_write  : in    std_logic;
+    req_source : in    std_logic_vector(TL_SRCW - 1 downto 0);
+    req_addr   : in    std_logic_vector(PLEN - 1 downto 0);
+    req_wdata  : in    std_logic_vector(XLEN - 1 downto 0);
+    req_mask   : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    req_ready  : out   std_logic;
+    rsp_valid  : out   std_logic;
+    rsp_rdata  : out   std_logic_vector(XLEN - 1 downto 0);
+    rsp_err    : out   std_logic;
 
     -- Channel A Signals
-    a_valid   : out std_logic;
-    a_ready   : in  std_logic;
-    a_opcode  : out std_logic_vector(2 downto 0);
-    a_param   : out std_logic_vector(2 downto 0);
-    a_size    : out std_logic_vector(TL_SZW-1 downto 0);
-    a_source  : out std_logic_vector(TL_SRCW-1 downto 0);
-    a_address : out std_logic_vector(PLEN-1 downto 0);
-    a_mask    : out std_logic_vector(XLEN/8-1 downto 0);
-    a_data    : out std_logic_vector(XLEN-1 downto 0);
-    a_corrupt : out std_logic;
+    a_valid   : out   std_logic;
+    a_ready   : in    std_logic;
+    a_opcode  : out   std_logic_vector(2 downto 0);
+    a_param   : out   std_logic_vector(2 downto 0);
+    a_size    : out   std_logic_vector(TL_SZW - 1 downto 0);
+    a_source  : out   std_logic_vector(TL_SRCW - 1 downto 0);
+    a_address : out   std_logic_vector(PLEN - 1 downto 0);
+    a_mask    : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+    a_data    : out   std_logic_vector(XLEN - 1 downto 0);
+    a_corrupt : out   std_logic;
 
     -- Channel D Signals
-    d_valid   : in  std_logic;
-    d_ready   : out std_logic;
-    d_opcode  : in  std_logic_vector(2 downto 0);
-    d_param   : in  std_logic_vector(1 downto 0);
-    d_size    : in  std_logic_vector(TL_SZW-1 downto 0);
-    d_source  : in  std_logic_vector(TL_SRCW-1 downto 0);
-    d_sink    : in  std_logic_vector(TL_SINKW-1 downto 0);
-    d_denied  : in  std_logic;
-    d_data    : in  std_logic_vector(XLEN-1 downto 0);
-    d_corrupt : in  std_logic
-    );
-end peripheral_bfm_master_tl;
+    d_valid   : in    std_logic;
+    d_ready   : out   std_logic;
+    d_opcode  : in    std_logic_vector(2 downto 0);
+    d_param   : in    std_logic_vector(1 downto 0);
+    d_size    : in    std_logic_vector(TL_SZW - 1 downto 0);
+    d_source  : in    std_logic_vector(TL_SRCW - 1 downto 0);
+    d_sink    : in    std_logic_vector(TL_SINKW - 1 downto 0);
+    d_denied  : in    std_logic;
+    d_data    : in    std_logic_vector(XLEN - 1 downto 0);
+    d_corrupt : in    std_logic
+  );
+end entity peripheral_bfm_master_tl;
+
+-- Sequence the bus handshake and capture each completed transfer.
 
 architecture rtl of peripheral_bfm_master_tl is
 
@@ -103,31 +107,37 @@ architecture rtl of peripheral_bfm_master_tl is
   -- Constants
   ------------------------------------------------------------------------------
 
-  constant WORD_SIZE : std_logic_vector(TL_SZW-1 downto 0) := std_logic_vector(to_unsigned(sel_bits(XLEN / 8), TL_SZW));
+  -- TileLink interface widths and configuration values.
+  constant WORD_SIZE : std_logic_vector(TL_SZW - 1 downto 0) := std_logic_vector(to_unsigned(sel_bits(XLEN / 8), TL_SZW));
 
-  constant ST_IDLE   : std_logic_vector(1 downto 0) := "00";
-  constant ST_SEND_A : std_logic_vector(1 downto 0) := "01";
-  constant ST_WAIT_D : std_logic_vector(1 downto 0) := "10";
+  -- Transfer state encodings for the controller.
+  constant STATE_IDLE   : std_logic_vector(1 downto 0) := "00";
+  constant STATE_SEND_A : std_logic_vector(1 downto 0) := "01";
+  constant STATE_WAIT_D : std_logic_vector(1 downto 0) := "10";
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
+  -- Track the current transfer and its saved control and data.
   signal state : std_logic_vector(1 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  req_ready <= '1' when state = ST_IDLE else '0';
+  req_ready <= '1' when state = STATE_IDLE else '0';
 
-  processing_0 : process (clk, rst)
+  -- Sequence host requests and bus responses on rising clk edges with asynchronous reset.
+  p_issue_request : process (clk, rst)
   begin
+
     if (rst = '1') then
-      state     <= ST_IDLE;
+      state     <= STATE_IDLE;
       a_valid   <= '0';
-      a_opcode  <= TL_A_GET;
+      a_opcode  <= OPCODE_TL_A_GET;
       a_param   <= (others => '0');
       a_size    <= WORD_SIZE;
       a_source  <= (others => '0');
@@ -143,17 +153,19 @@ begin
       rsp_valid <= '0';
 
       case (state) is
-        when ST_IDLE =>
+
+        when STATE_IDLE =>
+
           if (req_valid = '1') then
             a_valid <= '1';
             if (req_write = '1') then
               if (reduce_and(req_mask) = '1') then
-                a_opcode <= TL_A_PUTFULLDATA;
+                a_opcode <= OPCODE_TL_A_PUTFULLDATA;
               else
-                a_opcode <= TL_A_PUTPARTIALDATA;
+                a_opcode <= OPCODE_TL_A_PUTPARTIALDATA;
               end if;
             else
-              a_opcode <= TL_A_GET;
+              a_opcode <= OPCODE_TL_A_GET;
             end if;
             a_param   <= (others => '0');
             a_size    <= WORD_SIZE;
@@ -162,29 +174,35 @@ begin
             a_mask    <= req_mask;
             a_data    <= req_wdata;
             a_corrupt <= '0';
-            state     <= ST_SEND_A;
+            state     <= STATE_SEND_A;
           end if;
 
-        when ST_SEND_A =>
+        when STATE_SEND_A =>
+
           if (a_ready = '1') then
             a_valid <= '0';
             d_ready <= '1';
-            state   <= ST_WAIT_D;
+            state   <= STATE_WAIT_D;
           end if;
 
-        when ST_WAIT_D =>
+        when STATE_WAIT_D =>
+
           if (d_valid = '1') then
             d_ready   <= '0';
             rsp_valid <= '1';
             rsp_rdata <= d_data;
             rsp_err   <= d_denied or d_corrupt;
-            state     <= ST_IDLE;
+            state     <= STATE_IDLE;
           end if;
 
         when others =>
-          state <= ST_IDLE;
-      end case;
-    end if;
-  end process;
 
-end rtl;
+          state <= STATE_IDLE;
+
+      end case;
+
+    end if;
+
+  end process p_issue_request;
+
+end architecture rtl;

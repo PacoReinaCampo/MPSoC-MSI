@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the TileLink interconnect to the verification targets.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter TL_SRCW   = 8,
@@ -46,20 +48,23 @@ module peripheral_design #(
   parameter TL_SZW    = 3,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic                clk,
-  input  logic                rst,
+  // Clock for TileLink transfers.
+  input logic clk,
+  input logic rst,
 
-  input  logic                a_valid,
-  output logic                a_ready,
-  input  logic [         2:0] a_opcode,
-  input  logic [         2:0] a_param,
-  input  logic [  TL_SZW-1:0] a_size,
-  input  logic [ TL_SRCW-1:0] a_source,
-  input  logic [    PLEN-1:0] a_address,
-  input  logic [  XLEN/8-1:0] a_mask,
-  input  logic [    XLEN-1:0] a_data,
-  input  logic                a_corrupt,
+  // TileLink request channel.
+  input  logic               a_valid,
+  output logic               a_ready,
+  input  logic [        2:0] a_opcode,
+  input  logic [        2:0] a_param,
+  input  logic [ TL_SZW-1:0] a_size,
+  input  logic [TL_SRCW-1:0] a_source,
+  input  logic [   PLEN-1:0] a_address,
+  input  logic [ XLEN/8-1:0] a_mask,
+  input  logic [   XLEN-1:0] a_data,
+  input  logic               a_corrupt,
 
+  // TileLink response channel.
   output logic                d_valid,
   input  logic                d_ready,
   output logic [         2:0] d_opcode,
@@ -71,9 +76,11 @@ module peripheral_design #(
   output logic [    XLEN-1:0] d_data,
   output logic                d_corrupt
 );
+  // Number of initiator and target ports.
   localparam MASTERS = 2;
-  localparam SLAVES  = 2;
+  localparam SLAVES = 2;
 
+  // Priorities and signals for each master connected to the interconnect.
   logic [MASTERS-1:0][         2:0] mst_priority;
   logic [MASTERS-1:0]               mst_a_valid;
   logic [MASTERS-1:0]               mst_a_ready;
@@ -96,34 +103,36 @@ module peripheral_design #(
   logic [MASTERS-1:0][    XLEN-1:0] mst_d_data;
   logic [MASTERS-1:0]               mst_d_corrupt;
 
-  logic [ SLAVES-1:0][    PLEN-1:0] slv_addr_mask;
-  logic [ SLAVES-1:0][    PLEN-1:0] slv_addr_base;
-  logic [ SLAVES-1:0]               slv_a_valid;
-  logic [ SLAVES-1:0]               slv_a_ready;
-  logic [ SLAVES-1:0][         2:0] slv_a_opcode;
-  logic [ SLAVES-1:0][         2:0] slv_a_param;
-  logic [ SLAVES-1:0][  TL_SZW-1:0] slv_a_size;
-  logic [ SLAVES-1:0][ TL_SRCW-1:0] slv_a_source;
-  logic [ SLAVES-1:0][    PLEN-1:0] slv_a_address;
-  logic [ SLAVES-1:0][  XLEN/8-1:0] slv_a_mask;
-  logic [ SLAVES-1:0][    XLEN-1:0] slv_a_data;
-  logic [ SLAVES-1:0]               slv_a_corrupt;
-  logic [ SLAVES-1:0]               slv_d_valid;
-  logic [ SLAVES-1:0]               slv_d_ready;
-  logic [ SLAVES-1:0][         2:0] slv_d_opcode;
-  logic [ SLAVES-1:0][         1:0] slv_d_param;
-  logic [ SLAVES-1:0][  TL_SZW-1:0] slv_d_size;
-  logic [ SLAVES-1:0][ TL_SRCW-1:0] slv_d_source;
-  logic [ SLAVES-1:0][TL_SINKW-1:0] slv_d_sink;
-  logic [ SLAVES-1:0]               slv_d_denied;
-  logic [ SLAVES-1:0][    XLEN-1:0] slv_d_data;
-  logic [ SLAVES-1:0]               slv_d_corrupt;
+  // Slave decode windows and target-side connections.
+  logic [SLAVES-1:0][    PLEN-1:0] slv_addr_mask;
+  logic [SLAVES-1:0][    PLEN-1:0] slv_addr_base;
+  logic [SLAVES-1:0]               slv_a_valid;
+  logic [SLAVES-1:0]               slv_a_ready;
+  logic [SLAVES-1:0][         2:0] slv_a_opcode;
+  logic [SLAVES-1:0][         2:0] slv_a_param;
+  logic [SLAVES-1:0][  TL_SZW-1:0] slv_a_size;
+  logic [SLAVES-1:0][ TL_SRCW-1:0] slv_a_source;
+  logic [SLAVES-1:0][    PLEN-1:0] slv_a_address;
+  logic [SLAVES-1:0][  XLEN/8-1:0] slv_a_mask;
+  logic [SLAVES-1:0][    XLEN-1:0] slv_a_data;
+  logic [SLAVES-1:0]               slv_a_corrupt;
+  logic [SLAVES-1:0]               slv_d_valid;
+  logic [SLAVES-1:0]               slv_d_ready;
+  logic [SLAVES-1:0][         2:0] slv_d_opcode;
+  logic [SLAVES-1:0][         1:0] slv_d_param;
+  logic [SLAVES-1:0][  TL_SZW-1:0] slv_d_size;
+  logic [SLAVES-1:0][ TL_SRCW-1:0] slv_d_source;
+  logic [SLAVES-1:0][TL_SINKW-1:0] slv_d_sink;
+  logic [SLAVES-1:0]               slv_d_denied;
+  logic [SLAVES-1:0][    XLEN-1:0] slv_d_data;
+  logic [SLAVES-1:0]               slv_d_corrupt;
 
-  logic                             m1_req_ready;
-  logic                             m1_rsp_valid;
-  logic [   XLEN-1:0]               m1_rsp_rdata;
-  logic                             m1_rsp_err;
-  logic                             unused_m1;
+  // Status of the auxiliary master.
+  logic            m1_req_ready;
+  logic            m1_rsp_valid;
+  logic [XLEN-1:0] m1_rsp_rdata;
+  logic            m1_rsp_err;
+  logic            unused_m1;
 
   assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata) ^ m1_rsp_err;
 
@@ -149,8 +158,9 @@ module peripheral_design #(
   assign d_data           = mst_d_data[0];
   assign d_corrupt        = mst_d_corrupt[0];
 
-  assign mst_priority[1]  = 3'd1;
+  assign mst_priority[1] = 3'd1;
 
+  // Keep the auxiliary initiator connected but idle.
   peripheral_bfm_master_tl #(
     .PLEN    (PLEN),
     .XLEN    (XLEN),
@@ -165,7 +175,7 @@ module peripheral_design #(
     .req_source({TL_SRCW{1'b0}}),
     .req_addr  ({PLEN{1'b0}}),
     .req_wdata ({XLEN{1'b0}}),
-    .req_mask  ({(XLEN/8){1'b0}}),
+    .req_mask  ({(XLEN / 8) {1'b0}}),
     .req_ready (m1_req_ready),
     .rsp_valid (m1_rsp_valid),
     .rsp_rdata (m1_rsp_rdata),
@@ -197,6 +207,7 @@ module peripheral_design #(
   assign slv_addr_base[1] = 32'h0000_0400;
   assign slv_addr_mask[1] = 32'hFFFF_FC00;
 
+  // Route TileLink accesses between initiators and targets.
   peripheral_msi_interface_tl #(
     .PLEN    (PLEN),
     .XLEN    (XLEN),
@@ -253,6 +264,7 @@ module peripheral_design #(
     .slv_d_corrupt(slv_d_corrupt)
   );
 
+  // Service requests mapped to the first target.
   peripheral_bfm_slave_tl #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
@@ -285,6 +297,7 @@ module peripheral_design #(
     .d_corrupt(slv_d_corrupt[0])
   );
 
+  // Service requests mapped to the second target.
   peripheral_bfm_slave_tl #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

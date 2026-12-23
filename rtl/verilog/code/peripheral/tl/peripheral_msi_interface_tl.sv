@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Route TileLink transactions between multiple masters and slaves.
 module peripheral_msi_interface_tl #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 32,
   parameter XLEN     = 32,
   parameter TL_SRCW  = 8,
@@ -99,68 +101,66 @@ module peripheral_msi_interface_tl #(
   input  [SLAVES-1:0]               slv_d_corrupt
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  // Requests and priority information indexed by master.
+  logic [MASTERS-1:0][        2:0]               from_mst_priority;
+  logic [MASTERS-1:0][SLAVES -1:0]               from_mst_a_req;
+  logic [MASTERS-1:0]                            from_mst_a_valid;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_a_ready;
+  logic [MASTERS-1:0][        2:0]               from_mst_a_opcode;
+  logic [MASTERS-1:0][        2:0]               from_mst_a_param;
+  logic [MASTERS-1:0][ TL_SZW-1:0]               from_mst_a_size;
+  logic [MASTERS-1:0][TL_SRCW-1:0]               from_mst_a_source;
+  logic [MASTERS-1:0][   PLEN-1:0]               from_mst_a_address;
+  logic [MASTERS-1:0][ XLEN/8-1:0]               from_mst_a_mask;
+  logic [MASTERS-1:0][   XLEN-1:0]               from_mst_a_data;
+  logic [MASTERS-1:0]                            from_mst_a_corrupt;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_d_valid;
+  logic [MASTERS-1:0]                            from_mst_d_ready;
+  logic [MASTERS-1:0][SLAVES -1:0][         2:0] to_mst_d_opcode;
+  logic [MASTERS-1:0][SLAVES -1:0][         1:0] to_mst_d_param;
+  logic [MASTERS-1:0][SLAVES -1:0][  TL_SZW-1:0] to_mst_d_size;
+  logic [MASTERS-1:0][SLAVES -1:0][ TL_SRCW-1:0] to_mst_d_source;
+  logic [MASTERS-1:0][SLAVES -1:0][TL_SINKW-1:0] to_mst_d_sink;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_d_denied;
+  logic [MASTERS-1:0][SLAVES -1:0][    XLEN-1:0] to_mst_d_data;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_d_corrupt;
+  logic [MASTERS-1:0]                            from_mst_can_switch;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_grant;
 
-  logic [MASTERS-1:0][        2:0]             frommstpriority;
-  logic [MASTERS-1:0][SLAVES -1:0]             frommst_areq;
-  logic [MASTERS-1:0]                          frommst_avalid;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomst_aready;
-  logic [MASTERS-1:0][        2:0]             frommst_aopcode;
-  logic [MASTERS-1:0][        2:0]             frommst_aparam;
-  logic [MASTERS-1:0][ TL_SZW-1:0]             frommst_asize;
-  logic [MASTERS-1:0][TL_SRCW-1:0]             frommst_asource;
-  logic [MASTERS-1:0][   PLEN-1:0]             frommst_aaddress;
-  logic [MASTERS-1:0][ XLEN/8-1:0]             frommst_amask;
-  logic [MASTERS-1:0][   XLEN-1:0]             frommst_adata;
-  logic [MASTERS-1:0]                          frommst_acorrupt;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomst_dvalid;
-  logic [MASTERS-1:0]                          frommst_dready;
-  logic [MASTERS-1:0][SLAVES -1:0][       2:0] tomst_dopcode;
-  logic [MASTERS-1:0][SLAVES -1:0][       1:0] tomst_dparam;
-  logic [MASTERS-1:0][SLAVES -1:0][TL_SZW-1:0] tomst_dsize;
-  logic [MASTERS-1:0][SLAVES -1:0][TL_SRCW-1:0] tomst_dsource;
-  logic [MASTERS-1:0][SLAVES -1:0][TL_SINKW-1:0] tomst_dsink;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomst_ddenied;
-  logic [MASTERS-1:0][SLAVES -1:0][  XLEN-1:0] tomst_ddata;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomst_dcorrupt;
-  logic [MASTERS-1:0]                          frommst_canswitch;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstgrant;
+  // Requests presented to each slave in master order.
+  logic [SLAVES -1:0][ MASTERS-1:0][        2:0] to_slv_priority;
+  logic [SLAVES -1:0][ MASTERS-1:0]              to_slv_a_req;
+  logic [SLAVES -1:0][ MASTERS-1:0]              to_slv_a_valid;
+  logic [SLAVES -1:0]                            from_slv_a_ready;
+  logic [SLAVES -1:0][ MASTERS-1:0][        2:0] to_slv_a_opcode;
+  logic [SLAVES -1:0][ MASTERS-1:0][        2:0] to_slv_a_param;
+  logic [SLAVES -1:0][ MASTERS-1:0][ TL_SZW-1:0] to_slv_a_size;
+  logic [SLAVES -1:0][ MASTERS-1:0][TL_SRCW-1:0] to_slv_a_source;
+  logic [SLAVES -1:0][ MASTERS-1:0][   PLEN-1:0] to_slv_a_address;
+  logic [SLAVES -1:0][ MASTERS-1:0][ XLEN/8-1:0] to_slv_a_mask;
+  logic [SLAVES -1:0][ MASTERS-1:0][   XLEN-1:0] to_slv_a_data;
+  logic [SLAVES -1:0][ MASTERS-1:0]              to_slv_a_corrupt;
+  logic [SLAVES -1:0]                            from_slv_d_valid;
+  logic [SLAVES -1:0][ MASTERS-1:0]              to_slv_d_ready;
+  logic [SLAVES -1:0][         2:0]              from_slv_d_opcode;
+  logic [SLAVES -1:0][         1:0]              from_slv_d_param;
+  logic [SLAVES -1:0][  TL_SZW-1:0]              from_slv_d_size;
+  logic [SLAVES -1:0][ TL_SRCW-1:0]              from_slv_d_source;
+  logic [SLAVES -1:0][TL_SINKW-1:0]              from_slv_d_sink;
+  logic [SLAVES -1:0]                            from_slv_d_denied;
+  logic [SLAVES -1:0][    XLEN-1:0]              from_slv_d_data;
+  logic [SLAVES -1:0]                            from_slv_d_corrupt;
+  logic [SLAVES -1:0][ MASTERS-1:0]              to_slv_can_switch;
+  logic [SLAVES -1:0][ MASTERS-1:0]              from_slv_grant;
 
-  logic [SLAVES -1:0][MASTERS-1:0][        2:0] toslvpriority;
-  logic [SLAVES -1:0][MASTERS-1:0]              toslv_areq;
-  logic [SLAVES -1:0][MASTERS-1:0]              toslv_avalid;
-  logic [SLAVES -1:0]                           fromslv_aready;
-  logic [SLAVES -1:0][MASTERS-1:0][        2:0] toslv_aopcode;
-  logic [SLAVES -1:0][MASTERS-1:0][        2:0] toslv_aparam;
-  logic [SLAVES -1:0][MASTERS-1:0][ TL_SZW-1:0] toslv_asize;
-  logic [SLAVES -1:0][MASTERS-1:0][TL_SRCW-1:0] toslv_asource;
-  logic [SLAVES -1:0][MASTERS-1:0][   PLEN-1:0] toslv_aaddress;
-  logic [SLAVES -1:0][MASTERS-1:0][ XLEN/8-1:0] toslv_amask;
-  logic [SLAVES -1:0][MASTERS-1:0][   XLEN-1:0] toslv_adata;
-  logic [SLAVES -1:0][MASTERS-1:0]              toslv_acorrupt;
-  logic [SLAVES -1:0]                           fromslv_dvalid;
-  logic [SLAVES -1:0][MASTERS-1:0]              toslv_dready;
-  logic [SLAVES -1:0][        2:0]              fromslv_dopcode;
-  logic [SLAVES -1:0][        1:0]              fromslv_dparam;
-  logic [SLAVES -1:0][ TL_SZW-1:0]              fromslv_dsize;
-  logic [SLAVES -1:0][TL_SRCW-1:0]              fromslv_dsource;
-  logic [SLAVES -1:0][TL_SINKW-1:0]             fromslv_dsink;
-  logic [SLAVES -1:0]                           fromslv_ddenied;
-  logic [SLAVES -1:0][   XLEN-1:0]              fromslv_ddata;
-  logic [SLAVES -1:0]                           fromslv_dcorrupt;
-  logic [SLAVES -1:0][MASTERS-1:0]              toslv_canswitch;
-  logic [SLAVES -1:0][MASTERS-1:0]              fromslvgrant;
-
-  genvar m, s;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Elaboration indices for the replicated bus connections.
+  genvar master_index;
+  genvar slave_index;
 
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_master_ports
+    // Replicate the request decoder for each master.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_master_ports
+      // Decode requests and select a response for this master.
       peripheral_msi_master_port_tl #(
         .PLEN    (PLEN),
         .XLEN    (XLEN),
@@ -169,102 +169,109 @@ module peripheral_msi_interface_tl #(
         .TL_SZW  (TL_SZW),
         .MASTERS (MASTERS),
         .SLAVES  (SLAVES)
-      ) master_port (
+      ) u_master_port (
         .rst           (rst),
         .clk           (clk),
-        .mst_priority  (mst_priority[m]),
-        .mst_a_valid   (mst_a_valid[m]),
-        .mst_a_ready   (mst_a_ready[m]),
-        .mst_a_opcode  (mst_a_opcode[m]),
-        .mst_a_param   (mst_a_param[m]),
-        .mst_a_size    (mst_a_size[m]),
-        .mst_a_source  (mst_a_source[m]),
-        .mst_a_address (mst_a_address[m]),
-        .mst_a_mask    (mst_a_mask[m]),
-        .mst_a_data    (mst_a_data[m]),
-        .mst_a_corrupt (mst_a_corrupt[m]),
-        .mst_d_valid   (mst_d_valid[m]),
-        .mst_d_ready   (mst_d_ready[m]),
-        .mst_d_opcode  (mst_d_opcode[m]),
-        .mst_d_param   (mst_d_param[m]),
-        .mst_d_size    (mst_d_size[m]),
-        .mst_d_source  (mst_d_source[m]),
-        .mst_d_sink    (mst_d_sink[m]),
-        .mst_d_denied  (mst_d_denied[m]),
-        .mst_d_data    (mst_d_data[m]),
-        .mst_d_corrupt (mst_d_corrupt[m]),
-        .slvADDRmask   (slv_addr_mask),
-        .slvADDRbase   (slv_addr_base),
-        .slvpriority   (frommstpriority[m]),
-        .slv_a_req     (frommst_areq[m]),
-        .slv_a_valid   (frommst_avalid[m]),
-        .slv_a_ready   (tomst_aready[m]),
-        .slv_a_opcode  (frommst_aopcode[m]),
-        .slv_a_param   (frommst_aparam[m]),
-        .slv_a_size    (frommst_asize[m]),
-        .slv_a_source  (frommst_asource[m]),
-        .slv_a_address (frommst_aaddress[m]),
-        .slv_a_mask    (frommst_amask[m]),
-        .slv_a_data    (frommst_adata[m]),
-        .slv_a_corrupt (frommst_acorrupt[m]),
-        .slv_d_valid   (tomst_dvalid[m]),
-        .slv_d_ready   (frommst_dready[m]),
-        .slv_d_opcode  (tomst_dopcode[m]),
-        .slv_d_param   (tomst_dparam[m]),
-        .slv_d_size    (tomst_dsize[m]),
-        .slv_d_source  (tomst_dsource[m]),
-        .slv_d_sink    (tomst_dsink[m]),
-        .slv_d_denied  (tomst_ddenied[m]),
-        .slv_d_data    (tomst_ddata[m]),
-        .slv_d_corrupt (tomst_dcorrupt[m]),
-        .can_switch    (frommst_canswitch[m]),
-        .master_granted(tomstgrant[m])
+        .mst_priority  (mst_priority[master_index]),
+        .mst_a_valid   (mst_a_valid[master_index]),
+        .mst_a_ready   (mst_a_ready[master_index]),
+        .mst_a_opcode  (mst_a_opcode[master_index]),
+        .mst_a_param   (mst_a_param[master_index]),
+        .mst_a_size    (mst_a_size[master_index]),
+        .mst_a_source  (mst_a_source[master_index]),
+        .mst_a_address (mst_a_address[master_index]),
+        .mst_a_mask    (mst_a_mask[master_index]),
+        .mst_a_data    (mst_a_data[master_index]),
+        .mst_a_corrupt (mst_a_corrupt[master_index]),
+        .mst_d_valid   (mst_d_valid[master_index]),
+        .mst_d_ready   (mst_d_ready[master_index]),
+        .mst_d_opcode  (mst_d_opcode[master_index]),
+        .mst_d_param   (mst_d_param[master_index]),
+        .mst_d_size    (mst_d_size[master_index]),
+        .mst_d_source  (mst_d_source[master_index]),
+        .mst_d_sink    (mst_d_sink[master_index]),
+        .mst_d_denied  (mst_d_denied[master_index]),
+        .mst_d_data    (mst_d_data[master_index]),
+        .mst_d_corrupt (mst_d_corrupt[master_index]),
+        .slv_addr_mask (slv_addr_mask),
+        .slv_addr_base (slv_addr_base),
+        .slv_priority  (from_mst_priority[master_index]),
+        .slv_a_req     (from_mst_a_req[master_index]),
+        .slv_a_valid   (from_mst_a_valid[master_index]),
+        .slv_a_ready   (to_mst_a_ready[master_index]),
+        .slv_a_opcode  (from_mst_a_opcode[master_index]),
+        .slv_a_param   (from_mst_a_param[master_index]),
+        .slv_a_size    (from_mst_a_size[master_index]),
+        .slv_a_source  (from_mst_a_source[master_index]),
+        .slv_a_address (from_mst_a_address[master_index]),
+        .slv_a_mask    (from_mst_a_mask[master_index]),
+        .slv_a_data    (from_mst_a_data[master_index]),
+        .slv_a_corrupt (from_mst_a_corrupt[master_index]),
+        .slv_d_valid   (to_mst_d_valid[master_index]),
+        .slv_d_ready   (from_mst_d_ready[master_index]),
+        .slv_d_opcode  (to_mst_d_opcode[master_index]),
+        .slv_d_param   (to_mst_d_param[master_index]),
+        .slv_d_size    (to_mst_d_size[master_index]),
+        .slv_d_source  (to_mst_d_source[master_index]),
+        .slv_d_sink    (to_mst_d_sink[master_index]),
+        .slv_d_denied  (to_mst_d_denied[master_index]),
+        .slv_d_data    (to_mst_d_data[master_index]),
+        .slv_d_corrupt (to_mst_d_corrupt[master_index]),
+        .can_switch    (from_mst_can_switch[master_index]),
+        .master_granted(to_mst_grant[master_index])
       );
     end
   endgenerate
 
   // Crossbar wire mangling: Master --> Slave
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_m2s_slave
-      for (m = 0; m < MASTERS; m = m + 1) begin : gen_m2s_master
-        assign toslvpriority[s][m]   = frommstpriority[m];
-        assign toslv_areq[s][m]      = frommst_areq[m][s];
-        assign toslv_avalid[s][m]    = frommst_avalid[m] & frommst_areq[m][s];
-        assign toslv_aopcode[s][m]   = frommst_aopcode[m];
-        assign toslv_aparam[s][m]    = frommst_aparam[m];
-        assign toslv_asize[s][m]     = frommst_asize[m];
-        assign toslv_asource[s][m]   = frommst_asource[m];
-        assign toslv_aaddress[s][m]  = frommst_aaddress[m];
-        assign toslv_amask[s][m]     = frommst_amask[m];
-        assign toslv_adata[s][m]     = frommst_adata[m];
-        assign toslv_acorrupt[s][m]  = frommst_acorrupt[m];
-        assign toslv_dready[s][m]    = frommst_dready[m];
-        assign toslv_canswitch[s][m] = frommst_canswitch[m];
+    // Select the slave dimension of the routing matrix.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_m2s_slave
+      // Select the master dimension of the routing matrix.
+      for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_m2s_master
+        assign to_slv_priority[slave_index][master_index] = from_mst_priority[master_index];
+        assign to_slv_a_req[slave_index][master_index] = from_mst_a_req[master_index][slave_index];
+        assign to_slv_a_valid[slave_index][master_index] = from_mst_a_valid[master_index] &
+          from_mst_a_req[master_index][slave_index];
+        assign to_slv_a_opcode[slave_index][master_index] = from_mst_a_opcode[master_index];
+        assign to_slv_a_param[slave_index][master_index] = from_mst_a_param[master_index];
+        assign to_slv_a_size[slave_index][master_index] = from_mst_a_size[master_index];
+        assign to_slv_a_source[slave_index][master_index] = from_mst_a_source[master_index];
+        assign to_slv_a_address[slave_index][master_index] = from_mst_a_address[master_index];
+        assign to_slv_a_mask[slave_index][master_index] = from_mst_a_mask[master_index];
+        assign to_slv_a_data[slave_index][master_index] = from_mst_a_data[master_index];
+        assign to_slv_a_corrupt[slave_index][master_index] = from_mst_a_corrupt[master_index];
+        assign to_slv_d_ready[slave_index][master_index] = from_mst_d_ready[master_index];
+        assign to_slv_can_switch[slave_index][master_index] = from_mst_can_switch[master_index];
       end
     end
   endgenerate
 
   // Crossbar wire mangling: Slave --> Master
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_s2m_master
-      for (s = 0; s < SLAVES; s = s + 1) begin : gen_s2m_slave
-        assign tomstgrant[m][s]     = fromslvgrant[s][m];
-        assign tomst_aready[m][s]   = fromslv_aready[s];
-        assign tomst_dvalid[m][s]   = fromslv_dvalid[s];
-        assign tomst_dopcode[m][s]  = fromslv_dopcode[s];
-        assign tomst_dparam[m][s]   = fromslv_dparam[s];
-        assign tomst_dsize[m][s]    = fromslv_dsize[s];
-        assign tomst_dsource[m][s]  = fromslv_dsource[s];
-        assign tomst_dsink[m][s]    = fromslv_dsink[s];
-        assign tomst_ddenied[m][s]  = fromslv_ddenied[s];
-        assign tomst_ddata[m][s]    = fromslv_ddata[s];
-        assign tomst_dcorrupt[m][s] = fromslv_dcorrupt[s];
+    // Select the master dimension of the routing matrix.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_s2m_master
+      // Select the slave dimension of the routing matrix.
+      for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_s2m_slave
+        assign to_mst_grant[master_index][slave_index]     = from_slv_grant[slave_index][master_index];
+        assign to_mst_a_ready[master_index][slave_index]   = from_slv_a_ready[slave_index];
+        assign to_mst_d_valid[master_index][slave_index]   = from_slv_d_valid[slave_index];
+        assign to_mst_d_opcode[master_index][slave_index]  = from_slv_d_opcode[slave_index];
+        assign to_mst_d_param[master_index][slave_index]   = from_slv_d_param[slave_index];
+        assign to_mst_d_size[master_index][slave_index]    = from_slv_d_size[slave_index];
+        assign to_mst_d_source[master_index][slave_index]  = from_slv_d_source[slave_index];
+        assign to_mst_d_sink[master_index][slave_index]    = from_slv_d_sink[slave_index];
+        assign to_mst_d_denied[master_index][slave_index]  = from_slv_d_denied[slave_index];
+        assign to_mst_d_data[master_index][slave_index]    = from_slv_d_data[slave_index];
+        assign to_mst_d_corrupt[master_index][slave_index] = from_slv_d_corrupt[slave_index];
       end
     end
   endgenerate
 
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_slave_ports
+    // Replicate the arbiter for each slave.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_slave_ports
+      // Arbitrate among masters requesting this target.
       peripheral_msi_slave_port_tl #(
         .PLEN    (PLEN),
         .XLEN    (XLEN),
@@ -273,53 +280,53 @@ module peripheral_msi_interface_tl #(
         .TL_SZW  (TL_SZW),
         .MASTERS (MASTERS),
         .SLAVES  (SLAVES)
-      ) slave_port (
+      ) u_slave_port (
         .rst           (rst),
         .clk           (clk),
-        .mstpriority   (toslvpriority[s]),
-        .mst_a_req     (toslv_areq[s]),
-        .mst_a_valid   (toslv_avalid[s]),
-        .mst_a_ready   (fromslv_aready[s]),
-        .mst_a_opcode  (toslv_aopcode[s]),
-        .mst_a_param   (toslv_aparam[s]),
-        .mst_a_size    (toslv_asize[s]),
-        .mst_a_source  (toslv_asource[s]),
-        .mst_a_address (toslv_aaddress[s]),
-        .mst_a_mask    (toslv_amask[s]),
-        .mst_a_data    (toslv_adata[s]),
-        .mst_a_corrupt (toslv_acorrupt[s]),
-        .mst_d_valid   (fromslv_dvalid[s]),
-        .mst_d_ready   (toslv_dready[s]),
-        .mst_d_opcode  (fromslv_dopcode[s]),
-        .mst_d_param   (fromslv_dparam[s]),
-        .mst_d_size    (fromslv_dsize[s]),
-        .mst_d_source  (fromslv_dsource[s]),
-        .mst_d_sink    (fromslv_dsink[s]),
-        .mst_d_denied  (fromslv_ddenied[s]),
-        .mst_d_data    (fromslv_ddata[s]),
-        .mst_d_corrupt (fromslv_dcorrupt[s]),
-        .slv_a_valid   (slv_a_valid[s]),
-        .slv_a_ready   (slv_a_ready[s]),
-        .slv_a_opcode  (slv_a_opcode[s]),
-        .slv_a_param   (slv_a_param[s]),
-        .slv_a_size    (slv_a_size[s]),
-        .slv_a_source  (slv_a_source[s]),
-        .slv_a_address (slv_a_address[s]),
-        .slv_a_mask    (slv_a_mask[s]),
-        .slv_a_data    (slv_a_data[s]),
-        .slv_a_corrupt (slv_a_corrupt[s]),
-        .slv_d_valid   (slv_d_valid[s]),
-        .slv_d_ready   (slv_d_ready[s]),
-        .slv_d_opcode  (slv_d_opcode[s]),
-        .slv_d_param   (slv_d_param[s]),
-        .slv_d_size    (slv_d_size[s]),
-        .slv_d_source  (slv_d_source[s]),
-        .slv_d_sink    (slv_d_sink[s]),
-        .slv_d_denied  (slv_d_denied[s]),
-        .slv_d_data    (slv_d_data[s]),
-        .slv_d_corrupt (slv_d_corrupt[s]),
-        .can_switch    (toslv_canswitch[s]),
-        .granted_master(fromslvgrant[s])
+        .mst_priority  (to_slv_priority[slave_index]),
+        .mst_a_req     (to_slv_a_req[slave_index]),
+        .mst_a_valid   (to_slv_a_valid[slave_index]),
+        .mst_a_ready   (from_slv_a_ready[slave_index]),
+        .mst_a_opcode  (to_slv_a_opcode[slave_index]),
+        .mst_a_param   (to_slv_a_param[slave_index]),
+        .mst_a_size    (to_slv_a_size[slave_index]),
+        .mst_a_source  (to_slv_a_source[slave_index]),
+        .mst_a_address (to_slv_a_address[slave_index]),
+        .mst_a_mask    (to_slv_a_mask[slave_index]),
+        .mst_a_data    (to_slv_a_data[slave_index]),
+        .mst_a_corrupt (to_slv_a_corrupt[slave_index]),
+        .mst_d_valid   (from_slv_d_valid[slave_index]),
+        .mst_d_ready   (to_slv_d_ready[slave_index]),
+        .mst_d_opcode  (from_slv_d_opcode[slave_index]),
+        .mst_d_param   (from_slv_d_param[slave_index]),
+        .mst_d_size    (from_slv_d_size[slave_index]),
+        .mst_d_source  (from_slv_d_source[slave_index]),
+        .mst_d_sink    (from_slv_d_sink[slave_index]),
+        .mst_d_denied  (from_slv_d_denied[slave_index]),
+        .mst_d_data    (from_slv_d_data[slave_index]),
+        .mst_d_corrupt (from_slv_d_corrupt[slave_index]),
+        .slv_a_valid   (slv_a_valid[slave_index]),
+        .slv_a_ready   (slv_a_ready[slave_index]),
+        .slv_a_opcode  (slv_a_opcode[slave_index]),
+        .slv_a_param   (slv_a_param[slave_index]),
+        .slv_a_size    (slv_a_size[slave_index]),
+        .slv_a_source  (slv_a_source[slave_index]),
+        .slv_a_address (slv_a_address[slave_index]),
+        .slv_a_mask    (slv_a_mask[slave_index]),
+        .slv_a_data    (slv_a_data[slave_index]),
+        .slv_a_corrupt (slv_a_corrupt[slave_index]),
+        .slv_d_valid   (slv_d_valid[slave_index]),
+        .slv_d_ready   (slv_d_ready[slave_index]),
+        .slv_d_opcode  (slv_d_opcode[slave_index]),
+        .slv_d_param   (slv_d_param[slave_index]),
+        .slv_d_size    (slv_d_size[slave_index]),
+        .slv_d_source  (slv_d_source[slave_index]),
+        .slv_d_sink    (slv_d_sink[slave_index]),
+        .slv_d_denied  (slv_d_denied[slave_index]),
+        .slv_d_data    (slv_d_data[slave_index]),
+        .slv_d_corrupt (slv_d_corrupt[slave_index]),
+        .can_switch    (to_slv_can_switch[slave_index]),
+        .granted_master(from_slv_grant[slave_index])
       );
     end
   endgenerate

@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Route BB transactions between multiple masters and slaves.
 module peripheral_msi_interface_bb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 14,
   parameter XLEN    = 16,
   parameter MASTERS = 5,
@@ -66,112 +68,116 @@ module peripheral_msi_interface_bb #(
   input  [SLAVES-1:0][  XLEN-1:0] slv_per_dout
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  // Requests and priority information indexed by master.
+  logic [MASTERS-1:0][        2:0]           from_mst_priority;
+  logic [MASTERS-1:0][SLAVES -1:0]           from_mst_en;
+  logic [MASTERS-1:0][   PLEN-1:0]           from_mst_addr;
+  logic [MASTERS-1:0][ XLEN/8-1:0]           from_mst_we;
+  logic [MASTERS-1:0][   XLEN-1:0]           from_mst_din;
+  logic [MASTERS-1:0][SLAVES -1:0][XLEN-1:0] to_mst_dout;
+  logic [MASTERS-1:0]                        from_mst_can_switch;
+  logic [MASTERS-1:0][SLAVES -1:0]           to_mst_grant;
 
-  logic [MASTERS-1:0][        2:0]             frommstpriority;
-  logic [MASTERS-1:0][SLAVES -1:0]             frommst_en;
-  logic [MASTERS-1:0][   PLEN-1:0]             frommst_addr;
-  logic [MASTERS-1:0][ XLEN/8-1:0]             frommst_we;
-  logic [MASTERS-1:0][   XLEN-1:0]             frommst_din;
-  logic [MASTERS-1:0][SLAVES -1:0][  XLEN-1:0] tomst_dout;
-  logic [MASTERS-1:0]                          frommst_canswitch;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstgrant;
+  // Requests presented to each slave in master order.
+  logic [SLAVES -1:0][MASTERS-1:0][       2:0] to_slv_priority;
+  logic [SLAVES -1:0][MASTERS-1:0]             to_slv_en;
+  logic [SLAVES -1:0][MASTERS-1:0][  PLEN-1:0] to_slv_addr;
+  logic [SLAVES -1:0][MASTERS-1:0][XLEN/8-1:0] to_slv_we;
+  logic [SLAVES -1:0][MASTERS-1:0][  XLEN-1:0] to_slv_din;
+  logic [SLAVES -1:0][   XLEN-1:0]             from_slv_dout;
+  logic [SLAVES -1:0][MASTERS-1:0]             to_slv_can_switch;
+  logic [SLAVES -1:0][MASTERS-1:0]             from_slv_grant;
 
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvpriority;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslv_en;
-  logic [SLAVES -1:0][MASTERS-1:0][  PLEN-1:0] toslv_addr;
-  logic [SLAVES -1:0][MASTERS-1:0][XLEN/8-1:0] toslv_we;
-  logic [SLAVES -1:0][MASTERS-1:0][  XLEN-1:0] toslv_din;
-  logic [SLAVES -1:0][   XLEN-1:0]             fromslv_dout;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslv_canswitch;
-  logic [SLAVES -1:0][MASTERS-1:0]             fromslvgrant;
-
-  genvar m, s;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Elaboration indices for the replicated bus connections.
+  genvar master_index;
+  genvar slave_index;
 
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_master_ports
+    // Replicate the request decoder for each master.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_master_ports
+      // Decode requests and select a response for this master.
       peripheral_msi_master_port_bb #(
         .PLEN   (PLEN),
         .XLEN   (XLEN),
         .MASTERS(MASTERS),
         .SLAVES (SLAVES)
-      ) master_port (
-        .puc_rst       (puc_rst),
-        .mclk          (mclk),
-        .mst_priority  (mst_priority[m]),
-        .mst_per_addr  (mst_per_addr[m]),
-        .mst_per_en    (mst_per_en[m]),
-        .mst_per_we    (mst_per_we[m]),
-        .mst_per_din   (mst_per_din[m]),
-        .mst_per_dout  (mst_per_dout[m]),
+      ) u_master_port (
+        .puc_rst     (puc_rst),
+        .mclk        (mclk),
+        .mst_priority(mst_priority[master_index]),
+        .mst_per_addr(mst_per_addr[master_index]),
+        .mst_per_en  (mst_per_en[master_index]),
+        .mst_per_we  (mst_per_we[master_index]),
+        .mst_per_din (mst_per_din[master_index]),
+        .mst_per_dout(mst_per_dout[master_index]),
 
-        .slvADDRmask   (slv_addr_mask),
-        .slvADDRbase   (slv_addr_base),
-        .slvpriority   (frommstpriority[m]),
-        .slv_per_en    (frommst_en[m]),
-        .slv_per_addr  (frommst_addr[m]),
-        .slv_per_we    (frommst_we[m]),
-        .slv_per_din   (frommst_din[m]),
-        .slv_per_dout  (tomst_dout[m]),
-        .can_switch    (frommst_canswitch[m]),
-        .master_granted(tomstgrant[m])
+        .slv_addr_mask (slv_addr_mask),
+        .slv_addr_base (slv_addr_base),
+        .slv_priority  (from_mst_priority[master_index]),
+        .slv_per_en    (from_mst_en[master_index]),
+        .slv_per_addr  (from_mst_addr[master_index]),
+        .slv_per_we    (from_mst_we[master_index]),
+        .slv_per_din   (from_mst_din[master_index]),
+        .slv_per_dout  (to_mst_dout[master_index]),
+        .can_switch    (from_mst_can_switch[master_index]),
+        .master_granted(to_mst_grant[master_index])
       );
     end
   endgenerate
 
   // Crossbar wire mangling: Master --> Slave
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_m2s_slave
-      for (m = 0; m < MASTERS; m = m + 1) begin : gen_m2s_master
-        assign toslvpriority[s][m]   = frommstpriority[m];
-        assign toslv_en[s][m]        = frommst_en[m][s];
-        assign toslv_addr[s][m]      = frommst_addr[m];
-        assign toslv_we[s][m]        = frommst_we[m];
-        assign toslv_din[s][m]       = frommst_din[m];
-        assign toslv_canswitch[s][m] = frommst_canswitch[m];
+    // Select the slave dimension of the routing matrix.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_m2s_slave
+      // Select the master dimension of the routing matrix.
+      for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_m2s_master
+        assign to_slv_priority[slave_index][master_index]   = from_mst_priority[master_index];
+        assign to_slv_en[slave_index][master_index]         = from_mst_en[master_index][slave_index];
+        assign to_slv_addr[slave_index][master_index]       = from_mst_addr[master_index];
+        assign to_slv_we[slave_index][master_index]         = from_mst_we[master_index];
+        assign to_slv_din[slave_index][master_index]        = from_mst_din[master_index];
+        assign to_slv_can_switch[slave_index][master_index] = from_mst_can_switch[master_index];
       end
     end
   endgenerate
 
   // Crossbar wire mangling: Slave --> Master
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_s2m_master
-      for (s = 0; s < SLAVES; s = s + 1) begin : gen_s2m_slave
-        assign tomstgrant[m][s] = fromslvgrant[s][m];
-        assign tomst_dout[m][s] = fromslv_dout[s];
+    // Select the master dimension of the routing matrix.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_s2m_master
+      // Select the slave dimension of the routing matrix.
+      for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_s2m_slave
+        assign to_mst_grant[master_index][slave_index] = from_slv_grant[slave_index][master_index];
+        assign to_mst_dout[master_index][slave_index]  = from_slv_dout[slave_index];
       end
     end
   endgenerate
 
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_slave_ports
+    // Replicate the arbiter for each slave.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_slave_ports
+      // Arbitrate among masters requesting this target.
       peripheral_msi_slave_port_bb #(
         .PLEN   (PLEN),
         .XLEN   (XLEN),
         .MASTERS(MASTERS),
         .SLAVES (SLAVES)
-      ) slave_port (
+      ) u_slave_port (
         .puc_rst       (puc_rst),
         .mclk          (mclk),
-        .mstpriority   (toslvpriority[s]),
-        .mst_per_en    (toslv_en[s]),
-        .mst_per_addr  (toslv_addr[s]),
-        .mst_per_we    (toslv_we[s]),
-        .mst_per_din   (toslv_din[s]),
-        .mst_per_dout  (fromslv_dout[s]),
-        .slv_per_en    (slv_per_en[s]),
-        .slv_per_addr  (slv_per_addr[s]),
-        .slv_per_we    (slv_per_we[s]),
-        .slv_per_din   (slv_per_din[s]),
-        .slv_per_dout  (slv_per_dout[s]),
-        .can_switch    (toslv_canswitch[s]),
-        .granted_master(fromslvgrant[s])
+        .mst_priority  (to_slv_priority[slave_index]),
+        .mst_per_en    (to_slv_en[slave_index]),
+        .mst_per_addr  (to_slv_addr[slave_index]),
+        .mst_per_we    (to_slv_we[slave_index]),
+        .mst_per_din   (to_slv_din[slave_index]),
+        .mst_per_dout  (from_slv_dout[slave_index]),
+        .slv_per_en    (slv_per_en[slave_index]),
+        .slv_per_addr  (slv_per_addr[slave_index]),
+        .slv_per_we    (slv_per_we[slave_index]),
+        .slv_per_din   (slv_per_din[slave_index]),
+        .slv_per_dout  (slv_per_dout[slave_index]),
+        .can_switch    (to_slv_can_switch[slave_index]),
+        .granted_master(from_slv_grant[slave_index])
       );
     end
   endgenerate

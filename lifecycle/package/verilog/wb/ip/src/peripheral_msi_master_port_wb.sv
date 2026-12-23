@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Decode Wishbone requests from one master and route the selected response.
 module peripheral_msi_master_port_wb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 32,
   parameter XLEN    = 32,
   parameter MASTERS = 5,
@@ -64,20 +66,20 @@ module peripheral_msi_master_port_wb #(
   output              mst_rty_o,
 
   // WB Master Interfaces (connect to WB Slave Ports)
-  input  [SLAVES-1:0][  PLEN-1:0] slv_addr_mask,
-  input  [SLAVES-1:0][  PLEN-1:0] slv_addr_base,
-  output [SLAVES-1:0]             slv_cyc,
-  output                          slv_stb,
-  output [  PLEN-1:0]             slv_adr,
-  output [  XLEN-1:0]             slv_dat_o,
-  input  [SLAVES-1:0][  XLEN-1:0] slv_dat_i,
-  output [XLEN/8-1:0]             slv_sel,
-  output                          slv_we,
-  output [       2:0]             slv_cti,
-  output [       1:0]             slv_bte,
-  input  [SLAVES-1:0]             slv_ack,
-  input  [SLAVES-1:0]             slv_err,
-  input  [SLAVES-1:0]             slv_rty,
+  input  [SLAVES-1:0][PLEN-1:0] slv_addr_mask,
+  input  [SLAVES-1:0][PLEN-1:0] slv_addr_base,
+  output [SLAVES-1:0]           slv_cyc,
+  output                        slv_stb,
+  output [  PLEN-1:0]           slv_adr,
+  output [  XLEN-1:0]           slv_dat_o,
+  input  [SLAVES-1:0][XLEN-1:0] slv_dat_i,
+  output [XLEN/8-1:0]           slv_sel,
+  output                        slv_we,
+  output [       2:0]           slv_cti,
+  output [       1:0]           slv_bte,
+  input  [SLAVES-1:0]           slv_ack,
+  input  [SLAVES-1:0]           slv_err,
+  input  [SLAVES-1:0]           slv_rty,
 
   // Internal signals
   output              can_switch,
@@ -85,31 +87,24 @@ module peripheral_msi_master_port_wb #(
   input  [SLAVES-1:0] master_granted
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_wb_pkg::*;
 
+  // Width of a binary port index, including single-port configurations.
   localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Decode each slave window independently.
   logic [SLAVES     -1:0] addr_match;
   logic                   any_match;
   logic                   is_granted;
   logic                   err_rsp;
   logic [SLAVES_BITS-1:0] slave_sel;
 
-  genvar s;
+  // Elaboration indices for the replicated bus connections.
+  genvar slave_index;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [SLAVES_BITS-1:0] onehot2int(input logic [SLAVES-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [SLAVES_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [SLAVES-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < SLAVES; i++) begin
       if (onehot[i]) begin
@@ -118,14 +113,12 @@ module peripheral_msi_master_port_wb #(
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_slv_cyc
-      assign addr_match[s] = ((mst_adr_i & slv_addr_mask[s]) == (slv_addr_base[s] & slv_addr_mask[s]));
-      assign slv_cyc[s]    = mst_cyc_i & addr_match[s];
+    // Form the cycle request for each connected port.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_slv_cyc
+      assign addr_match[slave_index] = ((mst_adr_i & slv_addr_mask[slave_index]) ==
+                                        (slv_addr_base[slave_index] & slv_addr_mask[slave_index]));
+      assign slv_cyc[slave_index] = mst_cyc_i & addr_match[slave_index];
     end
   endgenerate
 
@@ -134,7 +127,7 @@ module peripheral_msi_master_port_wb #(
   assign slave_sel  = onehot2int(slv_cyc);
 
   // Synchronous decode-error response when no slave matches the address
-  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin : p_error_response
     if (wb_rst_i) begin
       err_rsp <= 1'b0;
     end else if (mst_cyc_i && mst_stb_i && !any_match && !err_rsp) begin
@@ -144,8 +137,9 @@ module peripheral_msi_master_port_wb #(
     end
   end
 
-  assign can_switch   = !is_granted || !mst_cyc_i ||
-                        (mst_stb_i && wb_is_last(mst_cti_i) && (slv_ack[slave_sel] || slv_err[slave_sel] || slv_rty[slave_sel]));
+  assign can_switch = !is_granted || !mst_cyc_i || (mst_stb_i && wb_is_last(
+    mst_cti_i
+  ) && (slv_ack[slave_sel] || slv_err[slave_sel] || slv_rty[slave_sel]));
 
   // Outgoing signals to slave ports
   assign slv_stb      = mst_stb_i & is_granted;
@@ -158,9 +152,9 @@ module peripheral_msi_master_port_wb #(
   assign slv_priority = mst_priority;
 
   // Incoming response to master
-  assign mst_dat_o    = (is_granted && any_match) ? slv_dat_i[slave_sel] : '0;
-  assign mst_ack_o    = is_granted & any_match & slv_ack[slave_sel];
-  assign mst_err_o    = !any_match ? err_rsp : (is_granted & slv_err[slave_sel]);
-  assign mst_rty_o    = is_granted & any_match & slv_rty[slave_sel];
+  assign mst_dat_o = (is_granted && any_match) ? slv_dat_i[slave_sel] : '0;
+  assign mst_ack_o = is_granted & any_match & slv_ack[slave_sel];
+  assign mst_err_o = !any_match ? err_rsp : (is_granted & slv_err[slave_sel]);
+  assign mst_rty_o = is_granted & any_match & slv_rty[slave_sel];
 
 endmodule

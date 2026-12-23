@@ -39,122 +39,137 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Declare the TileLink test configuration for component instantiation.
 package peripheral_types_design_pkg is
+
   component peripheral_types_design is
     port (
-    clk       : in  std_logic;
-    rst       : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(2 downto 0);
-    a_source  : in  std_logic_vector(7 downto 0);
-    a_address : in  std_logic_vector(31 downto 0);
-    a_mask    : in  std_logic_vector(3 downto 0);
-    a_data    : in  std_logic_vector(31 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(2 downto 0);
-    d_source  : out std_logic_vector(7 downto 0);
-    d_sink    : out std_logic_vector(0 downto 0);
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(31 downto 0);
-    d_corrupt : out std_logic
+      -- TileLink clock, reset and transfer signals.
+      clk       : in    std_logic;
+      rst       : in    std_logic;
+      a_valid   : in    std_logic;
+      a_ready   : out   std_logic;
+      a_opcode  : in    std_logic_vector(2 downto 0);
+      a_param   : in    std_logic_vector(2 downto 0);
+      a_size    : in    std_logic_vector(2 downto 0);
+      a_source  : in    std_logic_vector(7 downto 0);
+      a_address : in    std_logic_vector(31 downto 0);
+      a_mask    : in    std_logic_vector(3 downto 0);
+      a_data    : in    std_logic_vector(31 downto 0);
+      a_corrupt : in    std_logic;
+      d_valid   : out   std_logic;
+      d_ready   : in    std_logic;
+      d_opcode  : out   std_logic_vector(2 downto 0);
+      d_param   : out   std_logic_vector(1 downto 0);
+      d_size    : out   std_logic_vector(2 downto 0);
+      d_source  : out   std_logic_vector(7 downto 0);
+      d_sink    : out   std_logic_vector(0 downto 0);
+      d_denied  : out   std_logic;
+      d_data    : out   std_logic_vector(31 downto 0);
+      d_corrupt : out   std_logic
     );
   end component peripheral_types_design;
+
 end package peripheral_types_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_tl_pkg.all;
+
+-- Connect the TileLink design to the testbench stimulus and response checks.
 
 entity peripheral_types_design is
   port (
-    clk       : in  std_logic;
-    rst       : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(2 downto 0);
-    a_source  : in  std_logic_vector(7 downto 0);
-    a_address : in  std_logic_vector(31 downto 0);
-    a_mask    : in  std_logic_vector(3 downto 0);
-    a_data    : in  std_logic_vector(31 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(2 downto 0);
-    d_source  : out std_logic_vector(7 downto 0);
-    d_sink    : out std_logic_vector(0 downto 0);
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(31 downto 0);
-    d_corrupt : out std_logic
+    -- TileLink clock, reset and transfer signals.
+    clk       : in    std_logic;
+    rst       : in    std_logic;
+    a_valid   : in    std_logic;
+    a_ready   : out   std_logic;
+    a_opcode  : in    std_logic_vector(2 downto 0);
+    a_param   : in    std_logic_vector(2 downto 0);
+    a_size    : in    std_logic_vector(2 downto 0);
+    a_source  : in    std_logic_vector(7 downto 0);
+    a_address : in    std_logic_vector(31 downto 0);
+    a_mask    : in    std_logic_vector(3 downto 0);
+    a_data    : in    std_logic_vector(31 downto 0);
+    a_corrupt : in    std_logic;
+    d_valid   : out   std_logic;
+    d_ready   : in    std_logic;
+    d_opcode  : out   std_logic_vector(2 downto 0);
+    d_param   : out   std_logic_vector(1 downto 0);
+    d_size    : out   std_logic_vector(2 downto 0);
+    d_source  : out   std_logic_vector(7 downto 0);
+    d_sink    : out   std_logic_vector(0 downto 0);
+    d_denied  : out   std_logic;
+    d_data    : out   std_logic_vector(31 downto 0);
+    d_corrupt : out   std_logic
   );
 end entity peripheral_types_design;
 
+-- Wire the TileLink test configuration and return the design responses.
+
 architecture rtl of peripheral_types_design is
+
+  -- Configure the number of master and slave interfaces.
   constant MASTERS : integer := 2;
   constant SLAVES  : integer := 2;
 
-  signal mst_priority  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_a_valid   : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_a_ready   : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_a_opcode  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_a_param   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_a_size    : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_a_source  : std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-  signal mst_a_address : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_a_mask    : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal mst_a_data    : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_a_corrupt : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_d_valid   : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_d_ready   : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_d_opcode  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_d_param   : std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-  signal mst_d_size    : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_d_source  : std_logic_matrix(MASTERS-1 downto 0)(7 downto 0);
-  signal mst_d_sink    : std_logic_matrix(MASTERS-1 downto 0)(0 downto 0);
-  signal mst_d_denied  : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_d_data    : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_d_corrupt : std_logic_vector(MASTERS-1 downto 0);
+  -- Master arbitration priorities and routing configuration.
+  signal mst_priority  : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_a_valid   : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_a_ready   : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_a_opcode  : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_a_param   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_a_size    : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_a_source  : std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+  signal mst_a_address : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_a_mask    : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal mst_a_data    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_a_corrupt : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_d_valid   : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_d_ready   : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_d_opcode  : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_d_param   : std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+  signal mst_d_size    : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_d_source  : std_logic_matrix_t(MASTERS - 1 downto 0)(7 downto 0);
+  signal mst_d_sink    : std_logic_matrix_t(MASTERS - 1 downto 0)(0 downto 0);
+  signal mst_d_denied  : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_d_data    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_d_corrupt : std_logic_vector(MASTERS - 1 downto 0);
 
-  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_a_valid   : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_a_ready   : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_a_opcode  : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_a_param   : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_a_size    : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_a_source  : std_logic_matrix(SLAVES-1 downto 0)(7 downto 0);
-  signal slv_a_address : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_a_mask    : std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-  signal slv_a_data    : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_a_corrupt : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_d_valid   : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_d_ready   : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_d_opcode  : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_d_param   : std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-  signal slv_d_size    : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_d_source  : std_logic_matrix(SLAVES-1 downto 0)(7 downto 0);
-  signal slv_d_sink    : std_logic_matrix(SLAVES-1 downto 0)(0 downto 0);
-  signal slv_d_denied  : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_d_data    : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_d_corrupt : std_logic_vector(SLAVES-1 downto 0);
+  -- Address windows for target selection.
+  signal slv_addr_mask : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_addr_base : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_a_valid   : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_a_ready   : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_a_opcode  : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_a_param   : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_a_size    : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_a_source  : std_logic_matrix_t(SLAVES - 1 downto 0)(7 downto 0);
+  signal slv_a_address : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_a_mask    : std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+  signal slv_a_data    : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_a_corrupt : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_d_valid   : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_d_ready   : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_d_opcode  : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_d_param   : std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+  signal slv_d_size    : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_d_source  : std_logic_matrix_t(SLAVES - 1 downto 0)(7 downto 0);
+  signal slv_d_sink    : std_logic_matrix_t(SLAVES - 1 downto 0)(0 downto 0);
+  signal slv_d_denied  : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_d_data    : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_d_corrupt : std_logic_vector(SLAVES - 1 downto 0);
+
 begin
+
   mst_priority(0)  <= "111";
   mst_a_valid(0)   <= a_valid;
   a_ready          <= mst_a_ready(0);
@@ -177,10 +192,15 @@ begin
   d_data           <= mst_d_data(0);
   d_corrupt        <= mst_d_corrupt(0);
 
-  mst_priority(1)  <= "001";
+  mst_priority(1) <= "001";
 
+  -- Drive the second master interface.
   u_mst1 : entity work.peripheral_bfm_master_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3)
     port map (
       rst        => rst,
       clk        => clk,
@@ -221,8 +241,15 @@ begin
   slv_addr_base(1) <= x"00000400";
   slv_addr_mask(1) <= x"FFFFFC00";
 
+  -- Connect the TileLink interfaces to the MSI core.
   u_msi_tl : entity work.peripheral_msi_interface_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3, MASTERS => MASTERS, SLAVES => SLAVES)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3,
+      MASTERS         => MASTERS,
+      SLAVES          => SLAVES)
     port map (
       rst           => rst,
       clk           => clk,
@@ -271,8 +298,14 @@ begin
       slv_d_corrupt => slv_d_corrupt
     );
 
+  -- Connect the first target memory.
   u_slv0 : entity work.peripheral_bfm_slave_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3,
+      MEM_DEPTH       => 256)
     port map (
       rst       => rst,
       clk       => clk,
@@ -298,8 +331,14 @@ begin
       d_corrupt => slv_d_corrupt(0)
     );
 
+  -- Connect the second target memory.
   u_slv1 : entity work.peripheral_bfm_slave_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3,
+      MEM_DEPTH       => 256)
     port map (
       rst       => rst,
       clk       => clk,
@@ -324,4 +363,5 @@ begin
       d_data    => slv_d_data(1),
       d_corrupt => slv_d_corrupt(1)
     );
+
 end architecture rtl;

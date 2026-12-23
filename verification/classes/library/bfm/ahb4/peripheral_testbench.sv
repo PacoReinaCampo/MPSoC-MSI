@@ -40,31 +40,40 @@
 
 `include "peripheral_model.sv"
 
-module peripheral_testbench;
-  bit HCLK;
+// Clock the AHB4 design and run the class-based testbench.
+module peripheral_tb;
+  // Clock source for the AHB4 test.
+  bit hclk;
 
-  always #5 HCLK = ~HCLK;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (HCLK);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (hclk);
 
-  peripheral_design dut (
-    .HCLK     (vif.HCLK),
-    .HRESETn     (vif.HRESETn),
-    .req_valid(vif.req_valid),
-    .req_write(vif.req_write),
-    .req_addr (vif.req_addr),
-    .req_wdata(vif.req_wdata),
-    .req_strb (vif.req_strb),
-    .req_ready(vif.req_ready),
-    .rsp_valid(vif.rsp_valid),
-    .rsp_rdata(vif.rsp_rdata),
-    .rsp_err  (vif.rsp_err)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .hclk     (u_bus.hclk),
+    .hreset_n (u_bus.hreset_n),
+    .req_valid(u_bus.req_valid),
+    .req_write(u_bus.req_write),
+    .req_addr (u_bus.req_addr),
+    .req_wdata(u_bus.req_wdata),
+    .req_strb (u_bus.req_strb),
+    .req_ready(u_bus.req_ready),
+    .rsp_valid(u_bus.rsp_valid),
+    .rsp_rdata(u_bus.rsp_rdata),
+    .rsp_err  (u_bus.rsp_err)
   );
 
-  peripheral_test t1 (vif);
+  // Run class-based stimulus through the shared interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the testbench hierarchy for waveform inspection.
+  initial begin : p_dump_waveforms
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

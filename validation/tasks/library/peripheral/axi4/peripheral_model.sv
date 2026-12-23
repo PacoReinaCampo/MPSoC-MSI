@@ -40,189 +40,197 @@
 
 import peripheral_axi4_pkg::*;
 
+// Connect AXI4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic ACLK
+  // Clock for AXI4 transfers.
+  input logic aclk
 );
-  logic        ARESETn;
-  logic [ 3:0] AWID;
-  logic [31:0] AWADDR;
-  logic [ 7:0] AWLEN;
-  logic [ 2:0] AWSIZE;
-  logic [ 1:0] AWBURST;
-  logic        AWLOCK;
-  logic [ 3:0] AWCACHE;
-  logic [ 2:0] AWPROT;
-  logic [ 3:0] AWQOS;
-  logic [ 3:0] AWREGION;
-  logic        AWVALID;
-  logic        AWREADY;
+  // AXI4 bus controls with active-low reset.
+  logic        areset_n;
+  logic [ 3:0] awid;
+  logic [31:0] awaddr;
+  logic [ 7:0] awlen;
+  logic [ 2:0] awsize;
+  logic [ 1:0] awburst;
+  logic        awlock;
+  logic [ 3:0] awcache;
+  logic [ 2:0] awprot;
+  logic [ 3:0] awqos;
+  logic [ 3:0] awregion;
+  logic        awvalid;
+  logic        awready;
 
-  logic [31:0] WDATA;
-  logic [ 3:0] WSTRB;
-  logic        WLAST;
-  logic        WVALID;
-  logic        WREADY;
+  // Write data and byte lane strobes.
+  logic [31:0] wdata;
+  logic [ 3:0] wstrb;
+  logic        wlast;
+  logic        wvalid;
+  logic        wready;
 
-  logic [ 3:0] BID;
-  logic [ 1:0] BRESP;
-  logic        BVALID;
-  logic        BREADY;
+  // Write response from the target.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
 
-  logic [ 3:0] ARID;
-  logic [31:0] ARADDR;
-  logic [ 7:0] ARLEN;
-  logic [ 2:0] ARSIZE;
-  logic [ 1:0] ARBURST;
-  logic        ARLOCK;
-  logic [ 3:0] ARCACHE;
-  logic [ 2:0] ARPROT;
-  logic [ 3:0] ARQOS;
-  logic [ 3:0] ARREGION;
-  logic        ARVALID;
-  logic        ARREADY;
+  // AXI read address and burst attributes.
+  logic [ 3:0] arid;
+  logic [31:0] araddr;
+  logic [ 7:0] arlen;
+  logic [ 2:0] arsize;
+  logic [ 1:0] arburst;
+  logic        arlock;
+  logic [ 3:0] arcache;
+  logic [ 2:0] arprot;
+  logic [ 3:0] arqos;
+  logic [ 3:0] arregion;
+  logic        arvalid;
+  logic        arready;
 
-  logic [ 3:0] RID;
-  logic [31:0] RDATA;
-  logic [ 1:0] RRESP;
-  logic        RLAST;
-  logic        RVALID;
-  logic        RREADY;
+  // Read response and returned data.
+  logic [ 3:0] rid;
+  logic [31:0] rdata;
+  logic [ 1:0] rresp;
+  logic        rlast;
+  logic        rvalid;
+  logic        rready;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
-    ARESETn  = 1'b0;
-    AWID     = 4'h0;
-    AWADDR   = 32'h0;
-    AWLEN    = 8'd0;
-    AWSIZE   = AXI_BURST_SIZE_WORD;
-    AWBURST  = AXI_BURST_TYPE_INCR;
-    AWLOCK   = 1'b0;
-    AWCACHE  = 4'h0;
-    AWPROT   = AXI_PROTECTION_NORMAL;
-    AWQOS    = 4'h0;
-    AWREGION = 4'h0;
-    AWVALID  = 1'b0;
-    WDATA    = 32'h0;
-    WSTRB    = 4'h0;
-    WLAST    = 1'b0;
-    WVALID   = 1'b0;
-    BREADY   = 1'b0;
-    ARID     = 4'h0;
-    ARADDR   = 32'h0;
-    ARLEN    = 8'd0;
-    ARSIZE   = AXI_BURST_SIZE_WORD;
-    ARBURST  = AXI_BURST_TYPE_INCR;
-    ARLOCK   = 1'b0;
-    ARCACHE  = 4'h0;
-    ARPROT   = AXI_PROTECTION_NORMAL;
-    ARQOS    = 4'h0;
-    ARREGION = 4'h0;
-    ARVALID  = 1'b0;
-    RREADY   = 1'b0;
-    repeat (3) @(negedge ACLK);
-    ARESETn  = 1'b1;
-    repeat (2) @(negedge ACLK);
+    areset_n = 1'b0;
+    awid     = 4'h0;
+    awaddr   = 32'h0;
+    awlen    = 8'd0;
+    awsize   = AXI_BURST_SIZE_WORD;
+    awburst  = AXI_BURST_TYPE_INCR;
+    awlock   = 1'b0;
+    awcache  = 4'h0;
+    awprot   = AXI_PROTECTION_NORMAL;
+    awqos    = 4'h0;
+    awregion = 4'h0;
+    awvalid  = 1'b0;
+    wdata    = 32'h0;
+    wstrb    = 4'h0;
+    wlast    = 1'b0;
+    wvalid   = 1'b0;
+    bready   = 1'b0;
+    arid     = 4'h0;
+    araddr   = 32'h0;
+    arlen    = 8'd0;
+    arsize   = AXI_BURST_SIZE_WORD;
+    arburst  = AXI_BURST_TYPE_INCR;
+    arlock   = 1'b0;
+    arcache  = 4'h0;
+    arprot   = AXI_PROTECTION_NORMAL;
+    arqos    = 4'h0;
+    arregion = 4'h0;
+    arvalid  = 1'b0;
+    rready   = 1'b0;
+    repeat (3) @(negedge aclk);
+    areset_n = 1'b1;
+    repeat (2) @(negedge aclk);
   endtask
 
-  task automatic axi_write(
-    input logic [31:0] addr,
-    input logic [31:0] data,
-    input logic [ 3:0] strb,
-    input logic [ 1:0] exp_resp
-  );
+  // Check the response after issuing write address and data.
+  task automatic axi_write(input logic [31:0] addr,  // Transfer address.
+                           input logic [31:0] data,  // Write payload.
+                           input logic [3:0] strb,  // Enabled byte lanes.
+                           /* Expected response code. */ input logic [1:0] exp_resp);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
-    @(negedge ACLK);
-    AWID    = 4'h1;
-    AWADDR  = addr;
-    AWLEN   = 8'd0;
-    AWSIZE  = AXI_BURST_SIZE_WORD;
-    AWBURST = AXI_BURST_TYPE_INCR;
-    AWVALID = 1'b1;
+    @(negedge aclk);
+    awid    = 4'h1;
+    awaddr  = addr;
+    awlen   = 8'd0;
+    awsize  = AXI_BURST_SIZE_WORD;
+    awburst = AXI_BURST_TYPE_INCR;
+    awvalid = 1'b1;
     cycles  = 0;
-    @(posedge ACLK);
-    while (AWREADY !== 1'b1 && cycles < 16) begin
-      @(posedge ACLK);
+    @(posedge aclk);
+    while (awready !== 1'b1 && cycles < 16) begin
+      @(posedge aclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AXI4 AW timeout at %h", addr);
-    @(negedge ACLK);
-    AWVALID = 1'b0;
+    @(negedge aclk);
+    awvalid = 1'b0;
 
-    WDATA  = data;
-    WSTRB  = strb;
-    WLAST  = 1'b1;
-    WVALID = 1'b1;
+    wdata  = data;
+    wstrb  = strb;
+    wlast  = 1'b1;
+    wvalid = 1'b1;
     cycles = 0;
-    @(posedge ACLK);
-    while (WREADY !== 1'b1 && cycles < 16) begin
-      @(posedge ACLK);
+    @(posedge aclk);
+    while (wready !== 1'b1 && cycles < 16) begin
+      @(posedge aclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AXI4 W timeout at %h", addr);
-    @(negedge ACLK);
-    WVALID = 1'b0;
-    WLAST  = 1'b0;
-    BREADY = 1'b1;
+    @(negedge aclk);
+    wvalid = 1'b0;
+    wlast  = 1'b0;
+    bready = 1'b1;
 
     cycles = 0;
-    @(posedge ACLK);
-    while (BVALID !== 1'b1 && cycles < 16) begin
-      @(posedge ACLK);
+    @(posedge aclk);
+    while (bvalid !== 1'b1 && cycles < 16) begin
+      @(posedge aclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AXI4 B timeout at %h", addr);
-    if (BRESP !== exp_resp)
-      $fatal(1, "AXI4 BRESP mismatch at %h: got %b expected %b", addr, BRESP, exp_resp);
-    @(negedge ACLK);
-    BREADY = 1'b0;
+    if (bresp !== exp_resp) $fatal(1, "AXI4 BRESP mismatch at %h: got %b expected %b", addr, bresp, exp_resp);
+    @(negedge aclk);
+    bready = 1'b0;
   endtask
 
-  task automatic axi_read(
-    input logic [31:0] addr,
-    input logic [31:0] exp_data,
-    input logic [ 1:0] exp_resp
-  );
+  // Compare the read data and response with the expected values.
+  task automatic axi_read(input logic [31:0] addr,  // Transfer address.
+                          input logic [31:0] exp_data,  // Expected read data.
+                          /* Expected response code. */ input logic [1:0] exp_resp);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
-    @(negedge ACLK);
-    ARID    = 4'h2;
-    ARADDR  = addr;
-    ARLEN   = 8'd0;
-    ARSIZE  = AXI_BURST_SIZE_WORD;
-    ARBURST = AXI_BURST_TYPE_INCR;
-    ARVALID = 1'b1;
+    @(negedge aclk);
+    arid    = 4'h2;
+    araddr  = addr;
+    arlen   = 8'd0;
+    arsize  = AXI_BURST_SIZE_WORD;
+    arburst = AXI_BURST_TYPE_INCR;
+    arvalid = 1'b1;
     cycles  = 0;
-    @(posedge ACLK);
-    while (ARREADY !== 1'b1 && cycles < 16) begin
-      @(posedge ACLK);
+    @(posedge aclk);
+    while (arready !== 1'b1 && cycles < 16) begin
+      @(posedge aclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AXI4 AR timeout at %h", addr);
-    @(negedge ACLK);
-    ARVALID = 1'b0;
-    RREADY  = 1'b1;
+    @(negedge aclk);
+    arvalid = 1'b0;
+    rready  = 1'b1;
 
     cycles = 0;
-    @(posedge ACLK);
-    while (RVALID !== 1'b1 && cycles < 16) begin
-      @(posedge ACLK);
+    @(posedge aclk);
+    while (rvalid !== 1'b1 && cycles < 16) begin
+      @(posedge aclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AXI4 R timeout at %h", addr);
-    if (RRESP !== exp_resp)
-      $fatal(1, "AXI4 RRESP mismatch at %h: got %b expected %b", addr, RRESP, exp_resp);
-    if (exp_resp == AXI_RESPONSE_OKAY && RDATA !== exp_data)
-      $fatal(1, "AXI4 RDATA mismatch at %h: got %h expected %h", addr, RDATA, exp_data);
-    @(negedge ACLK);
-    RREADY = 1'b0;
+    if (rresp !== exp_resp) $fatal(1, "AXI4 RRESP mismatch at %h: got %b expected %b", addr, rresp, exp_resp);
+    if (exp_resp == AXI_RESPONSE_OKAY && rdata !== exp_data)
+      $fatal(1, "AXI4 RDATA mismatch at %h: got %h expected %h", addr, rdata, exp_data);
+    @(negedge aclk);
+    rready = 1'b0;
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     axi_write(32'h0000_0004, 32'h1234_5678, 4'b1111, AXI_RESPONSE_OKAY);
     axi_write(32'h0000_0404, 32'hcafe_babe, 4'b1111, AXI_RESPONSE_OKAY);
-    axi_read (32'h0000_0004, 32'h1234_5678, AXI_RESPONSE_OKAY);
-    axi_read (32'h0000_0404, 32'hcafe_babe, AXI_RESPONSE_OKAY);
+    axi_read(32'h0000_0004, 32'h1234_5678, AXI_RESPONSE_OKAY);
+    axi_read(32'h0000_0404, 32'hcafe_babe, AXI_RESPONSE_OKAY);
     axi_write(32'h0000_0404, 32'h00aa_00bb, 4'b0101, AXI_RESPONSE_OKAY);
-    axi_read (32'h0000_0404, 32'hcaaa_babb, AXI_RESPONSE_OKAY);
-    axi_read (32'h0000_0800, 32'h0000_0000, AXI_RESPONSE_DECODE_ERROR);
+    axi_read(32'h0000_0404, 32'hcaaa_babb, AXI_RESPONSE_OKAY);
+    axi_read(32'h0000_0800, 32'h0000_0000, AXI_RESPONSE_DECODE_ERROR);
   endtask
 endinterface

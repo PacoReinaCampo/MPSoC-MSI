@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect TileLink test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for TileLink transfers.
   input logic clk
 );
+  // TileLink bus controls with active-high reset.
   logic        rst;
   logic        a_valid;
   logic        a_ready;
@@ -53,6 +56,7 @@ interface peripheral_design_if (
   logic [31:0] a_data;
   logic        a_corrupt;
 
+  // TileLink response channel.
   logic        d_valid;
   logic        d_ready;
   logic [ 2:0] d_opcode;

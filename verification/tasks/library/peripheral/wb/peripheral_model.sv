@@ -40,9 +40,12 @@
 
 import peripheral_wb_pkg::*;
 
+// Connect Wishbone test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for Wishbone transfers.
   input logic wb_clk_i
 );
+  // Wishbone bus controls with active-high reset.
   logic        wb_rst_i;
   logic [31:0] wb_adr_i;
   logic [31:0] wb_dat_i;
@@ -57,6 +60,7 @@ interface peripheral_design_if (
   logic        wb_err_o;
   logic        wb_rty_o;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
     wb_rst_i = 1'b1;
     wb_adr_i = 32'h0;
@@ -72,13 +76,13 @@ interface peripheral_design_if (
     repeat (2) @(negedge wb_clk_i);
   endtask
 
-  task automatic wb_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] sel,
-    input logic        we,
-    input bit          expect_err
-  );
+  // Drive a Wishbone cycle and check its completion.
+  task automatic wb_access(input logic [31:0] addr,  // Transfer address.
+                           input logic [31:0] value,  // Write data or expected readback.
+                           input logic [3:0] sel,  // Enabled byte lanes.
+                           input logic we,  // Write control.
+                           /* Expected error indication. */ input bit expect_err);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     bit done;
 
@@ -117,14 +121,16 @@ interface peripheral_design_if (
     @(posedge wb_clk_i);
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, WRITE, 1'b0);
     wb_access(32'h0000_0404, 32'hcafe_babe, 4'b1111, WRITE, 1'b0);
-    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ,  1'b0);
-    wb_access(32'h0000_0404, 32'hcafe_babe, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ, 1'b0);
+    wb_access(32'h0000_0404, 32'hcafe_babe, 4'b1111, READ, 1'b0);
     wb_access(32'h0000_0404, 32'h00aa_00bb, 4'b0101, WRITE, 1'b0);
-    wb_access(32'h0000_0404, 32'hcaaa_babb, 4'b1111, READ,  1'b0);
-    wb_access(32'h0000_0800, 32'h0000_0000, 4'b1111, READ,  1'b1);
+    wb_access(32'h0000_0404, 32'hcaaa_babb, 4'b1111, READ, 1'b0);
+    wb_access(32'h0000_0800, 32'h0000_0000, 4'b1111, READ, 1'b1);
   endtask
 endinterface

@@ -38,9 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share AXI4 widths and protocol encodings across the design and testbench.
 package peripheral_axi4_pkg;
 
-  localparam AXI_ID_WIDTH   = 10;
+  // Default bus widths in bits.
+  localparam AXI_ID_WIDTH = 10;
   localparam AXI_ADDR_WIDTH = 64;
   localparam AXI_DATA_WIDTH = 64;
   localparam AXI_STRB_WIDTH = 8;

@@ -38,34 +38,40 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_driver;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) generator_to_driver,  // Driver request queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order and wait for each response.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
-      @(negedge vif.HCLK);
-      vif.HSEL   = 1'b1;
-      vif.HADDR  = tr.addr;
-      vif.HWRITE = tr.is_write;
-      vif.HSIZE  = HSIZE_WORD;
-      vif.HBURST = HBURST_SINGLE;
-      vif.HTRANS = HTRANS_NONSEQ;
-      @(posedge vif.HCLK);
-      while (vif.HREADYOUT !== 1'b1) @(posedge vif.HCLK);
-      @(negedge vif.HCLK);
-      vif.HSEL   = 1'b0;
-      vif.HTRANS = HTRANS_IDLE;
-      vif.HWDATA = tr.wdata;
-      @(posedge vif.HCLK);
-      while (vif.HREADYOUT !== 1'b1) @(posedge vif.HCLK);
+      @(negedge vif.hclk);
+      vif.hsel   = 1'b1;
+      vif.haddr  = tr.addr;
+      vif.hwrite = tr.is_write;
+      vif.hsize  = HSIZE_WORD;
+      vif.hburst = HBURST_SINGLE;
+      vif.htrans = HTRANS_NONSEQ;
+      @(posedge vif.hclk);
+      while (vif.hreadyout !== 1'b1) @(posedge vif.hclk);
+      @(negedge vif.hclk);
+      vif.hsel   = 1'b0;
+      vif.htrans = HTRANS_IDLE;
+      vif.hwdata = tr.wdata;
+      @(posedge vif.hclk);
+      while (vif.hreadyout !== 1'b1) @(posedge vif.hclk);
     end
   endtask
 endclass

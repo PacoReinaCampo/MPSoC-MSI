@@ -38,53 +38,65 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track expected data and compare observed reads and status.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+  // Analysis endpoint and reference data for checking observed transfers.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [BB_DATA_WIDTH-1:0] golden [0:7];
+  logic [BB_DATA_WIDTH-1:0] golden[0:7];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "scoreboard",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 8; i++) golden[i] = 16'h0000;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
-    bit sel;
+  // Check observed transfers and update expected memory on writes.
+  function void write(
+    /* Observed transfer. */ peripheral_uvm_sequence_item tr);
+    // Register selection for the address under test.
+    bit         sel;
     logic [2:0] idx;
     sel = (tr.addr >= BB_BASE_WORD) && (tr.addr < (BB_BASE_WORD + 14'd8));
     idx = tr.addr - BB_BASE_WORD;
     if (!sel) begin
       if (tr.rdata !== 16'h0000) begin
-        `uvm_error(get_type_name(), $sformatf("BB unselected OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata))
+        `uvm_error(get_type_name(), $sformatf("BB unselected OR-bus mismatch at %h: got %h expected 0000", tr.addr,
+                                              tr.rdata))
         errors++;
       end
     end else if (tr.is_write) begin
       if (tr.rdata !== 16'h0000) begin
-        `uvm_error(get_type_name(), $sformatf("BB write OR-bus mismatch at %h: got %h expected 0000", tr.addr, tr.rdata))
+        `uvm_error(get_type_name(), $sformatf("BB write OR-bus mismatch at %h: got %h expected 0000", tr.addr,
+                                              tr.rdata))
         errors++;
       end
-      if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+      if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
       if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
     end else begin
       if (tr.rdata !== golden[idx]) begin
-        `uvm_error(get_type_name(), $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]))
+        `uvm_error(get_type_name(), $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata,
+                                              golden[idx]))
         errors++;
       end
     end
     compare_cnt++;
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  function void check_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.check_phase(phase);
     if (compare_cnt != expected_cnt || errors != 0)
-      `uvm_fatal(get_type_name(), $sformatf("PERIPHERAL BB UVM FAILED (compared=%0d expected=%0d errors=%0d)", compare_cnt, expected_cnt, errors))
+      `uvm_fatal(get_type_name(), $sformatf(
+                 "PERIPHERAL BB UVM FAILED (compared=%0d expected=%0d errors=%0d)", compare_cnt, expected_cnt, errors))
     `uvm_info(get_type_name(), $sformatf("MPSoC-MSI UVM PERIPHERAL BB PASS (%0d tx)", compare_cnt), UVM_LOW)
   endfunction
 endclass

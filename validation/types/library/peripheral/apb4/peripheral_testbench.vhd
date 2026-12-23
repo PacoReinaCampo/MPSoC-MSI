@@ -39,93 +39,148 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_apb4_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_apb4_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Drive the APB4 test sequence and compare the design with the reference model.
 
-architecture test of peripheral_types_testbench is
-  signal PCLK    : std_logic := '0';
-  signal PRESETn : std_logic := '0';
-  signal PSEL    : std_logic := '0';
-  signal PENABLE : std_logic := '0';
-  signal PADDR   : std_logic_vector(31 downto 0) := (others => '0');
-  signal PWDATA  : std_logic_vector(31 downto 0) := (others => '0');
-  signal PWRITE  : std_logic := '0';
-  signal PSTRB   : std_logic_vector(3 downto 0)  := (others => '0');
-  signal PPROT   : std_logic_vector(2 downto 0)  := PPROT_NORMAL;
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
 
-  signal PRDATA_dut,  PRDATA_ref  : std_logic_vector(31 downto 0);
-  signal PREADY_dut,  PREADY_ref  : std_logic;
-  signal PSLVERR_dut, PSLVERR_ref : std_logic;
+-- Supply a common clock and stimulus to both implementations.
+
+architecture test of peripheral_types_tb is
+
+  -- Clock, reset and stimulus shared by both APB4 instances.
+  signal pclk     : std_logic                     := '0';
+  signal preset_n : std_logic                     := '0';
+  signal psel     : std_logic                     := '0';
+  signal penable  : std_logic                     := '0';
+  signal paddr    : std_logic_vector(31 downto 0) := (others => '0');
+  signal pwdata   : std_logic_vector(31 downto 0) := (others => '0');
+  signal pwrite   : std_logic                     := '0';
+  signal pstrb    : std_logic_vector(3 downto 0)  := (others => '0');
+  signal pprot    : std_logic_vector(2 downto 0)  := PPROT_NORMAL;
+
+  -- Observe the design and reference responses independently.
+  signal prdata_dut  : std_logic_vector(31 downto 0);
+  signal prdata_ref  : std_logic_vector(31 downto 0);
+  signal pready_dut  : std_logic;
+  signal pready_ref  : std_logic;
+  signal pslverr_dut : std_logic;
+  signal pslverr_ref : std_logic;
+
 begin
-  PCLK <= not PCLK after 5 ns;
 
-  dut : entity work.peripheral_types_design
+  pclk <= not pclk after 5 ns;
+
+  -- Apply the stimulus to the design under test.
+  u_dut : entity work.peripheral_types_design
     port map (
-      PCLK => PCLK, PRESETn => PRESETn, PSEL => PSEL, PENABLE => PENABLE,
-      PADDR => PADDR, PWDATA => PWDATA, PRDATA => PRDATA_dut, PWRITE => PWRITE,
-      PSTRB => PSTRB, PPROT => PPROT, PREADY => PREADY_dut, PSLVERR => PSLVERR_dut
+      pclk     => pclk,
+      preset_n => preset_n,
+      psel     => psel,
+      penable  => penable,
+      paddr    => paddr,
+      pwdata   => pwdata,
+      prdata   => prdata_dut,
+      pwrite   => pwrite,
+      pstrb    => pstrb,
+      pprot    => pprot,
+      pready   => pready_dut,
+      pslverr  => pslverr_dut
     );
 
-  model : entity work.peripheral_types_model
+  -- Compute the reference response from the same stimulus.
+  u_model : entity work.peripheral_types_model
     port map (
-      PCLK => PCLK, PRESETn => PRESETn, PSEL => PSEL, PENABLE => PENABLE,
-      PADDR => PADDR, PWDATA => PWDATA, PRDATA => PRDATA_ref, PWRITE => PWRITE,
-      PSTRB => PSTRB, PPROT => PPROT, PREADY => PREADY_ref, PSLVERR => PSLVERR_ref
+      pclk     => pclk,
+      preset_n => preset_n,
+      psel     => psel,
+      penable  => penable,
+      paddr    => paddr,
+      pwdata   => pwdata,
+      prdata   => prdata_ref,
+      pwrite   => pwrite,
+      pstrb    => pstrb,
+      pprot    => pprot,
+      pready   => pready_ref,
+      pslverr  => pslverr_ref
     );
 
-  stimulus : process
+  -- Drive transactions and check responses against expected values on rising pclk edges.
+  p_stimulus : process
+
+    -- Initialize the bus controls and release reset.
+
     procedure reset_bus is
     begin
-      PRESETn <= '0'; PSEL <= '0'; PENABLE <= '0'; PADDR <= (others => '0'); PWDATA <= (others => '0');
-      for c in 0 to 2 loop wait until falling_edge(PCLK); end loop;
-      PRESETn <= '1';
-      wait until falling_edge(PCLK);
-      wait until falling_edge(PCLK);
-    end procedure;
 
-    procedure bus_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+      preset_n <= '0'; psel <= '0'; penable <= '0'; paddr <= (others => '0'); pwdata <= (others => '0');
+
+      for c in 0 to 2 loop wait until falling_edge(pclk); end loop;
+
+      preset_n <= '1';
+      wait until falling_edge(pclk);
+      wait until falling_edge(pclk);
+
+    end procedure reset_bus;
+
+    -- Drive one APB4 access and verify completion.
+
+    procedure bus_access (
+      -- Identify the transfer and supply the values used for checking.
+      constant LABEL_S  : in string;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant STRB     : in std_logic_vector(3 downto 0);
+      constant IS_WRITE : in std_logic;
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
     ) is
     begin
-      wait until falling_edge(PCLK);
-      PSEL    <= '1';
-      PENABLE <= '0';
-      PADDR   <= addr;
-      PWDATA  <= wdata;
-      PWRITE  <= is_write;
-      PSTRB   <= strb;
-      wait until rising_edge(PCLK);
 
-      wait until falling_edge(PCLK);
-      PENABLE <= '1';
-      wait until rising_edge(PCLK);
-      while PREADY_dut /= '1' loop wait until rising_edge(PCLK); end loop;
-      assert PSLVERR_dut = exp_err and PSLVERR_ref = exp_err
+      wait until falling_edge(pclk);
+      psel    <= '1';
+      penable <= '0';
+      paddr   <= ADDR;
+      pwdata  <= WDATA;
+      pwrite  <= IS_WRITE;
+      pstrb   <= STRB;
+      wait until rising_edge(pclk);
+
+      wait until falling_edge(pclk);
+      penable <= '1';
+      wait until rising_edge(pclk);
+
+      while pready_dut /= '1' loop wait until rising_edge(pclk); end loop;
+
+      -- Check the reported transfer status.
+      a_pslverr_dut_match : assert pslverr_dut = EXP_ERR and pslverr_ref = EXP_ERR
         report "APB4 err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert PRDATA_dut = exp_data and PRDATA_ref = exp_data
+
+      if IS_WRITE = '0' and EXP_ERR = '0' then
+        -- Verify the returned data against the expected value.
+        a_prdata_dut_match : assert prdata_dut = EXP_DATA and prdata_ref = EXP_DATA
           report "APB4 read data mismatch" severity failure;
       end if;
-      wait until falling_edge(PCLK);
-      PSEL    <= '0';
-      PENABLE <= '0';
-    end procedure;
+
+      wait until falling_edge(pclk);
+      psel    <= '0';
+      penable <= '0';
+
+    end procedure bus_access;
+
   begin
+
     reset_bus;
+
     for i in BUS_TEST_VECTOR'range loop
+
       if BUS_TEST_VECTOR(i).is_write then
         bus_access("tx_wr", BUS_TEST_VECTOR(i).addr, BUS_TEST_VECTOR(i).wdata,
                    BUS_TEST_VECTOR(i).strb, '1', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
@@ -133,9 +188,13 @@ begin
         bus_access("tx_rd", BUS_TEST_VECTOR(i).addr, x"00000000",
                    BUS_TEST_VECTOR(i).strb, '0', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
       end if;
+
     end loop;
+
     report "MPSoC-MSI types PERIPHERAL APB4 PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

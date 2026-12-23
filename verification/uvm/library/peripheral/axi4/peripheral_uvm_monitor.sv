@@ -38,59 +38,66 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  function new(string name = "monitor", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "monitor",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
-    peripheral_uvm_sequence_item obs;
-    logic [31:0] aw_addr_q = 32'h0;
-    logic [31:0] w_data_q  = 32'h0;
-    logic [ 3:0] w_strb_q  = 4'h0;
-    logic [31:0] ar_addr_q = 32'h0;
+  // Sample completed bus transactions and forward the observations.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    peripheral_uvm_sequence_item        obs;
+    logic                        [31:0] aw_addr_q = 32'h0;
+    logic                        [31:0] w_data_q = 32'h0;
+    logic                        [ 3:0] w_strb_q = 4'h0;
+    logic                        [31:0] ar_addr_q = 32'h0;
     forever begin
-      @(posedge vif.ACLK);
-      if (vif.ARESETn) begin
-        if (vif.AWVALID && vif.AWREADY) begin
-          aw_addr_q = vif.AWADDR;
+      @(posedge vif.aclk);
+      if (vif.areset_n) begin
+        if (vif.awvalid && vif.awready) begin
+          aw_addr_q = vif.awaddr;
         end
-        if (vif.WVALID && vif.WREADY) begin
-          w_data_q = vif.WDATA;
-          w_strb_q = vif.WSTRB;
+        if (vif.wvalid && vif.wready) begin
+          w_data_q = vif.wdata;
+          w_strb_q = vif.wstrb;
         end
-        if (vif.BVALID && vif.BREADY) begin
-          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+        if (vif.bvalid && vif.bready) begin
+          obs          = peripheral_uvm_sequence_item::type_id::create("obs");
           obs.addr     = aw_addr_q;
           obs.is_write = 1'b1;
           obs.strb     = w_strb_q;
           obs.wdata    = w_data_q;
           obs.rdata    = 32'h0;
-          obs.err      = (vif.BRESP != AXI_RESPONSE_OKAY);
+          obs.err      = (vif.bresp != AXI_RESPONSE_OKAY);
           item_collect_port.write(obs);
         end
-        if (vif.ARVALID && vif.ARREADY) begin
-          ar_addr_q = vif.ARADDR;
+        if (vif.arvalid && vif.arready) begin
+          ar_addr_q = vif.araddr;
         end
-        if (vif.RVALID && vif.RREADY) begin
-          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+        if (vif.rvalid && vif.rready) begin
+          obs          = peripheral_uvm_sequence_item::type_id::create("obs");
           obs.addr     = ar_addr_q;
           obs.is_write = 1'b0;
           obs.strb     = 4'b1111;
           obs.wdata    = 32'h0;
-          obs.rdata    = vif.RDATA;
-          obs.err      = (vif.RRESP != AXI_RESPONSE_OKAY);
+          obs.rdata    = vif.rdata;
+          obs.err      = (vif.rresp != AXI_RESPONSE_OKAY);
           item_collect_port.write(obs);
         end
       end

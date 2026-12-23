@@ -40,35 +40,44 @@
 
 `include "peripheral_model.sv"
 
-module peripheral_testbench;
-  bit HCLK;
+// Clock the AHB4 design and run the class-based testbench.
+module peripheral_tb;
+  // Clock source for the AHB4 test.
+  bit hclk;
 
-  always #5 HCLK = ~HCLK;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (HCLK);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (hclk);
 
-  peripheral_design dut (
-    .HCLK     (vif.HCLK),
-    .HRESETn  (vif.HRESETn),
-    .HSEL     (vif.HSEL),
-    .HADDR    (vif.HADDR),
-    .HWDATA   (vif.HWDATA),
-    .HRDATA   (vif.HRDATA),
-    .HWRITE   (vif.HWRITE),
-    .HSIZE    (vif.HSIZE),
-    .HBURST   (vif.HBURST),
-    .HPROT    (vif.HPROT),
-    .HTRANS   (vif.HTRANS),
-    .HMASTLOCK(vif.HMASTLOCK),
-    .HREADY   (vif.HREADY),
-    .HREADYOUT(vif.HREADYOUT),
-    .HRESP    (vif.HRESP)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .hclk     (u_bus.hclk),
+    .hreset_n (u_bus.hreset_n),
+    .hsel     (u_bus.hsel),
+    .haddr    (u_bus.haddr),
+    .hwdata   (u_bus.hwdata),
+    .hrdata   (u_bus.hrdata),
+    .hwrite   (u_bus.hwrite),
+    .hsize    (u_bus.hsize),
+    .hburst   (u_bus.hburst),
+    .hprot    (u_bus.hprot),
+    .htrans   (u_bus.htrans),
+    .hmastlock(u_bus.hmastlock),
+    .hready   (u_bus.hready),
+    .hreadyout(u_bus.hreadyout),
+    .hresp    (u_bus.hresp)
   );
 
-  peripheral_test t1 (vif);
+  // Run class-based stimulus through the shared interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the testbench hierarchy for waveform inspection.
+  initial begin : p_dump_waveforms
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

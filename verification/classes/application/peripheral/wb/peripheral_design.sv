@@ -38,14 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the Wishbone interconnect to the verification targets.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic              wb_clk_i,
-  input  logic              wb_rst_i,
+  // Clock for Wishbone transfers.
+  input logic wb_clk_i,
+  input logic wb_rst_i,
 
+  // Wishbone request and completion signals.
   input  logic [  PLEN-1:0] wb_adr_i,
   input  logic [  XLEN-1:0] wb_dat_i,
   output logic [  XLEN-1:0] wb_dat_o,
@@ -59,9 +63,11 @@ module peripheral_design #(
   output logic              wb_err_o,
   output logic              wb_rty_o
 );
+  // Number of initiator and target ports.
   localparam MASTERS = 2;
-  localparam SLAVES  = 2;
+  localparam SLAVES = 2;
 
+  // Priorities and signals for each master connected to the interconnect.
   logic [MASTERS-1:0][       2:0] mst_priority;
   logic [MASTERS-1:0][  PLEN-1:0] mst_adr_i;
   logic [MASTERS-1:0][  XLEN-1:0] mst_dat_i;
@@ -76,26 +82,28 @@ module peripheral_design #(
   logic [MASTERS-1:0]             mst_err_o;
   logic [MASTERS-1:0]             mst_rty_o;
 
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_mask;
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_base;
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_adr_o;
-  logic [ SLAVES-1:0][  XLEN-1:0] slv_dat_o;
-  logic [ SLAVES-1:0][  XLEN-1:0] slv_dat_i;
-  logic [ SLAVES-1:0][XLEN/8-1:0] slv_sel_o;
-  logic [ SLAVES-1:0]             slv_we_o;
-  logic [ SLAVES-1:0]             slv_cyc_o;
-  logic [ SLAVES-1:0]             slv_stb_o;
-  logic [ SLAVES-1:0][       2:0] slv_cti_o;
-  logic [ SLAVES-1:0][       1:0] slv_bte_o;
-  logic [ SLAVES-1:0]             slv_ack_i;
-  logic [ SLAVES-1:0]             slv_err_i;
-  logic [ SLAVES-1:0]             slv_rty_i;
+  // Slave decode windows and target-side connections.
+  logic [SLAVES-1:0][  PLEN-1:0] slv_addr_mask;
+  logic [SLAVES-1:0][  PLEN-1:0] slv_addr_base;
+  logic [SLAVES-1:0][  PLEN-1:0] slv_adr_o;
+  logic [SLAVES-1:0][  XLEN-1:0] slv_dat_o;
+  logic [SLAVES-1:0][  XLEN-1:0] slv_dat_i;
+  logic [SLAVES-1:0][XLEN/8-1:0] slv_sel_o;
+  logic [SLAVES-1:0]             slv_we_o;
+  logic [SLAVES-1:0]             slv_cyc_o;
+  logic [SLAVES-1:0]             slv_stb_o;
+  logic [SLAVES-1:0][       2:0] slv_cti_o;
+  logic [SLAVES-1:0][       1:0] slv_bte_o;
+  logic [SLAVES-1:0]             slv_ack_i;
+  logic [SLAVES-1:0]             slv_err_i;
+  logic [SLAVES-1:0]             slv_rty_i;
 
-  logic                           m1_req_ready;
-  logic                           m1_rsp_valid;
-  logic [   XLEN-1:0]             m1_rsp_rdata;
-  logic                           m1_rsp_err;
-  logic                           unused_m1;
+  // Status of the auxiliary master.
+  logic            m1_req_ready;
+  logic            m1_rsp_valid;
+  logic [XLEN-1:0] m1_rsp_rdata;
+  logic            m1_rsp_err;
+  logic            unused_m1;
 
   assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata) ^ m1_rsp_err;
 
@@ -115,6 +123,7 @@ module peripheral_design #(
 
   assign mst_priority[1] = 3'd1;
 
+  // Keep the auxiliary initiator connected but idle.
   peripheral_bfm_master_wb #(
     .PLEN(PLEN),
     .XLEN(XLEN)
@@ -125,7 +134,7 @@ module peripheral_design #(
     .req_write(1'b0),
     .req_addr ({PLEN{1'b0}}),
     .req_wdata({XLEN{1'b0}}),
-    .req_sel  ({(XLEN/8){1'b0}}),
+    .req_sel  ({(XLEN / 8) {1'b0}}),
     .req_ready(m1_req_ready),
     .rsp_valid(m1_rsp_valid),
     .rsp_rdata(m1_rsp_rdata),
@@ -149,6 +158,7 @@ module peripheral_design #(
   assign slv_addr_base[1] = 32'h0000_0400;
   assign slv_addr_mask[1] = 32'hFFFF_FC00;
 
+  // Route Wishbone accesses between initiators and targets.
   peripheral_msi_interface_wb #(
     .PLEN   (PLEN),
     .XLEN   (XLEN),
@@ -186,6 +196,7 @@ module peripheral_design #(
     .slv_rty_i    (slv_rty_i)
   );
 
+  // Service requests mapped to the first target.
   peripheral_bfm_slave_wb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
@@ -207,6 +218,7 @@ module peripheral_design #(
     .wb_rty_o(slv_rty_i[0])
   );
 
+  // Service requests mapped to the second target.
   peripheral_bfm_slave_wb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

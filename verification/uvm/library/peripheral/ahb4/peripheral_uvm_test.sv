@@ -38,17 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Configure the environment and control the stimulus lifetime.
 class peripheral_uvm_test extends uvm_test;
   `uvm_component_utils(peripheral_uvm_test)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   peripheral_uvm_environment   environment;
   peripheral_uvm_sequence      base_sequence;
 
-  function new(string name = "peripheral_uvm_test", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "peripheral_uvm_test",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
@@ -56,29 +61,31 @@ class peripheral_uvm_test extends uvm_test;
   endfunction
 
   task apply_reset();
-    vif.HRESETn   = 1'b0;
-    vif.HSEL      = 1'b0;
-    vif.HADDR     = 32'h0;
-    vif.HWDATA    = 32'h0;
-    vif.HWRITE    = 1'b0;
-    vif.HSIZE     = HSIZE_WORD;
-    vif.HBURST    = HBURST_SINGLE;
-    vif.HPROT     = HPROT_DATA | HPROT_PRIVILEGED;
-    vif.HTRANS    = HTRANS_IDLE;
-    vif.HMASTLOCK = 1'b0;
-    repeat (3) @(negedge vif.HCLK);
-    vif.HRESETn   = 1'b1;
-    repeat (2) @(negedge vif.HCLK);
+    vif.hreset_n  = 1'b0;
+    vif.hsel      = 1'b0;
+    vif.haddr     = 32'h0;
+    vif.hwdata    = 32'h0;
+    vif.hwrite    = 1'b0;
+    vif.hsize     = HSIZE_WORD;
+    vif.hburst    = HBURST_SINGLE;
+    vif.hprot     = HPROT_DATA | HPROT_PRIVILEGED;
+    vif.htrans    = HTRANS_IDLE;
+    vif.hmastlock = 1'b0;
+    repeat (3) @(negedge vif.hclk);
+    vif.hreset_n = 1'b1;
+    repeat (2) @(negedge vif.hclk);
   endtask
 
-  task run_phase(uvm_phase phase);
+  // Keep the phase active until the stimulus sequence finishes.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     phase.raise_objection(this);
     apply_reset();
-    base_sequence = peripheral_uvm_sequence::type_id::create("base_sequence");
-    base_sequence.count = 8;
+    base_sequence                       = peripheral_uvm_sequence::type_id::create("base_sequence");
+    base_sequence.count                 = 8;
     environment.scoreboard.expected_cnt = 2 * base_sequence.count + 1;
     base_sequence.start(environment.agent.sequencer);
-    repeat (4) @(posedge vif.HCLK);
+    repeat (4) @(posedge vif.hclk);
     phase.drop_objection(this);
   endtask
 endclass

@@ -38,52 +38,58 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_monitor;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Completed transfer queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample completed bus transactions and forward the observations.
   task run();
-    peripheral_transaction obs;
-    logic [31:0] aw_addr_q = 32'h0;
-    logic [31:0] w_data_q  = 32'h0;
-    logic [ 3:0] w_strb_q  = 4'h0;
-    logic [31:0] ar_addr_q = 32'h0;
+    // Completed transaction forwarded to the scoreboard.
+    peripheral_transaction        obs;
+    logic                  [31:0] aw_addr_q = 32'h0;
+    logic                  [31:0] w_data_q = 32'h0;
+    logic                  [ 3:0] w_strb_q = 4'h0;
+    logic                  [31:0] ar_addr_q = 32'h0;
     forever begin
-      @(posedge vif.ACLK);
-      if (vif.ARESETn) begin
-        if (vif.AWVALID && vif.AWREADY) begin
-          aw_addr_q = vif.AWADDR;
+      @(posedge vif.aclk);
+      if (vif.areset_n) begin
+        if (vif.awvalid && vif.awready) begin
+          aw_addr_q = vif.awaddr;
         end
-        if (vif.WVALID && vif.WREADY) begin
-          w_data_q = vif.WDATA;
-          w_strb_q = vif.WSTRB;
+        if (vif.wvalid && vif.wready) begin
+          w_data_q = vif.wdata;
+          w_strb_q = vif.wstrb;
         end
-        if (vif.BVALID && vif.BREADY) begin
-          obs = new();
+        if (vif.bvalid && vif.bready) begin
+          obs          = new();
           obs.addr     = aw_addr_q;
           obs.is_write = 1'b1;
           obs.strb     = w_strb_q;
           obs.wdata    = w_data_q;
           obs.rdata    = 32'h0;
-          obs.err      = (vif.BRESP != AXI_RESPONSE_OKAY);
+          obs.err      = (vif.bresp != AXI_RESPONSE_OKAY);
           monitor_to_scoreboard.put(obs);
         end
-        if (vif.ARVALID && vif.ARREADY) begin
-          ar_addr_q = vif.ARADDR;
+        if (vif.arvalid && vif.arready) begin
+          ar_addr_q = vif.araddr;
         end
-        if (vif.RVALID && vif.RREADY) begin
-          obs = new();
+        if (vif.rvalid && vif.rready) begin
+          obs          = new();
           obs.addr     = ar_addr_q;
           obs.is_write = 1'b0;
           obs.strb     = 4'b1111;
           obs.wdata    = 32'h0;
-          obs.rdata    = vif.RDATA;
-          obs.err      = (vif.RRESP != AXI_RESPONSE_OKAY);
+          obs.rdata    = vif.rdata;
+          obs.err      = (vif.rresp != AXI_RESPONSE_OKAY);
           monitor_to_scoreboard.put(obs);
         end
       end

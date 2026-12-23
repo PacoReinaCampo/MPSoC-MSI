@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Service Wishbone transactions using local storage.
 module peripheral_bfm_slave_wb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
@@ -62,33 +64,24 @@ module peripheral_bfm_slave_wb #(
   output logic              wb_rty_o
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Address geometry of the word array.
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam WORD_SHIFT     = $clog2(BYTES_PER_WORD);
-  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+  localparam WORD_SHIFT = $clog2(BYTES_PER_WORD);  // Omit byte offset bits.
+  localparam IDX_BITS = $clog2(MEM_DEPTH);  // Bits per word index.
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  // Storage indexed by the decoded word address.
+  logic [XLEN    -1:0] mem          [0:MEM_DEPTH-1];
   logic [IDX_BITS-1:0] addr_idx;
   logic                unused_burst;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   assign unused_burst = (^wb_adr_i) ^ (^wb_cti_i) ^ (^wb_bte_i);
-  assign addr_idx     = wb_adr_i[WORD_SHIFT +: IDX_BITS];
+  assign addr_idx     = wb_adr_i[WORD_SHIFT+:IDX_BITS];
 
   assign wb_err_o = 1'b0;
   assign wb_rty_o = 1'b0;
 
-  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Update the target response when servicing a bus transfer.
+  always_ff @(posedge wb_clk_i or posedge wb_rst_i) begin : p_service_request
     if (wb_rst_i) begin
       wb_ack_o <= 1'b0;
       wb_dat_o <= '0;
@@ -100,11 +93,12 @@ module peripheral_bfm_slave_wb #(
     end
   end
 
-  always_ff @(posedge wb_clk_i) begin
+  // Commit writes to the selected storage location.
+  always_ff @(posedge wb_clk_i) begin : p_write_memory
     if (wb_cyc_i && wb_stb_i && !wb_ack_o && wb_we_i) begin
       for (int b = 0; b < BYTES_PER_WORD; b++) begin
         if (wb_sel_i[b]) begin
-          mem[addr_idx][b*8 +: 8] <= wb_dat_i[b*8 +: 8];
+          mem[addr_idx][b*8+:8] <= wb_dat_i[b*8+:8];
         end
       end
     end

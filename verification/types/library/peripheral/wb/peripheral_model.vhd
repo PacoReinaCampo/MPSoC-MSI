@@ -39,31 +39,37 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Define the Wishbone reference interface and transaction vectors.
 package peripheral_types_model_pkg is
+
   component peripheral_types_model is
     port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
-    wb_adr_i : in  std_logic_vector(31 downto 0);
-    wb_dat_i : in  std_logic_vector(31 downto 0);
-    wb_dat_o : out std_logic_vector(31 downto 0);
-    wb_sel_i : in  std_logic_vector(3 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+      -- Wishbone clock, reset and transfer signals.
+      wb_clk_i : in    std_logic;
+      wb_rst_i : in    std_logic;
+      wb_adr_i : in    std_logic_vector(31 downto 0);
+      wb_dat_i : in    std_logic_vector(31 downto 0);
+      wb_dat_o : out   std_logic_vector(31 downto 0);
+      wb_sel_i : in    std_logic_vector(3 downto 0);
+      wb_we_i  : in    std_logic;
+      wb_cyc_i : in    std_logic;
+      wb_stb_i : in    std_logic;
+      wb_cti_i : in    std_logic_vector(2 downto 0);
+      wb_bte_i : in    std_logic_vector(1 downto 0);
+      wb_ack_o : out   std_logic;
+      wb_err_o : out   std_logic;
+      wb_rty_o : out   std_logic
     );
   end component peripheral_types_model;
 
+  -- Bundle one test transfer with its expected result.
+
   type bus_tx_t is record
+    -- Direction, address, payload and expected response.
     is_write : boolean;
     addr     : std_logic_vector(31 downto 0);
     strb     : std_logic_vector(3 downto 0);
@@ -71,61 +77,74 @@ package peripheral_types_model_pkg is
     exp_data : std_logic_vector(31 downto 0);
     exp_err  : std_logic;
   end record;
+
+  -- Keep the transactions in stimulus order.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", '0'),
-    (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'),
-    (false, x"00000004", "1111", x"00000000", x"12345678", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'),
-    (true,  x"00000404", "0101", x"00AA00BB", x"00000000", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAAABABB", '0'),
-    (false, x"00000800", "1111", x"00000000", x"00000000", '1')
-  );
+  -- Apply the writes and readbacks in the specified order.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := ((true,  x"00000004", "1111", x"12345678", x"00000000", '0'), (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'), (false, x"00000004", "1111", x"00000000", x"12345678", '0'), (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'), (true,  x"00000404", "0101", x"00AA00BB", x"00000000", '0'), (false, x"00000404", "1111", x"00000000", x"CAAABABB", '0'), (false, x"00000800", "1111", x"00000000", x"00000000", '1'));
+
 end package peripheral_types_model_pkg;
 
-
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Model the expected Wishbone data and responses for the testbench.
 
 entity peripheral_types_model is
   port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
-    wb_adr_i : in  std_logic_vector(31 downto 0);
-    wb_dat_i : in  std_logic_vector(31 downto 0);
-    wb_dat_o : out std_logic_vector(31 downto 0);
-    wb_sel_i : in  std_logic_vector(3 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+    -- Wishbone clock, reset and transfer signals.
+    wb_clk_i : in    std_logic;
+    wb_rst_i : in    std_logic;
+    wb_adr_i : in    std_logic_vector(31 downto 0);
+    wb_dat_i : in    std_logic_vector(31 downto 0);
+    wb_dat_o : out   std_logic_vector(31 downto 0);
+    wb_sel_i : in    std_logic_vector(3 downto 0);
+    wb_we_i  : in    std_logic;
+    wb_cyc_i : in    std_logic;
+    wb_stb_i : in    std_logic;
+    wb_cti_i : in    std_logic_vector(2 downto 0);
+    wb_bte_i : in    std_logic_vector(1 downto 0);
+    wb_ack_o : out   std_logic;
+    wb_err_o : out   std_logic;
+    wb_rty_o : out   std_logic
   );
 end entity peripheral_types_model;
 
+-- Track memory contents and derive the expected response to each access.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Store the addressable words in the memory model.
+
   type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
-  signal memory  : mem_t := (others => (others => '0'));
+
+  -- Reference storage and registered response signals.
+  signal memory  : mem_t                         := (others => (others => '0'));
   signal dat_o_q : std_logic_vector(31 downto 0) := (others => '0');
-  signal ack_o_q : std_logic := '0';
-  signal err_o_q : std_logic := '0';
+  signal ack_o_q : std_logic                     := '0';
+  signal err_o_q : std_logic                     := '0';
+
 begin
+
   wb_dat_o <= dat_o_q;
   wb_ack_o <= ack_o_q;
   wb_err_o <= err_o_q;
   wb_rty_o <= '0';
 
-  process (wb_clk_i, wb_rst_i)
+  -- Model the memory access and response on rising wb_clk_i edges with asynchronous reset.
+  p_reference_memory : process (wb_clk_i, wb_rst_i)
+
+    -- Decoded word index and local memory access values.
     variable idx    : integer range 0 to 511;
     variable oob    : boolean;
     variable word_v : std_logic_vector(31 downto 0);
+
   begin
+
     if (wb_rst_i = '1') then
       memory  <= (others => (others => '0'));
       dat_o_q <= (others => '0');
@@ -144,11 +163,15 @@ begin
           ack_o_q <= '1';
           if (wb_we_i = WRITING) then
             word_v := memory(idx);
+
             for lane in 0 to 3 loop
+
               if wb_sel_i(lane) = '1' then
                 word_v(8 * lane + 7 downto 8 * lane) := wb_dat_i(8 * lane + 7 downto 8 * lane);
               end if;
+
             end loop;
+
             memory(idx) <= word_v;
           else
             dat_o_q <= memory(idx);
@@ -156,5 +179,7 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_reference_memory;
+
 end architecture behavioral;

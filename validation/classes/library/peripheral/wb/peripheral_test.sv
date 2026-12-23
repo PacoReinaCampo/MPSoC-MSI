@@ -38,18 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Start the Wishbone verification environment after reset.
 module peripheral_test (
+  // Shared bus interface for stimulus and observation.
   peripheral_design_if vif
 );
+  // Connect stimulus generation to response checking.
   peripheral_environment environment;
 
-  initial begin
+  // Reset the bus and run the configured transaction generator.
+  initial begin : p_run_environment
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold the bus in its idle state during reset.
   task apply_reset();
     vif.wb_rst_i = 1'b1;
     vif.wb_adr_i = 32'h0;

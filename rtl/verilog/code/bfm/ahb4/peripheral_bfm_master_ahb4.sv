@@ -38,75 +38,68 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive AHB4 transfers from the host request interface.
 module peripheral_bfm_master_ahb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN = 64,
   parameter XLEN = 64
 ) (
   // Global Signals
-  input logic HRESETn,
-  input logic HCLK,
+  input logic hreset_n,
+  input logic hclk,
 
   // Host Command Interface
-  input  logic              req_valid,
-  input  logic              req_write,
-  input  logic [PLEN-1:0]   req_addr,
-  input  logic [XLEN-1:0]   req_wdata,
-  input  logic [       2:0] req_size,
-  output logic              req_ready,
-  output logic              rsp_valid,
-  output logic [XLEN-1:0]   rsp_rdata,
-  output logic              rsp_err,
+  input  logic            req_valid,
+  input  logic            req_write,
+  input  logic [PLEN-1:0] req_addr,
+  input  logic [XLEN-1:0] req_wdata,
+  input  logic [     2:0] req_size,
+  output logic            req_ready,
+  output logic            rsp_valid,
+  output logic [XLEN-1:0] rsp_rdata,
+  output logic            rsp_err,
 
   // AHB4 Master Interface
-  output logic              HSEL,
-  output logic [PLEN-1:0]   HADDR,
-  output logic [XLEN-1:0]   HWDATA,
-  input  logic [XLEN-1:0]   HRDATA,
-  output logic              HWRITE,
-  output logic [       2:0] HSIZE,
-  output logic [       2:0] HBURST,
-  output logic [       3:0] HPROT,
-  output logic [       1:0] HTRANS,
-  output logic              HMASTLOCK,
-  input  logic              HREADY,
-  input  logic              HRESP
+  output logic            hsel,
+  output logic [PLEN-1:0] haddr,
+  output logic [XLEN-1:0] hwdata,
+  input  logic [XLEN-1:0] hrdata,
+  output logic            hwrite,
+  output logic [     2:0] hsize,
+  output logic [     2:0] hburst,
+  output logic [     3:0] hprot,
+  output logic [     1:0] htrans,
+  output logic            hmastlock,
+  input  logic            hready,
+  input  logic            hresp
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   import peripheral_ahb4_pkg::*;
 
-  localparam [1:0] ST_IDLE = 2'b00;
-  localparam [1:0] ST_ADDR = 2'b01;
-  localparam [1:0] ST_DATA = 2'b10;
+  // State encodings for transaction sequencing.
+  localparam [1:0] STATE_IDLE = 2'b00;
+  localparam [1:0] STATE_ADDR = 2'b01;
+  localparam [1:0] STATE_DATA = 2'b10;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Current transaction phase and retained request information.
   logic [     1:0] state;
   logic [XLEN-1:0] wdata_q;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign req_ready = (state == STATE_IDLE);
 
-  assign req_ready = (state == ST_IDLE);
-
-  always_ff @(posedge HCLK or negedge HRESETn) begin
-    if (!HRESETn) begin
-      state     <= ST_IDLE;
-      HSEL      <= 1'b0;
-      HADDR     <= '0;
-      HWDATA    <= '0;
-      HWRITE    <= 1'b0;
-      HSIZE     <= HSIZE_WORD;
-      HBURST    <= HBURST_SINGLE;
-      HPROT     <= HPROT_DATA | HPROT_PRIVILEGED;
-      HTRANS    <= HTRANS_IDLE;
-      HMASTLOCK <= 1'b0;
+  // Sequence host requests and capture bus responses.
+  always_ff @(posedge hclk or negedge hreset_n) begin : p_issue_request
+    if (!hreset_n) begin
+      state     <= STATE_IDLE;
+      hsel      <= 1'b0;
+      haddr     <= '0;
+      hwdata    <= '0;
+      hwrite    <= 1'b0;
+      hsize     <= HSIZE_WORD;
+      hburst    <= HBURST_SINGLE;
+      hprot     <= HPROT_DATA | HPROT_PRIVILEGED;
+      htrans    <= HTRANS_IDLE;
+      hmastlock <= 1'b0;
       wdata_q   <= '0;
       rsp_valid <= 1'b0;
       rsp_rdata <= '0;
@@ -115,42 +108,42 @@ module peripheral_bfm_master_ahb4 #(
       rsp_valid <= 1'b0;
 
       case (state)
-        ST_IDLE: begin
-          HSEL   <= 1'b0;
-          HTRANS <= HTRANS_IDLE;
+        STATE_IDLE: begin
+          hsel   <= 1'b0;
+          htrans <= HTRANS_IDLE;
           if (req_valid) begin
-            HSEL    <= 1'b1;
-            HADDR   <= req_addr;
-            HWRITE  <= req_write;
-            HSIZE   <= req_size;
-            HBURST  <= HBURST_SINGLE;
-            HPROT   <= HPROT_DATA | HPROT_PRIVILEGED;
-            HTRANS  <= HTRANS_NONSEQ;
+            hsel    <= 1'b1;
+            haddr   <= req_addr;
+            hwrite  <= req_write;
+            hsize   <= req_size;
+            hburst  <= HBURST_SINGLE;
+            hprot   <= HPROT_DATA | HPROT_PRIVILEGED;
+            htrans  <= HTRANS_NONSEQ;
             wdata_q <= req_wdata;
-            state   <= ST_ADDR;
+            state   <= STATE_ADDR;
           end
         end
 
-        ST_ADDR: begin
-          if (HREADY) begin
-            HSEL   <= 1'b0;
-            HTRANS <= HTRANS_IDLE;
-            HWDATA <= wdata_q;
-            state  <= ST_DATA;
+        STATE_ADDR: begin
+          if (hready) begin
+            hsel   <= 1'b0;
+            htrans <= HTRANS_IDLE;
+            hwdata <= wdata_q;
+            state  <= STATE_DATA;
           end
         end
 
-        ST_DATA: begin
-          if (HREADY) begin
+        STATE_DATA: begin
+          if (hready) begin
             rsp_valid <= 1'b1;
-            rsp_rdata <= HRDATA;
-            rsp_err   <= HRESP;
-            state     <= ST_IDLE;
+            rsp_rdata <= hrdata;
+            rsp_err   <= hresp;
+            state     <= STATE_IDLE;
           end
         end
 
         default: begin
-          state <= ST_IDLE;
+          state <= STATE_IDLE;
         end
       endcase
     end

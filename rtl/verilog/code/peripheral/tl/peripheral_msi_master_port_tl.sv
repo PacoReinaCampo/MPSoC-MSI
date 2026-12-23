@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Decode TileLink requests from one master and route the selected response.
 module peripheral_msi_master_port_tl #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 32,
   parameter XLEN     = 32,
   parameter TL_SRCW  = 8,
@@ -47,6 +49,7 @@ module peripheral_msi_master_port_tl #(
   parameter MASTERS  = 5,
   parameter SLAVES   = 5
 ) (
+  // TileLink bus controls with active-high reset.
   input rst,
   input clk,
 
@@ -74,51 +77,47 @@ module peripheral_msi_master_port_tl #(
   output                mst_d_corrupt,
 
   // Crossbar Slave-facing Ports
-  input  [SLAVES-1:0][    PLEN-1:0] slvADDRmask,
-  input  [SLAVES-1:0][    PLEN-1:0] slvADDRbase,
-  output [       2:0]               slvpriority,
-  output [SLAVES-1:0]               slv_a_req,
-  output                            slv_a_valid,
-  input  [SLAVES-1:0]               slv_a_ready,
-  output [         2:0]             slv_a_opcode,
-  output [         2:0]             slv_a_param,
-  output [  TL_SZW-1:0]             slv_a_size,
-  output [ TL_SRCW-1:0]             slv_a_source,
-  output [    PLEN-1:0]             slv_a_address,
-  output [  XLEN/8-1:0]             slv_a_mask,
-  output [    XLEN-1:0]             slv_a_data,
-  output                            slv_a_corrupt,
-  input  [SLAVES-1:0]               slv_d_valid,
-  output                            slv_d_ready,
-  input  [SLAVES-1:0][         2:0] slv_d_opcode,
-  input  [SLAVES-1:0][         1:0] slv_d_param,
-  input  [SLAVES-1:0][  TL_SZW-1:0] slv_d_size,
-  input  [SLAVES-1:0][ TL_SRCW-1:0] slv_d_source,
-  input  [SLAVES-1:0][TL_SINKW-1:0] slv_d_sink,
-  input  [SLAVES-1:0]               slv_d_denied,
-  input  [SLAVES-1:0][    XLEN-1:0] slv_d_data,
-  input  [SLAVES-1:0]               slv_d_corrupt,
+  input  [ SLAVES-1:0][    PLEN-1:0] slv_addr_mask,
+  input  [ SLAVES-1:0][    PLEN-1:0] slv_addr_base,
+  output [        2:0]               slv_priority,
+  output [ SLAVES-1:0]               slv_a_req,
+  output                             slv_a_valid,
+  input  [ SLAVES-1:0]               slv_a_ready,
+  output [        2:0]               slv_a_opcode,
+  output [        2:0]               slv_a_param,
+  output [ TL_SZW-1:0]               slv_a_size,
+  output [TL_SRCW-1:0]               slv_a_source,
+  output [   PLEN-1:0]               slv_a_address,
+  output [ XLEN/8-1:0]               slv_a_mask,
+  output [   XLEN-1:0]               slv_a_data,
+  output                             slv_a_corrupt,
+  input  [ SLAVES-1:0]               slv_d_valid,
+  output                             slv_d_ready,
+  input  [ SLAVES-1:0][         2:0] slv_d_opcode,
+  input  [ SLAVES-1:0][         1:0] slv_d_param,
+  input  [ SLAVES-1:0][  TL_SZW-1:0] slv_d_size,
+  input  [ SLAVES-1:0][ TL_SRCW-1:0] slv_d_source,
+  input  [ SLAVES-1:0][TL_SINKW-1:0] slv_d_sink,
+  input  [ SLAVES-1:0]               slv_d_denied,
+  input  [ SLAVES-1:0][    XLEN-1:0] slv_d_data,
+  input  [ SLAVES-1:0]               slv_d_corrupt,
 
+  // Arbitration control exchanged with the slave ports.
   output              can_switch,
   input  [SLAVES-1:0] master_granted
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_tl_pkg::*;
 
+  // Width of a binary port index, including single-port configurations.
   localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
-  localparam [1:0] ST_IDLE   = 2'd0;
-  localparam [1:0] ST_WAIT_D = 2'd1;
-  localparam [1:0] ST_DENIED = 2'd2;
+  // State encodings for transaction sequencing.
+  localparam [1:0] STATE_IDLE = 2'd0;
+  localparam [1:0] STATE_WAIT_D = 2'd1;
+  localparam [1:0] STATE_DENIED = 2'd2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Current transaction phase and retained request information.
   logic [            1:0] state;
   logic [SLAVES     -1:0] addr_match;
   logic                   any_match;
@@ -127,17 +126,17 @@ module peripheral_msi_master_port_tl #(
   logic [SLAVES     -1:0] req_q;
   logic                   is_granted;
 
-  logic [            2:0] err_opcode_q;
-  logic [  TL_SZW   -1:0] err_size_q;
-  logic [ TL_SRCW   -1:0] err_source_q;
+  // Response fields for a denied request.
+  logic [           2:0] err_opcode_q;
+  logic [ TL_SZW   -1:0] err_size_q;
+  logic [TL_SRCW   -1:0] err_source_q;
 
-  genvar s;
+  // Elaboration indices for the replicated bus connections.
+  genvar slave_index;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [SLAVES_BITS-1:0] onehot2int(input logic [SLAVES-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [SLAVES_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [SLAVES-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < SLAVES; i++) begin
       if (onehot[i]) begin
@@ -146,26 +145,25 @@ module peripheral_msi_master_port_tl #(
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_decode
-      assign addr_match[s] = ((mst_a_address & slvADDRmask[s]) == (slvADDRbase[s] & slvADDRmask[s]));
+    // Test the requested address against each configured target window.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_decode
+      assign addr_match[slave_index] = ((mst_a_address & slv_addr_mask[slave_index]) ==
+                                        (slv_addr_base[slave_index] & slv_addr_mask[slave_index]));
     end
   endgenerate
 
-  assign any_match  = |addr_match;
-  assign slv_dec    = onehot2int(addr_match);
+  assign any_match = |addr_match;
+  assign slv_dec   = onehot2int(addr_match);
 
-  assign slv_a_req  = (state == ST_IDLE)   ? ({SLAVES{mst_a_valid}} & addr_match) :
-                      (state == ST_WAIT_D) ? req_q : '0;
+  assign
+    slv_a_req = (state == STATE_IDLE) ? ({SLAVES{mst_a_valid}} & addr_match) : (state == STATE_WAIT_D) ? req_q : '0;
   assign is_granted = |(slv_a_req & master_granted);
 
-  always_ff @(posedge clk or posedge rst) begin
+  // Hold the selection until the response is accepted.
+  always_ff @(posedge clk or posedge rst) begin : p_track_request
     if (rst) begin
-      state        <= ST_IDLE;
+      state        <= STATE_IDLE;
       slv_q        <= '0;
       req_q        <= '0;
       err_opcode_q <= '0;
@@ -173,48 +171,47 @@ module peripheral_msi_master_port_tl #(
       err_source_q <= '0;
     end else begin
       case (state)
-        ST_IDLE: begin
+        STATE_IDLE: begin
           if (mst_a_valid) begin
             if (!any_match) begin
               err_opcode_q <= mst_a_opcode;
               err_size_q   <= mst_a_size;
               err_source_q <= mst_a_source;
-              state        <= ST_DENIED;
+              state        <= STATE_DENIED;
             end else if (is_granted && slv_a_ready[slv_dec]) begin
               slv_q <= slv_dec;
               req_q <= addr_match;
-              state <= ST_WAIT_D;
+              state <= STATE_WAIT_D;
             end
           end
         end
 
-        ST_WAIT_D: begin
+        STATE_WAIT_D: begin
           if (slv_d_valid[slv_q] && mst_d_ready) begin
             req_q <= '0;
-            state <= ST_IDLE;
+            state <= STATE_IDLE;
           end
         end
 
-        ST_DENIED: begin
+        STATE_DENIED: begin
           if (mst_d_ready) begin
-            state <= ST_IDLE;
+            state <= STATE_IDLE;
           end
         end
 
         default: begin
-          state <= ST_IDLE;
+          state <= STATE_IDLE;
         end
       endcase
     end
   end
 
-  assign can_switch = (state == ST_IDLE && !is_granted) ||
-                      (state == ST_WAIT_D && slv_d_valid[slv_q] && mst_d_ready) ||
-                      (state == ST_DENIED);
+  assign can_switch = (state == STATE_IDLE && !is_granted) ||
+    (state == STATE_WAIT_D && slv_d_valid[slv_q] && mst_d_ready) || (state == STATE_DENIED);
 
   // Outgoing Channel A
-  assign slvpriority   = mst_priority;
-  assign slv_a_valid   = (state == ST_IDLE) ? (mst_a_valid & any_match) : 1'b0;
+  assign slv_priority  = mst_priority;
+  assign slv_a_valid   = (state == STATE_IDLE) ? (mst_a_valid & any_match) : 1'b0;
   assign slv_a_opcode  = mst_a_opcode;
   assign slv_a_param   = mst_a_param;
   assign slv_a_size    = mst_a_size;
@@ -223,20 +220,20 @@ module peripheral_msi_master_port_tl #(
   assign slv_a_mask    = mst_a_mask;
   assign slv_a_data    = mst_a_data;
   assign slv_a_corrupt = mst_a_corrupt;
-  assign slv_d_ready   = (state == ST_WAIT_D) ? mst_d_ready : 1'b0;
+  assign slv_d_ready   = (state == STATE_WAIT_D) ? mst_d_ready : 1'b0;
 
   // Incoming Channel A ready & Channel D response
-  assign mst_a_ready   = (state == ST_IDLE) ? (!any_match ? 1'b1 : (is_granted & slv_a_ready[slv_dec])) : 1'b0;
+  assign mst_a_ready = (state == STATE_IDLE) ? (!any_match ? 1'b1 : (is_granted & slv_a_ready[slv_dec])) : 1'b0;
 
-  assign mst_d_valid   = (state == ST_WAIT_D) ? slv_d_valid[slv_q] :
-                         (state == ST_DENIED) ? 1'b1 : 1'b0;
-  assign mst_d_opcode  = (state == ST_DENIED) ? ((err_opcode_q == TL_A_GET) ? TL_D_ACCESSACKDATA : TL_D_ACCESSACK) : slv_d_opcode[slv_q];
-  assign mst_d_param   = (state == ST_DENIED) ? 2'd0 : slv_d_param[slv_q];
-  assign mst_d_size    = (state == ST_DENIED) ? err_size_q : slv_d_size[slv_q];
-  assign mst_d_source  = (state == ST_DENIED) ? err_source_q : slv_d_source[slv_q];
-  assign mst_d_sink    = (state == ST_DENIED) ? '0 : slv_d_sink[slv_q];
-  assign mst_d_denied  = (state == ST_DENIED) ? 1'b1 : slv_d_denied[slv_q];
-  assign mst_d_data    = (state == ST_DENIED) ? '0 : slv_d_data[slv_q];
-  assign mst_d_corrupt = (state == ST_DENIED) ? (err_opcode_q == TL_A_GET) : slv_d_corrupt[slv_q];
+  assign mst_d_valid = (state == STATE_WAIT_D) ? slv_d_valid[slv_q] : (state == STATE_DENIED) ? 1'b1 : 1'b0;
+  assign mst_d_opcode = (state == STATE_DENIED) ?
+    ((err_opcode_q == OPCODE_TL_A_GET) ? OPCODE_TL_D_ACCESS_ACK_DATA : OPCODE_TL_D_ACCESS_ACK) : slv_d_opcode[slv_q];
+  assign mst_d_param = (state == STATE_DENIED) ? 2'd0 : slv_d_param[slv_q];
+  assign mst_d_size = (state == STATE_DENIED) ? err_size_q : slv_d_size[slv_q];
+  assign mst_d_source = (state == STATE_DENIED) ? err_source_q : slv_d_source[slv_q];
+  assign mst_d_sink = (state == STATE_DENIED) ? '0 : slv_d_sink[slv_q];
+  assign mst_d_denied = (state == STATE_DENIED) ? 1'b1 : slv_d_denied[slv_q];
+  assign mst_d_data = (state == STATE_DENIED) ? '0 : slv_d_data[slv_q];
+  assign mst_d_corrupt = (state == STATE_DENIED) ? (err_opcode_q == OPCODE_TL_A_GET) : slv_d_corrupt[slv_q];
 
 endmodule

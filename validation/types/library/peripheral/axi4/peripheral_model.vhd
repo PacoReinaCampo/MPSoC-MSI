@@ -39,58 +39,64 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_axi4_pkg.all;
 
+-- Define the AXI4 reference interface and transaction vectors.
 package peripheral_types_model_pkg is
+
   component peripheral_types_model is
     port (
-    ACLK     : in  std_logic;
-    ARESETn  : in  std_logic;
-    AWID     : in  std_logic_vector(3 downto 0);
-    AWADDR   : in  std_logic_vector(31 downto 0);
-    AWLEN    : in  std_logic_vector(7 downto 0);
-    AWSIZE   : in  std_logic_vector(2 downto 0);
-    AWBURST  : in  std_logic_vector(1 downto 0);
-    AWLOCK   : in  std_logic;
-    AWCACHE  : in  std_logic_vector(3 downto 0);
-    AWPROT   : in  std_logic_vector(2 downto 0);
-    AWQOS    : in  std_logic_vector(3 downto 0);
-    AWREGION : in  std_logic_vector(3 downto 0);
-    AWVALID  : in  std_logic;
-    AWREADY  : out std_logic;
-    WDATA    : in  std_logic_vector(31 downto 0);
-    WSTRB    : in  std_logic_vector(3 downto 0);
-    WLAST    : in  std_logic;
-    WVALID   : in  std_logic;
-    WREADY   : out std_logic;
-    BID      : out std_logic_vector(3 downto 0);
-    BRESP    : out std_logic_vector(1 downto 0);
-    BVALID   : out std_logic;
-    BREADY   : in  std_logic;
-    ARID     : in  std_logic_vector(3 downto 0);
-    ARADDR   : in  std_logic_vector(31 downto 0);
-    ARLEN    : in  std_logic_vector(7 downto 0);
-    ARSIZE   : in  std_logic_vector(2 downto 0);
-    ARBURST  : in  std_logic_vector(1 downto 0);
-    ARLOCK   : in  std_logic;
-    ARCACHE  : in  std_logic_vector(3 downto 0);
-    ARPROT   : in  std_logic_vector(2 downto 0);
-    ARQOS    : in  std_logic_vector(3 downto 0);
-    ARREGION : in  std_logic_vector(3 downto 0);
-    ARVALID  : in  std_logic;
-    ARREADY  : out std_logic;
-    RID      : out std_logic_vector(3 downto 0);
-    RDATA    : out std_logic_vector(31 downto 0);
-    RRESP    : out std_logic_vector(1 downto 0);
-    RLAST    : out std_logic;
-    RVALID   : out std_logic;
-    RREADY   : in  std_logic
+      -- AXI4 clock, active-low reset and transfer signals.
+      aclk     : in    std_logic;
+      areset_n : in    std_logic;
+      awid     : in    std_logic_vector(3 downto 0);
+      awaddr   : in    std_logic_vector(31 downto 0);
+      awlen    : in    std_logic_vector(7 downto 0);
+      awsize   : in    std_logic_vector(2 downto 0);
+      awburst  : in    std_logic_vector(1 downto 0);
+      awlock   : in    std_logic;
+      awcache  : in    std_logic_vector(3 downto 0);
+      awprot   : in    std_logic_vector(2 downto 0);
+      awqos    : in    std_logic_vector(3 downto 0);
+      awregion : in    std_logic_vector(3 downto 0);
+      awvalid  : in    std_logic;
+      awready  : out   std_logic;
+      wdata    : in    std_logic_vector(31 downto 0);
+      wstrb    : in    std_logic_vector(3 downto 0);
+      wlast    : in    std_logic;
+      wvalid   : in    std_logic;
+      wready   : out   std_logic;
+      bid      : out   std_logic_vector(3 downto 0);
+      bresp    : out   std_logic_vector(1 downto 0);
+      bvalid   : out   std_logic;
+      bready   : in    std_logic;
+      arid     : in    std_logic_vector(3 downto 0);
+      araddr   : in    std_logic_vector(31 downto 0);
+      arlen    : in    std_logic_vector(7 downto 0);
+      arsize   : in    std_logic_vector(2 downto 0);
+      arburst  : in    std_logic_vector(1 downto 0);
+      arlock   : in    std_logic;
+      arcache  : in    std_logic_vector(3 downto 0);
+      arprot   : in    std_logic_vector(2 downto 0);
+      arqos    : in    std_logic_vector(3 downto 0);
+      arregion : in    std_logic_vector(3 downto 0);
+      arvalid  : in    std_logic;
+      arready  : out   std_logic;
+      rid      : out   std_logic_vector(3 downto 0);
+      rdata    : out   std_logic_vector(31 downto 0);
+      rresp    : out   std_logic_vector(1 downto 0);
+      rlast    : out   std_logic;
+      rvalid   : out   std_logic;
+      rready   : in    std_logic
     );
   end component peripheral_types_model;
 
+  -- Bundle one test transfer with its expected result.
+
   type bus_tx_t is record
+    -- Direction, address, payload and expected response.
     is_write : boolean;
     addr     : std_logic_vector(31 downto 0);
     strb     : std_logic_vector(3 downto 0);
@@ -98,101 +104,114 @@ package peripheral_types_model_pkg is
     exp_data : std_logic_vector(31 downto 0);
     exp_err  : std_logic;
   end record;
+
+  -- Keep the transactions in stimulus order.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", '0'),
-    (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'),
-    (false, x"00000004", "1111", x"00000000", x"12345678", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'),
-    (true,  x"00000404", "0101", x"00AA00BB", x"00000000", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAAABABB", '0'),
-    (false, x"00000800", "1111", x"00000000", x"00000000", '1')
-  );
+  -- Apply the writes and readbacks in the specified order.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := ((true,  x"00000004", "1111", x"12345678", x"00000000", '0'), (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'), (false, x"00000004", "1111", x"00000000", x"12345678", '0'), (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'), (true,  x"00000404", "0101", x"00AA00BB", x"00000000", '0'), (false, x"00000404", "1111", x"00000000", x"CAAABABB", '0'), (false, x"00000800", "1111", x"00000000", x"00000000", '1'));
+
 end package peripheral_types_model_pkg;
 
-
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_axi4_pkg.all;
+
+-- Model the expected AXI4 data and responses for the testbench.
 
 entity peripheral_types_model is
   port (
-    ACLK     : in  std_logic;
-    ARESETn  : in  std_logic;
-    AWID     : in  std_logic_vector(3 downto 0);
-    AWADDR   : in  std_logic_vector(31 downto 0);
-    AWLEN    : in  std_logic_vector(7 downto 0);
-    AWSIZE   : in  std_logic_vector(2 downto 0);
-    AWBURST  : in  std_logic_vector(1 downto 0);
-    AWLOCK   : in  std_logic;
-    AWCACHE  : in  std_logic_vector(3 downto 0);
-    AWPROT   : in  std_logic_vector(2 downto 0);
-    AWQOS    : in  std_logic_vector(3 downto 0);
-    AWREGION : in  std_logic_vector(3 downto 0);
-    AWVALID  : in  std_logic;
-    AWREADY  : out std_logic;
-    WDATA    : in  std_logic_vector(31 downto 0);
-    WSTRB    : in  std_logic_vector(3 downto 0);
-    WLAST    : in  std_logic;
-    WVALID   : in  std_logic;
-    WREADY   : out std_logic;
-    BID      : out std_logic_vector(3 downto 0);
-    BRESP    : out std_logic_vector(1 downto 0);
-    BVALID   : out std_logic;
-    BREADY   : in  std_logic;
-    ARID     : in  std_logic_vector(3 downto 0);
-    ARADDR   : in  std_logic_vector(31 downto 0);
-    ARLEN    : in  std_logic_vector(7 downto 0);
-    ARSIZE   : in  std_logic_vector(2 downto 0);
-    ARBURST  : in  std_logic_vector(1 downto 0);
-    ARLOCK   : in  std_logic;
-    ARCACHE  : in  std_logic_vector(3 downto 0);
-    ARPROT   : in  std_logic_vector(2 downto 0);
-    ARQOS    : in  std_logic_vector(3 downto 0);
-    ARREGION : in  std_logic_vector(3 downto 0);
-    ARVALID  : in  std_logic;
-    ARREADY  : out std_logic;
-    RID      : out std_logic_vector(3 downto 0);
-    RDATA    : out std_logic_vector(31 downto 0);
-    RRESP    : out std_logic_vector(1 downto 0);
-    RLAST    : out std_logic;
-    RVALID   : out std_logic;
-    RREADY   : in  std_logic
+    -- AXI4 clock, active-low reset and transfer signals.
+    aclk     : in    std_logic;
+    areset_n : in    std_logic;
+    awid     : in    std_logic_vector(3 downto 0);
+    awaddr   : in    std_logic_vector(31 downto 0);
+    awlen    : in    std_logic_vector(7 downto 0);
+    awsize   : in    std_logic_vector(2 downto 0);
+    awburst  : in    std_logic_vector(1 downto 0);
+    awlock   : in    std_logic;
+    awcache  : in    std_logic_vector(3 downto 0);
+    awprot   : in    std_logic_vector(2 downto 0);
+    awqos    : in    std_logic_vector(3 downto 0);
+    awregion : in    std_logic_vector(3 downto 0);
+    awvalid  : in    std_logic;
+    awready  : out   std_logic;
+    wdata    : in    std_logic_vector(31 downto 0);
+    wstrb    : in    std_logic_vector(3 downto 0);
+    wlast    : in    std_logic;
+    wvalid   : in    std_logic;
+    wready   : out   std_logic;
+    bid      : out   std_logic_vector(3 downto 0);
+    bresp    : out   std_logic_vector(1 downto 0);
+    bvalid   : out   std_logic;
+    bready   : in    std_logic;
+    arid     : in    std_logic_vector(3 downto 0);
+    araddr   : in    std_logic_vector(31 downto 0);
+    arlen    : in    std_logic_vector(7 downto 0);
+    arsize   : in    std_logic_vector(2 downto 0);
+    arburst  : in    std_logic_vector(1 downto 0);
+    arlock   : in    std_logic;
+    arcache  : in    std_logic_vector(3 downto 0);
+    arprot   : in    std_logic_vector(2 downto 0);
+    arqos    : in    std_logic_vector(3 downto 0);
+    arregion : in    std_logic_vector(3 downto 0);
+    arvalid  : in    std_logic;
+    arready  : out   std_logic;
+    rid      : out   std_logic_vector(3 downto 0);
+    rdata    : out   std_logic_vector(31 downto 0);
+    rresp    : out   std_logic_vector(1 downto 0);
+    rlast    : out   std_logic;
+    rvalid   : out   std_logic;
+    rready   : in    std_logic
   );
 end entity peripheral_types_model;
 
+-- Track memory contents and derive the expected response to each access.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Store the addressable words in the memory model.
+
   type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
-  signal memory   : mem_t := (others => (others => '0'));
+
+  -- Reference storage and registered response signals.
+  signal memory   : mem_t                         := (others => (others => '0'));
   signal w_addr_q : std_logic_vector(31 downto 0) := (others => '0');
   signal w_id_q   : std_logic_vector(3 downto 0)  := (others => '0');
-  signal w_oob_q  : std_logic := '0';
-  signal bvalid_q : std_logic := '0';
+  signal w_oob_q  : std_logic                     := '0';
+  signal bvalid_q : std_logic                     := '0';
   signal bresp_q  : std_logic_vector(1 downto 0)  := AXI_RESPONSE_OKAY;
   signal r_id_q   : std_logic_vector(3 downto 0)  := (others => '0');
   signal rdata_q  : std_logic_vector(31 downto 0) := (others => '0');
   signal rresp_q  : std_logic_vector(1 downto 0)  := AXI_RESPONSE_OKAY;
-  signal rvalid_q : std_logic := '0';
-begin
-  AWREADY <= '1';
-  WREADY  <= '1';
-  BID     <= w_id_q;
-  BRESP   <= bresp_q;
-  BVALID  <= bvalid_q;
-  ARREADY <= '1';
-  RID     <= r_id_q;
-  RDATA   <= rdata_q;
-  RRESP   <= rresp_q;
-  RLAST   <= rvalid_q;
-  RVALID  <= rvalid_q;
+  signal rvalid_q : std_logic                     := '0';
 
-  process (ACLK, ARESETn)
+begin
+
+  awready <= '1';
+  wready  <= '1';
+  bid     <= w_id_q;
+  bresp   <= bresp_q;
+  bvalid  <= bvalid_q;
+  arready <= '1';
+  rid     <= r_id_q;
+  rdata   <= rdata_q;
+  rresp   <= rresp_q;
+  rlast   <= rvalid_q;
+  rvalid  <= rvalid_q;
+
+  -- Model the memory access and response on rising aclk edges with asynchronous reset.
+  p_reference_memory : process (aclk, areset_n)
+
+    -- Decoded word index and local memory access values.
     variable idx    : integer range 0 to 511;
     variable word_v : std_logic_vector(31 downto 0);
+
   begin
-    if (ARESETn = '0') then
+
+    if (areset_n = '0') then
       memory   <= (others => (others => '0'));
       w_addr_q <= (others => '0');
       w_id_q   <= (others => '0');
@@ -203,52 +222,58 @@ begin
       rdata_q  <= (others => '0');
       rresp_q  <= AXI_RESPONSE_OKAY;
       rvalid_q <= '0';
-    elsif rising_edge(ACLK) then
-      if (AWVALID = '1') then
-        w_addr_q <= AWADDR;
-        w_id_q   <= AWID;
-        if (AWADDR(31 downto 11) /= (20 downto 0 => '0')) then
+    elsif rising_edge(aclk) then
+      if (awvalid = '1') then
+        w_addr_q <= awaddr;
+        w_id_q   <= awid;
+        if (awaddr(31 downto 11) /= (20 downto 0 => '0')) then
           w_oob_q <= '1';
         else
           w_oob_q <= '0';
         end if;
       end if;
 
-      if (WVALID = '1') then
+      if (wvalid = '1') then
         if (w_oob_q = '0') then
           idx    := to_integer(unsigned(w_addr_q(10 downto 2)));
           word_v := memory(idx);
+
           for lane in 0 to 3 loop
-            if WSTRB(lane) = '1' then
-              word_v(8 * lane + 7 downto 8 * lane) := WDATA(8 * lane + 7 downto 8 * lane);
+
+            if wstrb(lane) = '1' then
+              word_v(8 * lane + 7 downto 8 * lane) := wdata(8 * lane + 7 downto 8 * lane);
             end if;
+
           end loop;
+
           memory(idx) <= word_v;
-          bresp_q <= AXI_RESPONSE_OKAY;
+          bresp_q     <= AXI_RESPONSE_OKAY;
         else
           bresp_q <= AXI_RESPONSE_DECODE_ERROR;
         end if;
-        if (WLAST = '1') then
+        if (wlast = '1') then
           bvalid_q <= '1';
         end if;
-      elsif (bvalid_q = '1' and BREADY = '1') then
+      elsif (bvalid_q = '1' and bready = '1') then
         bvalid_q <= '0';
       end if;
 
-      if (ARVALID = '1') then
-        r_id_q   <= ARID;
+      if (arvalid = '1') then
+        r_id_q   <= arid;
         rvalid_q <= '1';
-        if (ARADDR(31 downto 11) /= (20 downto 0 => '0')) then
+        if (araddr(31 downto 11) /= (20 downto 0 => '0')) then
           rresp_q <= AXI_RESPONSE_DECODE_ERROR;
           rdata_q <= (others => '0');
         else
-          idx     := to_integer(unsigned(ARADDR(10 downto 2)));
+          idx     := to_integer(unsigned(araddr(10 downto 2)));
           rresp_q <= AXI_RESPONSE_OKAY;
           rdata_q <= memory(idx);
         end if;
-      elsif (rvalid_q = '1' and RREADY = '1') then
+      elsif (rvalid_q = '1' and rready = '1') then
         rvalid_q <= '0';
       end if;
     end if;
-  end process;
+
+  end process p_reference_memory;
+
 end architecture behavioral;

@@ -38,79 +38,73 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate AHB4 transfers to a single slave.
 module peripheral_msi_slave_port_ahb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 64,
   parameter XLEN    = 64,
   parameter MASTERS = 5,   // number of slave-ports
   parameter SLAVES  = 5    // number of master-ports
 ) (
-  input HRESETn,
-  input HCLK,
+  // AHB4 bus controls with active-low reset.
+  input hreset_n,
+  input hclk,
 
   // AHB Slave Interfaces (receive data from AHB Masters)
-  // AHB Masters conect to these ports
-  input  [MASTERS-1:0][      2:0] mstpriority,
-  input  [MASTERS-1:0]            mstHSEL,
-  input  [MASTERS-1:0][PLEN -1:0] mstHADDR,
-  input  [MASTERS-1:0][XLEN -1:0] mstHWDATA,
-  output [  XLEN -1:0]            mstHRDATA,
-  input  [MASTERS-1:0]            mstHWRITE,
-  input  [MASTERS-1:0][      2:0] mstHSIZE,
-  input  [MASTERS-1:0][      2:0] mstHBURST,
-  input  [MASTERS-1:0][      3:0] mstHPROT,
-  input  [MASTERS-1:0][      1:0] mstHTRANS,
-  input  [MASTERS-1:0]            mstHMASTLOCK,
-  input  [MASTERS-1:0]            mstHREADY,     // HREADY input from master-bus
-  output                          mstHREADYOUT,  // HREADYOUT output to master-bus
-  output                          mstHRESP,
+  // AHB Masters connect to these ports
+  input  [MASTERS-1:0][      2:0] mst_priority,
+  input  [MASTERS-1:0]            mst_hsel,
+  input  [MASTERS-1:0][PLEN -1:0] mst_haddr,
+  input  [MASTERS-1:0][XLEN -1:0] mst_hwdata,
+  output [  XLEN -1:0]            mst_hrdata,
+  input  [MASTERS-1:0]            mst_hwrite,
+  input  [MASTERS-1:0][      2:0] mst_hsize,
+  input  [MASTERS-1:0][      2:0] mst_hburst,
+  input  [MASTERS-1:0][      3:0] mst_hprot,
+  input  [MASTERS-1:0][      1:0] mst_htrans,
+  input  [MASTERS-1:0]            mst_hmastlock,
+  input  [MASTERS-1:0]            mst_hready,     // HREADY input from master-bus
+  output                          mst_hreadyout,  // HREADYOUT output to master-bus
+  output                          mst_hresp,
 
   // AHB Master Interfaces (send data to AHB slaves)
   // AHB Slaves connect to these ports
-  output            slv_HSEL,
-  output [PLEN-1:0] slv_HADDR,
-  output [XLEN-1:0] slv_HWDATA,
-  input  [XLEN-1:0] slv_HRDATA,
-  output            slv_HWRITE,
-  output [     2:0] slv_HSIZE,
-  output [     2:0] slv_HBURST,
-  output [     3:0] slv_HPROT,
-  output [     1:0] slv_HTRANS,
-  output            slv_HMASTLOCK,
-  output            slv_HREADYOUT,
-  input             slv_HREADY,
-  input             slv_HRESP,
+  output            slv_hsel,
+  output [PLEN-1:0] slv_haddr,
+  output [XLEN-1:0] slv_hwdata,
+  input  [XLEN-1:0] slv_hrdata,
+  output            slv_hwrite,
+  output [     2:0] slv_hsize,
+  output [     2:0] slv_hburst,
+  output [     3:0] slv_hprot,
+  output [     1:0] slv_htrans,
+  output            slv_hmastlock,
+  output            slv_hreadyout,
+  input             slv_hready,
+  input             slv_hresp,
 
+  // Arbitration control exchanged with the slave ports.
   input      [MASTERS-1:0] can_switch,
   output reg [MASTERS-1:0] granted_master
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Width of a binary port index, including single-port configurations.
   localparam MASTER_BITS = MASTERS > 1 ? $clog2(MASTERS) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  logic [            2:0] requested_priority_lvl;  // requested priority level
+  logic [MASTERS    -1:0] priority_masters;  // all masters at this priority level
 
-  logic [            2:0]              requested_priority_lvl;  // requested priority level
-  logic [MASTERS    -1:0]              priority_masters;        // all masters at this priority level
+  logic [MASTERS    -1:0]              pending_master;  // next master waiting to be served
+  logic [MASTERS    -1:0]              last_granted_master;  // for requested priority level
+  logic [            7:0][MASTERS-1:0] last_granted_masters;  // per priority level, for round-robin
 
-  logic [MASTERS    -1:0]              pending_master;          // next master waiting to be served
-  logic [MASTERS    -1:0]              last_granted_master;     // for requested priority level
-  logic [            7:0][MASTERS-1:0] last_granted_masters;    // per priority level, for round-robin
+  logic [MASTER_BITS-1:0] granted_master_idx;  // granted master as index
+  logic [MASTER_BITS-1:0] granted_master_idx_dly;  // delayed granted master index (for HWDATA)
 
-  logic [MASTER_BITS-1:0]              granted_master_idx;      // granted master as index
-  logic [MASTER_BITS-1:0]              granted_master_idx_dly;  // delayed granted master index (for HWDATA)
+  logic can_switch_master;  // Slave may switch to a new master
 
-  logic                                can_switch_master;       // Slave may switch to a new master
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [MASTER_BITS-1:0] onehot2int(input logic [MASTERS-1:0] onehot);
+  function automatic logic [MASTER_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [MASTERS-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < MASTERS; i++) begin
       if (onehot[i]) begin
@@ -120,9 +114,8 @@ module peripheral_msi_slave_port_ahb4 #(
   endfunction  // onehot2int
 
   function automatic logic [2:0] highest_requested_priority(
-    input logic [MASTERS-1:0]      hsel,
-    input logic [MASTERS-1:0][2:0] priorities
-  );
+    input logic [MASTERS-1:0] hsel,  // Requesting masters.
+    /* Per-master priorities. */ input logic [MASTERS-1:0][2:0] priorities);
     highest_requested_priority = 3'd0;
     for (int n = 0; n < MASTERS; n++) begin
       if (hsel[n] && priorities[n] > highest_requested_priority) begin
@@ -131,21 +124,23 @@ module peripheral_msi_slave_port_ahb4 #(
     end
   endfunction  // highest_requested_priority
 
+  // Return the active requests at the selected priority.
   function automatic logic [MASTERS-1:0] requesters(
-    input logic [MASTERS-1:0]      hsel,
-    input logic [MASTERS-1:0][2:0] priorities,
-    input logic [        2:0]      priority_select
-  );
+    input logic [MASTERS-1:0] hsel,  // Requesting masters.
+    input logic [MASTERS-1:0][2:0] priorities,  // Per-master priorities.
+    /* Selected priority level. */ input logic [2:0] priority_select);
     for (int n = 0; n < MASTERS; n++) begin
-      requesters[n] = (priorities[n] == priority_select) & hsel[n];
+      requesters[n] = (priorities[n] == priority_select) & hsel[n];  // Consider only pending requests.
     end
   endfunction  // requesters
 
+  // Search cyclically after the last winner at this priority.
   function automatic logic [MASTERS-1:0] nxt_master(
     input logic [MASTERS-1:0] pending_masters,  // pending masters for the requested priority level
-    input logic [MASTERS-1:0] last_master,      // last granted master for the priority level
-    input logic [MASTERS-1:0] current_master    // current granted master (independent of priority level)
-  );
+    input logic [MASTERS-1:0] last_master,  // last granted master for the priority level
+    input logic [MASTERS-1:0] current_master  // current granted master (independent of priority level)
+      );
+    // Starting point and duplicated request vector for wraparound arbitration.
     int                   offset;
     logic [MASTERS*2-1:0] sr;
 
@@ -153,46 +148,40 @@ module peripheral_msi_slave_port_ahb4 #(
     nxt_master = current_master;
 
     // implement round-robin
-    offset     = int'(onehot2int(last_master)) + 1;
+    offset = int'(onehot2int(last_master)) + 1;
 
-    sr         = {pending_masters, pending_masters};
+    sr = {pending_masters, pending_masters};
     for (int n = 0; n < MASTERS; n++) begin
-      if (sr[n + offset]) begin
+      if (sr[n+offset]) begin
         return (MASTERS'(1) << ((n + offset) % MASTERS));
       end
     end
   endfunction
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
 
   // Select which master to service
   // 1. Priority
   // 2. Round-Robin
 
   // get highest priority from selected masters
-  assign requested_priority_lvl = highest_requested_priority(mstHSEL, mstpriority);
+  assign requested_priority_lvl = highest_requested_priority(mst_hsel, mst_priority);
 
   // get pending masters for the highest priority requested
-  assign priority_masters       = requesters(mstHSEL, mstpriority, requested_priority_lvl);
+  assign priority_masters = requesters(mst_hsel, mst_priority, requested_priority_lvl);
 
   // get last granted master for the priority requested
-  assign last_granted_master    = last_granted_masters[requested_priority_lvl];
+  assign last_granted_master = last_granted_masters[requested_priority_lvl];
 
   // get next master to serve
-  assign pending_master         = nxt_master(priority_masters, last_granted_master, granted_master);
+  assign pending_master = nxt_master(priority_masters, last_granted_master, granted_master);
 
   // Master port signals when it can be switched
-  assign can_switch_master      = can_switch[granted_master_idx];
+  assign can_switch_master = can_switch[granted_master_idx];
 
   // select new master
-  always @(posedge HCLK, negedge HRESETn) begin
-    if (!HRESETn) begin
+  always @(posedge hclk, negedge hreset_n) begin : p_grant_master
+    if (!hreset_n) begin
       granted_master <= 'h1;
-      // end else if (!slv_HSEL) begin
-      //   granted_master <= pending_master;
-    end else if (slv_HREADY) begin
+    end else if (slv_hready) begin
       if (can_switch_master) begin
         granted_master <= pending_master;
       end
@@ -200,12 +189,12 @@ module peripheral_msi_slave_port_ahb4 #(
   end
 
   // store current master (for this priority level)
-  always @(posedge HCLK, negedge HRESETn) begin
-    if (!HRESETn) begin
+  always @(posedge hclk, negedge hreset_n) begin : p_rotate_priority
+    if (!hreset_n) begin
       for (int p = 0; p < 8; p++) begin
         last_granted_masters[p] <= MASTERS'(1);
       end
-    end else if (slv_HREADY) begin
+    end else if (slv_hready) begin
       if (can_switch_master) begin
         last_granted_masters[requested_priority_lvl] <= pending_master;
       end
@@ -213,41 +202,36 @@ module peripheral_msi_slave_port_ahb4 #(
   end
 
   // Get signals from current requester
-  always @(posedge HCLK, negedge HRESETn) begin
-    if (!HRESETn) begin
+  always @(posedge hclk, negedge hreset_n) begin : p_select_master
+    if (!hreset_n) begin
       granted_master_idx <= 'h0;
-      // end else if (!slv_HSEL  ) begin
-      //   granted_master_idx <= onehot2int( pending_master);
-    end else if (slv_HREADY) begin
+    end else if (slv_hready) begin
       granted_master_idx <= onehot2int(can_switch_master ? pending_master : granted_master);
     end
   end
 
-  always @(posedge HCLK) begin
-    if (slv_HREADY) begin
+  // Preserve the address-phase owner for the following write data phase.
+  always @(posedge hclk) begin : p_delay_selection
+    if (slv_hready) begin
       granted_master_idx_dly <= granted_master_idx;
     end
   end
 
-  // If first granted access from slave-port and HTRANS = SEQ, then change to NONSEQ
-  // as this is most likely a burst going over a slave boundary
-  // If it's not, then this was a bad access to start with and we're in a mess anyways
-  //
-  // Do NOT switch when HMASTLOCK is asserted
-  // It is allowed to switch in the middle of a burst ... but that will get ugly pretty quick
+  // Start a new burst when a sequential transfer crosses into this target.
+  // Keep the grant stable for locked transfers.
 
-  assign slv_HSEL      = mstHSEL[granted_master_idx];
-  assign slv_HADDR     = mstHADDR[granted_master_idx];
-  assign slv_HWDATA    = mstHWDATA[granted_master_idx_dly];
-  assign slv_HWRITE    = mstHWRITE[granted_master_idx];
-  assign slv_HSIZE     = mstHSIZE[granted_master_idx];
-  assign slv_HBURST    = mstHBURST[granted_master_idx];
-  assign slv_HPROT     = mstHPROT[granted_master_idx];
-  assign slv_HTRANS    = mstHTRANS[granted_master_idx];
-  assign slv_HREADYOUT = mstHREADY[granted_master_idx];  // Slave Ports HREADYOUT connects to Master Port's HREADY
-  assign slv_HMASTLOCK = mstHMASTLOCK[granted_master_idx];
+  assign slv_hsel      = mst_hsel[granted_master_idx];
+  assign slv_haddr     = mst_haddr[granted_master_idx];
+  assign slv_hwdata    = mst_hwdata[granted_master_idx_dly];
+  assign slv_hwrite    = mst_hwrite[granted_master_idx];
+  assign slv_hsize     = mst_hsize[granted_master_idx];
+  assign slv_hburst    = mst_hburst[granted_master_idx];
+  assign slv_hprot     = mst_hprot[granted_master_idx];
+  assign slv_htrans    = mst_htrans[granted_master_idx];
+  assign slv_hreadyout = mst_hready[granted_master_idx];  // Slave Ports HREADYOUT connects to Master Port's HREADY
+  assign slv_hmastlock = mst_hmastlock[granted_master_idx];
 
-  assign mstHRDATA     = slv_HRDATA;
-  assign mstHREADYOUT  = slv_HREADY;  // Master Port's HREADYOUT is driven by Slave Port's (local) HREADY signal
-  assign mstHRESP      = slv_HRESP;
+  assign mst_hrdata    = slv_hrdata;
+  assign mst_hreadyout = slv_hready;  // Master Port's HREADYOUT is driven by Slave Port's (local) HREADY signal
+  assign mst_hresp     = slv_hresp;
 endmodule

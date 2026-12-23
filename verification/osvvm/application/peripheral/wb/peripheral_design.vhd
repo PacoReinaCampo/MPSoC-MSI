@@ -39,90 +39,105 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Declare the Wishbone test configuration for component instantiation.
 package peripheral_osvvm_design_pkg is
+
   component peripheral_osvvm_design is
     port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
-    wb_adr_i : in  std_logic_vector(31 downto 0);
-    wb_dat_i : in  std_logic_vector(31 downto 0);
-    wb_dat_o : out std_logic_vector(31 downto 0);
-    wb_sel_i : in  std_logic_vector(3 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+      -- Wishbone clock, reset and transfer signals.
+      wb_clk_i : in    std_logic;
+      wb_rst_i : in    std_logic;
+      wb_adr_i : in    std_logic_vector(31 downto 0);
+      wb_dat_i : in    std_logic_vector(31 downto 0);
+      wb_dat_o : out   std_logic_vector(31 downto 0);
+      wb_sel_i : in    std_logic_vector(3 downto 0);
+      wb_we_i  : in    std_logic;
+      wb_cyc_i : in    std_logic;
+      wb_stb_i : in    std_logic;
+      wb_cti_i : in    std_logic_vector(2 downto 0);
+      wb_bte_i : in    std_logic_vector(1 downto 0);
+      wb_ack_o : out   std_logic;
+      wb_err_o : out   std_logic;
+      wb_rty_o : out   std_logic
     );
   end component peripheral_osvvm_design;
+
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Connect the Wishbone design to the testbench stimulus and response checks.
 
 entity peripheral_osvvm_design is
   port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
-    wb_adr_i : in  std_logic_vector(31 downto 0);
-    wb_dat_i : in  std_logic_vector(31 downto 0);
-    wb_dat_o : out std_logic_vector(31 downto 0);
-    wb_sel_i : in  std_logic_vector(3 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+    -- Wishbone clock, reset and transfer signals.
+    wb_clk_i : in    std_logic;
+    wb_rst_i : in    std_logic;
+    wb_adr_i : in    std_logic_vector(31 downto 0);
+    wb_dat_i : in    std_logic_vector(31 downto 0);
+    wb_dat_o : out   std_logic_vector(31 downto 0);
+    wb_sel_i : in    std_logic_vector(3 downto 0);
+    wb_we_i  : in    std_logic;
+    wb_cyc_i : in    std_logic;
+    wb_stb_i : in    std_logic;
+    wb_cti_i : in    std_logic_vector(2 downto 0);
+    wb_bte_i : in    std_logic_vector(1 downto 0);
+    wb_ack_o : out   std_logic;
+    wb_err_o : out   std_logic;
+    wb_rty_o : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Wire the Wishbone test configuration and return the design responses.
+
 architecture rtl of peripheral_osvvm_design is
+
+  -- Configure the number of master and slave interfaces.
   constant MASTERS : integer := 2;
   constant SLAVES  : integer := 2;
 
-  signal mst_priority  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_adr_i     : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_dat_i     : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_dat_o     : std_logic_matrix(MASTERS-1 downto 0)(31 downto 0);
-  signal mst_sel_i     : std_logic_matrix(MASTERS-1 downto 0)(3 downto 0);
-  signal mst_we_i      : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_cyc_i     : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_stb_i     : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_cti_i     : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_bte_i     : std_logic_matrix(MASTERS-1 downto 0)(1 downto 0);
-  signal mst_ack_o     : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_err_o     : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_rty_o     : std_logic_vector(MASTERS-1 downto 0);
+  -- Master arbitration priorities and routing configuration.
+  signal mst_priority : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_adr_i    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_dat_i    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_dat_o    : std_logic_matrix_t(MASTERS - 1 downto 0)(31 downto 0);
+  signal mst_sel_i    : std_logic_matrix_t(MASTERS - 1 downto 0)(3 downto 0);
+  signal mst_we_i     : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_cyc_i    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_stb_i    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_cti_i    : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_bte_i    : std_logic_matrix_t(MASTERS - 1 downto 0)(1 downto 0);
+  signal mst_ack_o    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_err_o    : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_rty_o    : std_logic_vector(MASTERS - 1 downto 0);
 
-  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_adr_o     : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_dat_o     : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_dat_i     : std_logic_matrix(SLAVES-1 downto 0)(31 downto 0);
-  signal slv_sel_o     : std_logic_matrix(SLAVES-1 downto 0)(3 downto 0);
-  signal slv_we_o      : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_cyc_o     : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_stb_o     : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_cti_o     : std_logic_matrix(SLAVES-1 downto 0)(2 downto 0);
-  signal slv_bte_o     : std_logic_matrix(SLAVES-1 downto 0)(1 downto 0);
-  signal slv_ack_i     : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_err_i     : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_rty_i     : std_logic_vector(SLAVES-1 downto 0);
+  -- Address windows for target selection.
+  signal slv_addr_mask : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_addr_base : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_adr_o     : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_dat_o     : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_dat_i     : std_logic_matrix_t(SLAVES - 1 downto 0)(31 downto 0);
+  signal slv_sel_o     : std_logic_matrix_t(SLAVES - 1 downto 0)(3 downto 0);
+  signal slv_we_o      : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_cyc_o     : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_stb_o     : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_cti_o     : std_logic_matrix_t(SLAVES - 1 downto 0)(2 downto 0);
+  signal slv_bte_o     : std_logic_matrix_t(SLAVES - 1 downto 0)(1 downto 0);
+  signal slv_ack_i     : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_err_i     : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_rty_i     : std_logic_vector(SLAVES - 1 downto 0);
+
 begin
+
   mst_priority(0) <= "111";
   mst_adr_i(0)    <= wb_adr_i;
   mst_dat_i(0)    <= wb_dat_i;
@@ -139,8 +154,10 @@ begin
 
   mst_priority(1) <= "001";
 
+  -- Drive the second master interface.
   u_mst1 : entity work.peripheral_bfm_master_wb
-    generic map (PLEN => 32, XLEN => 32)
+    generic map (PLEN => 32,
+      XLEN            => 32)
     port map (
       wb_rst_i  => wb_rst_i,
       wb_clk_i  => wb_clk_i,
@@ -172,8 +189,12 @@ begin
   slv_addr_base(1) <= x"00000400";
   slv_addr_mask(1) <= x"FFFFFC00";
 
+  -- Connect the Wishbone interfaces to the MSI core.
   u_msi_wb : entity work.peripheral_msi_interface_wb
-    generic map (PLEN => 32, XLEN => 32, MASTERS => MASTERS, SLAVES => SLAVES)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MASTERS         => MASTERS,
+      SLAVES          => SLAVES)
     port map (
       wb_rst_i      => wb_rst_i,
       wb_clk_i      => wb_clk_i,
@@ -206,8 +227,11 @@ begin
       slv_rty_i     => slv_rty_i
     );
 
+  -- Connect the first target memory.
   u_slv0 : entity work.peripheral_bfm_slave_wb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
       wb_rst_i => wb_rst_i,
       wb_clk_i => wb_clk_i,
@@ -225,8 +249,11 @@ begin
       wb_rty_o => slv_rty_i(0)
     );
 
+  -- Connect the second target memory.
   u_slv1 : entity work.peripheral_bfm_slave_wb
-    generic map (PLEN => 32, XLEN => 32, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      MEM_DEPTH       => 256)
     port map (
       wb_rst_i => wb_rst_i,
       wb_clk_i => wb_clk_i,
@@ -243,4 +270,5 @@ begin
       wb_err_o => slv_err_i(1),
       wb_rty_o => slv_rty_i(1)
     );
+
 end architecture rtl;

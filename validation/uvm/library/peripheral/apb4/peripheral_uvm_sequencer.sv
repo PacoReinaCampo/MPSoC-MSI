@@ -38,10 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate sequence items for the bus driver.
 class peripheral_uvm_sequencer extends uvm_sequencer #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_sequencer)
 
-  function new(string name = "sequencer", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "sequencer",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 endclass

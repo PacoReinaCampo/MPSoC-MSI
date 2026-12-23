@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Generate writes followed by reads of the same locations.
 class peripheral_generator;
+  // Number of write and readback pairs.
   int count;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Connect this component to the verification environment.
+  function new(
+    /* Driver request queue. */ mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
   endfunction
 
+  // Randomize the writes and queue a readback for each address.
   task run();
-    peripheral_transaction wr_tr, rd_tr;
+    // Separate handles for writes and their readback requests.
+    peripheral_transaction wr_tr;
+    peripheral_transaction rd_tr;
     for (int i = 0; i < count; i++) begin
       wr_tr = new();
       if (!wr_tr.randomize()) $fatal(1, "Randomization failed");
@@ -55,7 +62,7 @@ class peripheral_generator;
       wr_tr.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
       generator_to_driver.put(wr_tr);
 
-      rd_tr = new();
+      rd_tr          = new();
       rd_tr.addr     = wr_tr.addr;
       rd_tr.wdata    = 16'h0000;
       rd_tr.strb     = 2'b00;
@@ -64,7 +71,7 @@ class peripheral_generator;
     end
 
     // Unselected address check (BackBone Bus OR-bus must return 0x0000)
-    rd_tr = new();
+    rd_tr          = new();
     rd_tr.addr     = 14'h0010;
     rd_tr.wdata    = 16'h0000;
     rd_tr.strb     = 2'b00;

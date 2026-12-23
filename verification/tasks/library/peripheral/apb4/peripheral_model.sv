@@ -40,77 +40,82 @@
 
 import peripheral_apb4_pkg::*;
 
+// Connect APB4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic PCLK
+  // Clock for APB4 transfers.
+  input logic pclk
 );
-  logic        PRESETn;
-  logic        PSEL;
-  logic        PENABLE;
-  logic [31:0] PADDR;
-  logic [31:0] PWDATA;
-  logic [31:0] PRDATA;
-  logic        PWRITE;
-  logic [ 3:0] PSTRB;
-  logic [ 2:0] PPROT;
-  logic        PREADY;
-  logic        PSLVERR;
+  // APB4 bus controls with active-low reset.
+  logic        preset_n;
+  logic        psel;
+  logic        penable;
+  logic [31:0] paddr;
+  logic [31:0] pwdata;
+  logic [31:0] prdata;
+  logic        pwrite;
+  logic [ 3:0] pstrb;
+  logic [ 2:0] pprot;
+  logic        pready;
+  logic        pslverr;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
-    PRESETn = 1'b0;
-    PSEL    = 1'b0;
-    PENABLE = 1'b0;
-    PADDR   = 32'h0;
-    PWDATA  = 32'h0;
-    PWRITE  = 1'b0;
-    PSTRB   = 4'h0;
-    PPROT   = PPROT_NORMAL;
-    repeat (3) @(negedge PCLK);
-    PRESETn = 1'b1;
-    repeat (2) @(negedge PCLK);
+    preset_n = 1'b0;
+    psel     = 1'b0;
+    penable  = 1'b0;
+    paddr    = 32'h0;
+    pwdata   = 32'h0;
+    pwrite   = 1'b0;
+    pstrb    = 4'h0;
+    pprot    = PPROT_NORMAL;
+    repeat (3) @(negedge pclk);
+    preset_n = 1'b1;
+    repeat (2) @(negedge pclk);
   endtask
 
-  task automatic apb_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] strb,
-    input logic        is_write,
-    input bit          expect_err
-  );
+  // Drive setup and access phases and check the APB response.
+  task automatic apb_access(input logic [31:0] addr,  // Transfer address.
+                            input logic [31:0] value,  // Write data or expected readback.
+                            input logic [3:0] strb,  // Enabled byte lanes.
+                            input logic is_write,  // Write control.
+                            /* Expected error indication. */ input bit expect_err);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     // SETUP phase
-    @(negedge PCLK);
-    PSEL    = 1'b1;
-    PENABLE = 1'b0;
-    PADDR   = addr;
-    PWDATA  = value;
-    PWRITE  = is_write;
-    PSTRB   = strb;
-    PPROT   = PPROT_NORMAL;
-    @(posedge PCLK);
+    @(negedge pclk);
+    psel    = 1'b1;
+    penable = 1'b0;
+    paddr   = addr;
+    pwdata  = value;
+    pwrite  = is_write;
+    pstrb   = strb;
+    pprot   = PPROT_NORMAL;
+    @(posedge pclk);
 
     // ACCESS phase
-    @(negedge PCLK);
-    PENABLE = 1'b1;
+    @(negedge pclk);
+    penable = 1'b1;
     cycles  = 0;
-    @(posedge PCLK);
+    @(posedge pclk);
     #1;
-    while (PREADY !== 1'b1 && cycles < 16) begin
-      @(posedge PCLK);
+    while (pready !== 1'b1 && cycles < 16) begin
+      @(posedge pclk);
       #1;
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "APB4 timeout at %h", addr);
-    if (PSLVERR !== expect_err)
-      $fatal(1, "APB4 PSLVERR mismatch at %h: got %b expected %b", addr, PSLVERR, expect_err);
-    if (!expect_err && !is_write && PRDATA !== value)
-      $fatal(1, "APB4 PRDATA mismatch at %h: got %h expected %h", addr, PRDATA, value);
+    if (pslverr !== expect_err) $fatal(1, "APB4 PSLVERR mismatch at %h: got %b expected %b", addr, pslverr, expect_err);
+    if (!expect_err && !is_write && prdata !== value)
+      $fatal(1, "APB4 PRDATA mismatch at %h: got %h expected %h", addr, prdata, value);
 
-    @(negedge PCLK);
-    PSEL    = 1'b0;
-    PENABLE = 1'b0;
+    @(negedge pclk);
+    psel    = 1'b0;
+    penable = 1'b0;
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     // Slave 0 & Slave 1 writes
     apb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);

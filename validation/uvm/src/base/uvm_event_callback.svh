@@ -37,13 +37,16 @@ typedef class uvm_event;
 //
 //------------------------------------------------------------------------------
 
-virtual class uvm_event_callback#(type T=uvm_object) extends uvm_object;
+// Use the event payload type for both pre-trigger and post-trigger callbacks.
+virtual class uvm_event_callback #(
+  type T = uvm_object
+) extends uvm_object;
 
   // Function: new
   //
   // Creates a new callback object.
 
-  function new (string name=""); 
+  function new(string name = "");
     super.new(name);
   endfunction
 
@@ -61,7 +64,8 @@ virtual class uvm_event_callback#(type T=uvm_object) extends uvm_object;
   // In the function, ~e~ is the <uvm_event#(T)> that is being triggered, and ~data~
   // is the optional data associated with the event trigger.
 
-  virtual function bit pre_trigger (uvm_event#(T) e, T data);
+  virtual function bit pre_trigger(uvm_event#(T) e,  // Event that invokes this callback.
+                                   T data);
     return 0;
   endfunction
 
@@ -76,15 +80,15 @@ virtual class uvm_event_callback#(type T=uvm_object) extends uvm_object;
   // In the function, ~e~ is the <uvm_event#(T)> that is being triggered, and ~data~
   // is the optional data associated with the event trigger.
 
-  virtual function void post_trigger (uvm_event#(T) e, T data);
+  virtual function void post_trigger(uvm_event#(T) e,  // Event that invokes this callback.
+                                     T data);
     return;
   endfunction
 
 
-  virtual function uvm_object create (string name=""); 
+  // Leave factory construction to concrete callback implementations.
+  virtual function uvm_object create(string name = "");
     return null;
   endfunction
 
 endclass
-
-

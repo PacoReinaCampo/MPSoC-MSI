@@ -38,10 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect AXI4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic ACLK
+  // Clock for AXI4 transfers.
+  input logic aclk
 );
-  logic        ARESETn;
+  // AXI4 bus controls with active-low reset.
+  logic        areset_n;
   logic        req_valid;
   logic        req_write;
   logic [31:0] req_addr;
@@ -52,42 +55,43 @@ interface peripheral_design_if (
   logic [31:0] rsp_rdata;
   logic        rsp_err;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
-    ARESETn     = 1'b0;
+    areset_n  = 1'b0;
     req_valid = 1'b0;
     req_write = 1'b0;
     req_addr  = 32'h0;
     req_wdata = 32'h0;
     req_strb  = 4'h0;
-    repeat (3) @(negedge ACLK);
-    ARESETn     = 1'b1;
-    repeat (2) @(negedge ACLK);
+    repeat (3) @(negedge aclk);
+    areset_n = 1'b1;
+    repeat (2) @(negedge aclk);
   endtask
 
-  task automatic host_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] strb,
-    input logic        is_write,
-    input bit          expect_err
-  );
+  // Issue a host command and check the returned data or status.
+  task automatic host_access(input logic [31:0] addr,  // Transfer address.
+                             input logic [31:0] value,  // Write data or expected readback.
+                             input logic [3:0] strb,  // Enabled byte lanes.
+                             input logic is_write,  // Write control.
+                             /* Expected error indication. */ input bit expect_err);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     bit done;
 
-    @(negedge ACLK);
-    while (req_ready !== 1'b1) @(negedge ACLK);
+    @(negedge aclk);
+    while (req_ready !== 1'b1) @(negedge aclk);
     req_valid = 1'b1;
     req_write = is_write;
     req_addr  = addr;
     req_wdata = value;
     req_strb  = strb;
-    @(posedge ACLK);
-    @(negedge ACLK);
+    @(posedge aclk);
+    @(negedge aclk);
     req_valid = 1'b0;
 
     done = 1'b0;
     for (cycles = 0; cycles < 32 && !done; cycles = cycles + 1) begin
-      @(posedge ACLK);
+      @(posedge aclk);
       #1;
       if (rsp_valid === 1'b1) begin
         done = 1'b1;
@@ -100,7 +104,9 @@ interface peripheral_design_if (
     if (!done) $fatal(1, "BFM AXI4 timeout at %h", addr);
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
     host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);

@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate TileLink transfers to a single slave.
 module peripheral_msi_slave_port_tl #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 32,
   parameter XLEN     = 32,
   parameter TL_SRCW  = 8,
@@ -47,24 +49,25 @@ module peripheral_msi_slave_port_tl #(
   parameter MASTERS  = 5,
   parameter SLAVES   = 5
 ) (
+  // TileLink bus controls with active-high reset.
   input rst,
   input clk,
 
   // Crossbar Master-facing Ports
-  input  [MASTERS-1:0][         2:0] mstpriority,
-  input  [MASTERS-1:0]               mst_a_req,
-  input  [MASTERS-1:0]               mst_a_valid,
+  input  [ MASTERS-1:0][        2:0] mst_priority,
+  input  [ MASTERS-1:0]              mst_a_req,
+  input  [ MASTERS-1:0]              mst_a_valid,
   output                             mst_a_ready,
-  input  [MASTERS-1:0][         2:0] mst_a_opcode,
-  input  [MASTERS-1:0][         2:0] mst_a_param,
-  input  [MASTERS-1:0][  TL_SZW-1:0] mst_a_size,
-  input  [MASTERS-1:0][ TL_SRCW-1:0] mst_a_source,
-  input  [MASTERS-1:0][    PLEN-1:0] mst_a_address,
-  input  [MASTERS-1:0][  XLEN/8-1:0] mst_a_mask,
-  input  [MASTERS-1:0][    XLEN-1:0] mst_a_data,
-  input  [MASTERS-1:0]               mst_a_corrupt,
+  input  [ MASTERS-1:0][        2:0] mst_a_opcode,
+  input  [ MASTERS-1:0][        2:0] mst_a_param,
+  input  [ MASTERS-1:0][ TL_SZW-1:0] mst_a_size,
+  input  [ MASTERS-1:0][TL_SRCW-1:0] mst_a_source,
+  input  [ MASTERS-1:0][   PLEN-1:0] mst_a_address,
+  input  [ MASTERS-1:0][ XLEN/8-1:0] mst_a_mask,
+  input  [ MASTERS-1:0][   XLEN-1:0] mst_a_data,
+  input  [ MASTERS-1:0]              mst_a_corrupt,
   output                             mst_d_valid,
-  input  [MASTERS-1:0]               mst_d_ready,
+  input  [ MASTERS-1:0]              mst_d_ready,
   output [         2:0]              mst_d_opcode,
   output [         1:0]              mst_d_param,
   output [  TL_SZW-1:0]              mst_d_size,
@@ -96,31 +99,24 @@ module peripheral_msi_slave_port_tl #(
   input  [    XLEN-1:0] slv_d_data,
   input                 slv_d_corrupt,
 
+  // Arbitration control exchanged with the slave ports.
   input      [MASTERS-1:0] can_switch,
   output reg [MASTERS-1:0] granted_master
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Width of a binary port index, including single-port configurations.
   localparam MASTER_BITS = MASTERS > 1 ? $clog2(MASTERS) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Selected priority and round-robin grant history.
   logic [            2:0]              requested_priority_lvl;
   logic [MASTERS    -1:0]              priority_masters;
   logic [MASTERS    -1:0]              pending_master;
   logic [            7:0][MASTERS-1:0] last_granted_masters;
   logic [MASTER_BITS-1:0]              granted_master_idx;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [MASTER_BITS-1:0] onehot2int(input logic [MASTERS-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [MASTER_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [MASTERS-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < MASTERS; i++) begin
       if (onehot[i]) begin
@@ -129,10 +125,10 @@ module peripheral_msi_slave_port_tl #(
     end
   endfunction
 
+  // Find the highest priority among requesting masters.
   function automatic logic [2:0] highest_requested_priority(
-    input logic [MASTERS-1:0]      req,
-    input logic [MASTERS-1:0][2:0] priorities
-  );
+    input logic [MASTERS-1:0] req,  // Requesting masters.
+    /* Per-master priorities. */ input logic [MASTERS-1:0][2:0] priorities);
     highest_requested_priority = 3'd0;
     for (int n = 0; n < MASTERS; n++) begin
       if (req[n] && priorities[n] > highest_requested_priority) begin
@@ -141,21 +137,22 @@ module peripheral_msi_slave_port_tl #(
     end
   endfunction
 
+  // Return the active requests at the selected priority.
   function automatic logic [MASTERS-1:0] requesters(
-    input logic [MASTERS-1:0]      req,
-    input logic [MASTERS-1:0][2:0] priorities,
-    input logic [        2:0]      priority_select
-  );
+    input logic [MASTERS-1:0] req,  // Requesting masters.
+    input logic [MASTERS-1:0][2:0] priorities,  // Per-master priorities.
+    /* Selected priority level. */ input logic [2:0] priority_select);
     for (int n = 0; n < MASTERS; n++) begin
-      requesters[n] = (priorities[n] == priority_select) & req[n];
+      requesters[n] = (priorities[n] == priority_select) & req[n];  // Consider only pending requests.
     end
   endfunction
 
+  // Search cyclically after the last winner at this priority.
   function automatic logic [MASTERS-1:0] nxt_master(
-    input logic [MASTERS-1:0] pending_masters,
-    input logic [MASTERS-1:0] last_master,
-    input logic [MASTERS-1:0] current_master
-  );
+    input logic [MASTERS-1:0] pending_masters,  // Eligible masters.
+    input logic [MASTERS-1:0] last_master,  // Last winner at this priority.
+    /* Current grant vector. */ input logic [MASTERS-1:0] current_master);
+    // Starting point and duplicated request vector for wraparound arbitration.
     int                   offset;
     logic [MASTERS*2-1:0] sr;
 
@@ -163,21 +160,18 @@ module peripheral_msi_slave_port_tl #(
     offset     = int'(onehot2int(last_master)) + 1;
     sr         = {pending_masters, pending_masters};
     for (int n = 0; n < MASTERS; n++) begin
-      if (sr[n + offset]) begin
+      if (sr[n+offset]) begin
         return (MASTERS'(1) << ((n + offset) % MASTERS));
       end
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  assign requested_priority_lvl = highest_requested_priority(mst_a_req, mst_priority);
+  assign priority_masters = requesters(mst_a_req, mst_priority, requested_priority_lvl);
+  assign pending_master = nxt_master(priority_masters, last_granted_masters[requested_priority_lvl], granted_master);
 
-  assign requested_priority_lvl = highest_requested_priority(mst_a_req, mstpriority);
-  assign priority_masters       = requesters(mst_a_req, mstpriority, requested_priority_lvl);
-  assign pending_master         = nxt_master(priority_masters, last_granted_masters[requested_priority_lvl], granted_master);
-
-  always_ff @(posedge clk or posedge rst) begin
+  // Update the selected master and arbitration history.
+  always_ff @(posedge clk or posedge rst) begin : p_arbitrate
     if (rst) begin
       granted_master     <= MASTERS'(1);
       granted_master_idx <= '0;

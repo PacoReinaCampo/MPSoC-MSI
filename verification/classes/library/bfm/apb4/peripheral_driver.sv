@@ -38,31 +38,37 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_driver;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) generator_to_driver,  // Driver request queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order and wait for each response.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
-      @(negedge vif.PCLK);
-      while (vif.req_ready !== 1'b1) @(negedge vif.PCLK);
+      @(negedge vif.pclk);
+      while (vif.req_ready !== 1'b1) @(negedge vif.pclk);
       vif.req_valid = 1'b1;
       vif.req_write = tr.is_write;
       vif.req_addr  = tr.addr;
       vif.req_wdata = tr.wdata;
       vif.req_strb  = tr.strb;
-      @(posedge vif.PCLK);
-      @(negedge vif.PCLK);
+      @(posedge vif.pclk);
+      @(negedge vif.pclk);
       vif.req_valid = 1'b0;
-      @(posedge vif.PCLK);
-      while (vif.rsp_valid !== 1'b1) @(posedge vif.PCLK);
+      @(posedge vif.pclk);
+      while (vif.rsp_valid !== 1'b1) @(posedge vif.pclk);
     end
   endtask
 endclass

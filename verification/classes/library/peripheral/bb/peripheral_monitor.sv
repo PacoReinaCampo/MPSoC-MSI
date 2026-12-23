@@ -38,21 +38,27 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_monitor;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Completed transfer queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample completed bus transactions and forward the observations.
   task run();
+    // Completed transaction forwarded to the scoreboard.
     peripheral_transaction obs;
     forever begin
       @(posedge vif.mclk);
       if (!vif.puc_rst && vif.per_en) begin
-        obs = new();
+        obs          = new();
         obs.addr     = vif.per_addr;
         obs.is_write = (|vif.per_we);
         obs.strb     = vif.per_we;

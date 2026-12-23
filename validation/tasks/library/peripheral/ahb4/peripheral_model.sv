@@ -40,83 +40,88 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Connect AHB4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic HCLK
+  // Clock for AHB4 transfers.
+  input logic hclk
 );
-  logic        HRESETn;
-  logic        HSEL;
-  logic [31:0] HADDR;
-  logic [31:0] HWDATA;
-  logic [31:0] HRDATA;
-  logic        HWRITE;
-  logic [ 2:0] HSIZE;
-  logic [ 2:0] HBURST;
-  logic [ 3:0] HPROT;
-  logic [ 1:0] HTRANS;
-  logic        HMASTLOCK;
-  logic        HREADY;
-  logic        HREADYOUT;
-  logic        HRESP;
+  // AHB4 bus controls with active-low reset.
+  logic        hreset_n;
+  logic        hsel;
+  logic [31:0] haddr;
+  logic [31:0] hwdata;
+  logic [31:0] hrdata;
+  logic        hwrite;
+  logic [ 2:0] hsize;
+  logic [ 2:0] hburst;
+  logic [ 3:0] hprot;
+  logic [ 1:0] htrans;
+  logic        hmastlock;
+  logic        hready;
+  logic        hreadyout;
+  logic        hresp;
 
-  assign HREADY = HREADYOUT;
+  assign hready = hreadyout;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
-    HRESETn   = 1'b0;
-    HSEL      = 1'b0;
-    HADDR     = 32'h0;
-    HWDATA    = 32'h0;
-    HWRITE    = 1'b0;
-    HSIZE     = HSIZE_WORD;
-    HBURST    = HBURST_SINGLE;
-    HPROT     = HPROT_DATA | HPROT_PRIVILEGED;
-    HTRANS    = HTRANS_IDLE;
-    HMASTLOCK = 1'b0;
-    repeat (3) @(negedge HCLK);
-    HRESETn   = 1'b1;
-    repeat (2) @(negedge HCLK);
+    hreset_n  = 1'b0;
+    hsel      = 1'b0;
+    haddr     = 32'h0;
+    hwdata    = 32'h0;
+    hwrite    = 1'b0;
+    hsize     = HSIZE_WORD;
+    hburst    = HBURST_SINGLE;
+    hprot     = HPROT_DATA | HPROT_PRIVILEGED;
+    htrans    = HTRANS_IDLE;
+    hmastlock = 1'b0;
+    repeat (3) @(negedge hclk);
+    hreset_n = 1'b1;
+    repeat (2) @(negedge hclk);
   endtask
 
-  task automatic ahb_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic        is_write,
-    input bit          expect_err
-  );
+  // Drive the address and data phases and check the AHB response.
+  task automatic ahb_access(input logic [31:0] addr,  // Transfer address.
+                            input logic [31:0] value,  // Write data or expected readback.
+                            input logic is_write,  // Write control.
+                            /* Expected error indication. */ input bit expect_err);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     // Address phase
-    @(negedge HCLK);
-    HSEL   = 1'b1;
-    HADDR  = addr;
-    HWRITE = is_write;
-    HSIZE  = HSIZE_WORD;
-    HBURST = HBURST_SINGLE;
-    HTRANS = HTRANS_NONSEQ;
-    @(posedge HCLK);
+    @(negedge hclk);
+    hsel   = 1'b1;
+    haddr  = addr;
+    hwrite = is_write;
+    hsize  = HSIZE_WORD;
+    hburst = HBURST_SINGLE;
+    htrans = HTRANS_NONSEQ;
+    @(posedge hclk);
     cycles = 0;
-    while (HREADYOUT !== 1'b1 && cycles < 16) begin
-      @(posedge HCLK);
+    while (hreadyout !== 1'b1 && cycles < 16) begin
+      @(posedge hclk);
       cycles = cycles + 1;
     end
     if (cycles >= 16) $fatal(1, "AHB4 addr timeout at %h", addr);
 
     // Data phase: sample HRESP/HRDATA on posedge before NBA update of IDLE cycle
-    @(negedge HCLK);
-    HSEL   = 1'b0;
-    HTRANS = HTRANS_IDLE;
-    HWDATA = value;
-    @(posedge HCLK);
+    @(negedge hclk);
+    hsel   = 1'b0;
+    htrans = HTRANS_IDLE;
+    hwdata = value;
+    @(posedge hclk);
     cycles = 0;
-    while (HREADYOUT !== 1'b1 && cycles < 16) begin
-      @(posedge HCLK);
+    while (hreadyout !== 1'b1 && cycles < 16) begin
+      @(posedge hclk);
       cycles = cycles + 1;
     end
-    if (HRESP !== expect_err)
-      $fatal(1, "AHB4 HRESP mismatch at %h: got %b expected %b", addr, HRESP, expect_err);
-    if (!expect_err && !is_write && HRDATA !== value)
-      $fatal(1, "AHB4 HRDATA mismatch at %h: got %h expected %h", addr, HRDATA, value);
+    if (hresp !== expect_err) $fatal(1, "AHB4 HRESP mismatch at %h: got %b expected %b", addr, hresp, expect_err);
+    if (!expect_err && !is_write && hrdata !== value)
+      $fatal(1, "AHB4 HRDATA mismatch at %h: got %h expected %h", addr, hrdata, value);
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     // Slave 0 accesses
     ahb_access(32'h0000_0004, 32'h1234_5678, 1'b1, 1'b0);

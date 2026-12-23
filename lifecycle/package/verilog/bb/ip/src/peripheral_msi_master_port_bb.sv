@@ -38,12 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Decode BB requests from one master and route the selected response.
 module peripheral_msi_master_port_bb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 14,
   parameter XLEN    = 16,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
+  // BB bus controls with active-high reset.
   input puc_rst,
   input mclk,
 
@@ -56,41 +59,35 @@ module peripheral_msi_master_port_bb #(
   output [  XLEN-1:0] mst_per_dout,
 
   // Crossbar Slave-facing Ports
-  input  [SLAVES-1:0][PLEN -1:0] slvADDRmask,
-  input  [SLAVES-1:0][PLEN -1:0] slvADDRbase,
-  output [       2:0]            slvpriority,
+  input  [SLAVES-1:0][PLEN -1:0] slv_addr_mask,
+  input  [SLAVES-1:0][PLEN -1:0] slv_addr_base,
+  output [       2:0]            slv_priority,
   output [SLAVES-1:0]            slv_per_en,
   output [  PLEN-1:0]            slv_per_addr,
   output [XLEN/8-1:0]            slv_per_we,
   output [  XLEN-1:0]            slv_per_din,
   input  [SLAVES-1:0][XLEN -1:0] slv_per_dout,
 
+  // Arbitration control exchanged with the slave ports.
   output              can_switch,
   input  [SLAVES-1:0] master_granted
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Width of a binary port index, including single-port configurations.
   localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Decode each slave window independently.
   logic [SLAVES     -1:0] addr_match;
   logic                   is_granted;
   logic [SLAVES_BITS-1:0] slave_sel;
   logic                   unused_clk;
 
-  genvar s;
+  // Elaboration indices for the replicated bus connections.
+  genvar slave_index;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [SLAVES_BITS-1:0] onehot2int(input logic [SLAVES-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [SLAVES_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [SLAVES-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < SLAVES; i++) begin
       if (onehot[i]) begin
@@ -99,24 +96,22 @@ module peripheral_msi_master_port_bb #(
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  assign unused_clk   = mclk ^ puc_rst;
+  assign unused_clk = mclk ^ puc_rst;
 
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_decode
-      assign addr_match[s] = ((mst_per_addr & slvADDRmask[s]) == (slvADDRbase[s] & slvADDRmask[s]));
-      assign slv_per_en[s] = mst_per_en & addr_match[s];
+    // Test the requested address against each configured target window.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_decode
+      assign addr_match[slave_index] = ((mst_per_addr & slv_addr_mask[slave_index]) ==
+                                        (slv_addr_base[slave_index] & slv_addr_mask[slave_index]));
+      assign slv_per_en[slave_index] = mst_per_en & addr_match[slave_index];
     end
   endgenerate
 
-  assign is_granted   = |(slv_per_en & master_granted);
-  assign slave_sel    = onehot2int(slv_per_en);
-  assign can_switch   = 1'b1;
+  assign is_granted = |(slv_per_en & master_granted);
+  assign slave_sel  = onehot2int(slv_per_en);
+  assign can_switch = 1'b1;
 
-  assign slvpriority  = mst_priority;
+  assign slv_priority = mst_priority;
   assign slv_per_addr = mst_per_addr;
   assign slv_per_we   = mst_per_we;
   assign slv_per_din  = mst_per_din;

@@ -38,32 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry request fields and observed data between UVM components.
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
-  rand bit          is_write;
-  rand logic [31:0] addr;
-  rand logic [31:0] wdata;
-  rand logic [ 3:0] strb;
-  logic      [31:0] rdata;
-  bit               err;
+  rand bit          is_write;  // Select write or read.
+  rand logic [31:0] addr;  // Transfer address.
+  rand logic [31:0] wdata;  // Write payload.
+  rand logic [ 3:0] strb;  // Enabled byte lanes.
+  logic      [31:0] rdata;  // Observed read data.
+  bit               err;  // Observed error status.
 
   `uvm_object_utils_begin(peripheral_uvm_sequence_item)
     `uvm_field_int(is_write, UVM_ALL_ON)
-    `uvm_field_int(addr,     UVM_ALL_ON)
-    `uvm_field_int(wdata,    UVM_ALL_ON)
-    `uvm_field_int(strb,     UVM_ALL_ON)
-    `uvm_field_int(rdata,    UVM_ALL_ON)
-    `uvm_field_int(err,      UVM_ALL_ON)
+    `uvm_field_int(addr, UVM_ALL_ON)
+    `uvm_field_int(wdata, UVM_ALL_ON)
+    `uvm_field_int(strb, UVM_ALL_ON)
+    `uvm_field_int(rdata, UVM_ALL_ON)
+    `uvm_field_int(err, UVM_ALL_ON)
   `uvm_object_utils_end
 
   constraint c_addr {
-    addr[31:10] == 22'h0; addr[1:0] == 2'b00;
+    addr[31:10] == 22'h0;
+    addr[1:0] == 2'b00;
   }
 
-  constraint c_strb {
-    strb == 4'b1111;
-  }
+  constraint c_strb {strb == 4'b1111;}
 
-  function new(string name = "peripheral_uvm_sequence_item");
+  // Register the object name with its base class.
+  function new(
+    /* Factory instance name. */ string name = "peripheral_uvm_sequence_item");
     super.new(name);
   endfunction
 endclass

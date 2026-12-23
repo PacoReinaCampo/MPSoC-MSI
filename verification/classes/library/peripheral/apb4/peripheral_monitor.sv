@@ -38,27 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_monitor;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Completed transfer queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample completed bus transactions and forward the observations.
   task run();
+    // Completed transaction forwarded to the scoreboard.
     peripheral_transaction obs;
     forever begin
-      @(posedge vif.PCLK);
-      if (vif.PRESETn && vif.PSEL && vif.PENABLE && vif.PREADY) begin
-        obs = new();
-        obs.addr     = vif.PADDR;
-        obs.is_write = vif.PWRITE;
-        obs.strb     = vif.PSTRB;
-        obs.wdata    = vif.PWDATA;
-        obs.rdata    = vif.PRDATA;
-        obs.err      = vif.PSLVERR;
+      @(posedge vif.pclk);
+      if (vif.preset_n && vif.psel && vif.penable && vif.pready) begin
+        obs          = new();
+        obs.addr     = vif.paddr;
+        obs.is_write = vif.pwrite;
+        obs.strb     = vif.pstrb;
+        obs.wdata    = vif.pwdata;
+        obs.rdata    = vif.prdata;
+        obs.err      = vif.pslverr;
         monitor_to_scoreboard.put(obs);
       end
     end

@@ -38,103 +38,106 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Decode AXI4 requests from one master and route the selected response.
 module peripheral_msi_master_port_axi4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 64,
   parameter XLEN     = 64,
   parameter ID_WIDTH = 4,
   parameter MASTERS  = 5,
   parameter SLAVES   = 5
 ) (
-  input ARESETn,
-  input ACLK,
+  // AXI4 bus controls with active-low reset.
+  input areset_n,
+  input aclk,
 
   // AXI4 Slave Interface (connects to AXI4 Master)
   input  [         2:0] mst_priority,
-  input  [ID_WIDTH-1:0] mst_AWID,
-  input  [    PLEN-1:0] mst_AWADDR,
-  input  [         7:0] mst_AWLEN,
-  input  [         2:0] mst_AWSIZE,
-  input  [         1:0] mst_AWBURST,
-  input                 mst_AWLOCK,
-  input  [         3:0] mst_AWCACHE,
-  input  [         2:0] mst_AWPROT,
-  input  [         3:0] mst_AWQOS,
-  input  [         3:0] mst_AWREGION,
-  input                 mst_AWVALID,
-  output                mst_AWREADY,
-  input  [  XLEN  -1:0] mst_WDATA,
-  input  [XLEN/8  -1:0] mst_WSTRB,
-  input                 mst_WLAST,
-  input                 mst_WVALID,
-  output                mst_WREADY,
-  output [ID_WIDTH-1:0] mst_BID,
-  output [         1:0] mst_BRESP,
-  output                mst_BVALID,
-  input                 mst_BREADY,
-  input  [ID_WIDTH-1:0] mst_ARID,
-  input  [    PLEN-1:0] mst_ARADDR,
-  input  [         7:0] mst_ARLEN,
-  input  [         2:0] mst_ARSIZE,
-  input  [         1:0] mst_ARBURST,
-  input                 mst_ARLOCK,
-  input  [         3:0] mst_ARCACHE,
-  input  [         2:0] mst_ARPROT,
-  input  [         3:0] mst_ARQOS,
-  input  [         3:0] mst_ARREGION,
-  input                 mst_ARVALID,
-  output                mst_ARREADY,
-  output [ID_WIDTH-1:0] mst_RID,
-  output [    XLEN-1:0] mst_RDATA,
-  output [         1:0] mst_RRESP,
-  output                mst_RLAST,
-  output                mst_RVALID,
-  input                 mst_RREADY,
+  input  [ID_WIDTH-1:0] mst_awid,
+  input  [    PLEN-1:0] mst_awaddr,
+  input  [         7:0] mst_awlen,
+  input  [         2:0] mst_awsize,
+  input  [         1:0] mst_awburst,
+  input                 mst_awlock,
+  input  [         3:0] mst_awcache,
+  input  [         2:0] mst_awprot,
+  input  [         3:0] mst_awqos,
+  input  [         3:0] mst_awregion,
+  input                 mst_awvalid,
+  output                mst_awready,
+  input  [  XLEN  -1:0] mst_wdata,
+  input  [XLEN/8  -1:0] mst_wstrb,
+  input                 mst_wlast,
+  input                 mst_wvalid,
+  output                mst_wready,
+  output [ID_WIDTH-1:0] mst_bid,
+  output [         1:0] mst_bresp,
+  output                mst_bvalid,
+  input                 mst_bready,
+  input  [ID_WIDTH-1:0] mst_arid,
+  input  [    PLEN-1:0] mst_araddr,
+  input  [         7:0] mst_arlen,
+  input  [         2:0] mst_arsize,
+  input  [         1:0] mst_arburst,
+  input                 mst_arlock,
+  input  [         3:0] mst_arcache,
+  input  [         2:0] mst_arprot,
+  input  [         3:0] mst_arqos,
+  input  [         3:0] mst_arregion,
+  input                 mst_arvalid,
+  output                mst_arready,
+  output [ID_WIDTH-1:0] mst_rid,
+  output [    XLEN-1:0] mst_rdata,
+  output [         1:0] mst_rresp,
+  output                mst_rlast,
+  output                mst_rvalid,
+  input                 mst_rready,
 
   // AXI4 Master Interfaces (connect to AXI4 Slave Ports)
-  input  [SLAVES-1:0][    PLEN-1:0] slvADDRmask,
-  input  [SLAVES-1:0][    PLEN-1:0] slvADDRbase,
-  output [       2:0]               slvpriority,
-  output [SLAVES-1:0]               slvAWREQ,
-  output [ID_WIDTH-1:0]             slvAWID,
-  output [    PLEN-1:0]             slvAWADDR,
-  output [         7:0]             slvAWLEN,
-  output [         2:0]             slvAWSIZE,
-  output [         1:0]             slvAWBURST,
-  output                            slvAWLOCK,
-  output [         3:0]             slvAWCACHE,
-  output [         2:0]             slvAWPROT,
-  output [         3:0]             slvAWQOS,
-  output [         3:0]             slvAWREGION,
-  output                            slvAWVALID,
-  input  [SLAVES-1:0]               slvAWREADY,
-  output [  XLEN  -1:0]             slvWDATA,
-  output [XLEN/8  -1:0]             slvWSTRB,
-  output                            slvWLAST,
-  output                            slvWVALID,
-  input  [SLAVES-1:0]               slvWREADY,
-  input  [SLAVES-1:0][ID_WIDTH-1:0] slvBID,
-  input  [SLAVES-1:0][         1:0] slvBRESP,
-  input  [SLAVES-1:0]               slvBVALID,
-  output                            slvBREADY,
-  output [SLAVES-1:0]               slvARREQ,
-  output [ID_WIDTH-1:0]             slvARID,
-  output [    PLEN-1:0]             slvARADDR,
-  output [         7:0]             slvARLEN,
-  output [         2:0]             slvARSIZE,
-  output [         1:0]             slvARBURST,
-  output                            slvARLOCK,
-  output [         3:0]             slvARCACHE,
-  output [         2:0]             slvARPROT,
-  output [         3:0]             slvARQOS,
-  output [         3:0]             slvARREGION,
-  output                            slvARVALID,
-  input  [SLAVES-1:0]               slvARREADY,
-  input  [SLAVES-1:0][ID_WIDTH-1:0] slvRID,
-  input  [SLAVES-1:0][    XLEN-1:0] slvRDATA,
-  input  [SLAVES-1:0][         1:0] slvRRESP,
-  input  [SLAVES-1:0]               slvRLAST,
-  input  [SLAVES-1:0]               slvRVALID,
-  output                            slvRREADY,
+  input  [  SLAVES-1:0][    PLEN-1:0] slv_addr_mask,
+  input  [  SLAVES-1:0][    PLEN-1:0] slv_addr_base,
+  output [         2:0]               slv_priority,
+  output [  SLAVES-1:0]               slv_awreq,
+  output [ID_WIDTH-1:0]               slv_awid,
+  output [    PLEN-1:0]               slv_awaddr,
+  output [         7:0]               slv_awlen,
+  output [         2:0]               slv_awsize,
+  output [         1:0]               slv_awburst,
+  output                              slv_awlock,
+  output [         3:0]               slv_awcache,
+  output [         2:0]               slv_awprot,
+  output [         3:0]               slv_awqos,
+  output [         3:0]               slv_awregion,
+  output                              slv_awvalid,
+  input  [  SLAVES-1:0]               slv_awready,
+  output [  XLEN  -1:0]               slv_wdata,
+  output [XLEN/8  -1:0]               slv_wstrb,
+  output                              slv_wlast,
+  output                              slv_wvalid,
+  input  [  SLAVES-1:0]               slv_wready,
+  input  [  SLAVES-1:0][ID_WIDTH-1:0] slv_bid,
+  input  [  SLAVES-1:0][         1:0] slv_bresp,
+  input  [  SLAVES-1:0]               slv_bvalid,
+  output                              slv_bready,
+  output [  SLAVES-1:0]               slv_arreq,
+  output [ID_WIDTH-1:0]               slv_arid,
+  output [    PLEN-1:0]               slv_araddr,
+  output [         7:0]               slv_arlen,
+  output [         2:0]               slv_arsize,
+  output [         1:0]               slv_arburst,
+  output                              slv_arlock,
+  output [         3:0]               slv_arcache,
+  output [         2:0]               slv_arprot,
+  output [         3:0]               slv_arqos,
+  output [         3:0]               slv_arregion,
+  output                              slv_arvalid,
+  input  [  SLAVES-1:0]               slv_arready,
+  input  [  SLAVES-1:0][ID_WIDTH-1:0] slv_rid,
+  input  [  SLAVES-1:0][    XLEN-1:0] slv_rdata,
+  input  [  SLAVES-1:0][         1:0] slv_rresp,
+  input  [  SLAVES-1:0]               slv_rlast,
+  input  [  SLAVES-1:0]               slv_rvalid,
+  output                              slv_rready,
 
   // Internal arbitration signals
   output              can_switch_wr,
@@ -143,28 +146,24 @@ module peripheral_msi_master_port_axi4 #(
   input  [SLAVES-1:0] master_granted_rd
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_axi4_pkg::*;
 
+  // Width of a binary port index, including single-port configurations.
   localparam SLAVES_BITS = SLAVES > 1 ? $clog2(SLAVES) : 1;
 
-  localparam [2:0] WR_IDLE  = 3'd0;
-  localparam [2:0] WR_DATA  = 3'd1;
-  localparam [2:0] WR_RESP  = 3'd2;
-  localparam [2:0] WR_ERR_W = 3'd3;
-  localparam [2:0] WR_ERR_B = 3'd4;
+  // Write channel state encodings.
+  localparam [2:0] STATE_WR_IDLE = 3'd0;
+  localparam [2:0] STATE_WR_DATA = 3'd1;
+  localparam [2:0] STATE_WR_RESP = 3'd2;
+  localparam [2:0] STATE_WR_ERR_W = 3'd3;
+  localparam [2:0] STATE_WR_ERR_B = 3'd4;
 
-  localparam [1:0] RD_IDLE  = 2'd0;
-  localparam [1:0] RD_DATA  = 2'd1;
-  localparam [1:0] RD_ERR_R = 2'd2;
+  // Read channel state encodings.
+  localparam [1:0] STATE_RD_IDLE = 2'd0;
+  localparam [1:0] STATE_RD_DATA = 2'd1;
+  localparam [1:0] STATE_RD_ERR_R = 2'd2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Write transaction progress and associated control.
   logic [            2:0] wr_state;
   logic [SLAVES     -1:0] wr_match;
   logic                   wr_any_match;
@@ -174,6 +173,7 @@ module peripheral_msi_master_port_axi4 #(
   logic                   wr_granted;
   logic [ID_WIDTH   -1:0] err_awid_q;
 
+  // Read transaction progress and associated control.
   logic [            1:0] rd_state;
   logic [SLAVES     -1:0] rd_match;
   logic                   rd_any_match;
@@ -184,13 +184,12 @@ module peripheral_msi_master_port_axi4 #(
   logic [ID_WIDTH   -1:0] err_arid_q;
   logic [            7:0] err_arlen_q;
 
-  genvar s;
+  // Elaboration indices for the replicated bus connections.
+  genvar slave_index;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [SLAVES_BITS-1:0] onehot2int(input logic [SLAVES-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [SLAVES_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [SLAVES-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < SLAVES; i++) begin
       if (onehot[i]) begin
@@ -199,14 +198,13 @@ module peripheral_msi_master_port_axi4 #(
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_decode
-      assign wr_match[s] = ((mst_AWADDR & slvADDRmask[s]) == (slvADDRbase[s] & slvADDRmask[s]));
-      assign rd_match[s] = ((mst_ARADDR & slvADDRmask[s]) == (slvADDRbase[s] & slvADDRmask[s]));
+    // Test the requested address against each configured target window.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_decode
+      assign wr_match[slave_index] = ((mst_awaddr & slv_addr_mask[slave_index]) ==
+                                      (slv_addr_base[slave_index] & slv_addr_mask[slave_index]));
+      assign rd_match[slave_index] = ((mst_araddr & slv_addr_mask[slave_index]) ==
+                                      (slv_addr_base[slave_index] & slv_addr_mask[slave_index]));
     end
   endgenerate
 
@@ -216,106 +214,108 @@ module peripheral_msi_master_port_axi4 #(
   assign rd_slv_dec   = onehot2int(rd_match);
 
   // Write channel request & state machine
-  assign slvAWREQ   = (wr_state == WR_IDLE) ? ({SLAVES{mst_AWVALID}} & wr_match) :
-                      (wr_state == WR_DATA || wr_state == WR_RESP) ? wr_req_q : '0;
-  assign wr_granted = |(slvAWREQ & master_granted_wr);
+  assign slv_awreq = (wr_state == STATE_WR_IDLE) ?
+    ({SLAVES{mst_awvalid}} & wr_match) : (wr_state == STATE_WR_DATA || wr_state == STATE_WR_RESP) ? wr_req_q : '0;
+  assign wr_granted = |(slv_awreq & master_granted_wr);
 
-  always_ff @(posedge ACLK or negedge ARESETn) begin
-    if (!ARESETn) begin
-      wr_state   <= WR_IDLE;
+  // Track a write through address, data and response phases.
+  always_ff @(posedge aclk or negedge areset_n) begin : p_write_channel
+    if (!areset_n) begin
+      wr_state   <= STATE_WR_IDLE;
       wr_slv_q   <= '0;
       wr_req_q   <= '0;
       err_awid_q <= '0;
     end else begin
       case (wr_state)
-        WR_IDLE: begin
-          if (mst_AWVALID) begin
+        STATE_WR_IDLE: begin
+          if (mst_awvalid) begin
             if (!wr_any_match) begin
-              err_awid_q <= mst_AWID;
-              wr_state   <= WR_ERR_W;
-            end else if (wr_granted && slvAWREADY[wr_slv_dec]) begin
+              err_awid_q <= mst_awid;
+              wr_state   <= STATE_WR_ERR_W;
+            end else if (wr_granted && slv_awready[wr_slv_dec]) begin
               wr_slv_q <= wr_slv_dec;
               wr_req_q <= wr_match;
-              wr_state <= WR_DATA;
+              wr_state <= STATE_WR_DATA;
             end
           end
         end
 
-        WR_DATA: begin
-          if (mst_WVALID && slvWREADY[wr_slv_q] && mst_WLAST) begin
-            wr_state <= WR_RESP;
+        STATE_WR_DATA: begin
+          if (mst_wvalid && slv_wready[wr_slv_q] && mst_wlast) begin
+            wr_state <= STATE_WR_RESP;
           end
         end
 
-        WR_RESP: begin
-          if (slvBVALID[wr_slv_q] && mst_BREADY) begin
+        STATE_WR_RESP: begin
+          if (slv_bvalid[wr_slv_q] && mst_bready) begin
             wr_req_q <= '0;
-            wr_state <= WR_IDLE;
+            wr_state <= STATE_WR_IDLE;
           end
         end
 
-        WR_ERR_W: begin
-          if (mst_WVALID && mst_WLAST) begin
-            wr_state <= WR_ERR_B;
+        STATE_WR_ERR_W: begin
+          if (mst_wvalid && mst_wlast) begin
+            wr_state <= STATE_WR_ERR_B;
           end
         end
 
-        WR_ERR_B: begin
-          if (mst_BREADY) begin
-            wr_state <= WR_IDLE;
+        STATE_WR_ERR_B: begin
+          if (mst_bready) begin
+            wr_state <= STATE_WR_IDLE;
           end
         end
 
         default: begin
-          wr_state <= WR_IDLE;
+          wr_state <= STATE_WR_IDLE;
         end
       endcase
     end
   end
 
-  assign can_switch_wr = (wr_state == WR_IDLE && !wr_granted) ||
-                         (wr_state == WR_RESP && slvBVALID[wr_slv_q] && mst_BREADY) ||
-                         (wr_state == WR_ERR_W || wr_state == WR_ERR_B);
+  assign can_switch_wr = (wr_state == STATE_WR_IDLE && !wr_granted) ||
+    (wr_state == STATE_WR_RESP && slv_bvalid[wr_slv_q] && mst_bready) ||
+    (wr_state == STATE_WR_ERR_W || wr_state == STATE_WR_ERR_B);
 
   // Read channel request & state machine
-  assign slvARREQ   = (rd_state == RD_IDLE) ? ({SLAVES{mst_ARVALID}} & rd_match) :
-                      (rd_state == RD_DATA) ? rd_req_q : '0;
-  assign rd_granted = |(slvARREQ & master_granted_rd);
+  assign slv_arreq = (rd_state == STATE_RD_IDLE) ?
+    ({SLAVES{mst_arvalid}} & rd_match) : (rd_state == STATE_RD_DATA) ? rd_req_q : '0;
+  assign rd_granted = |(slv_arreq & master_granted_rd);
 
-  always_ff @(posedge ACLK or negedge ARESETn) begin
-    if (!ARESETn) begin
-      rd_state    <= RD_IDLE;
+  // Track a read through address acceptance and data return.
+  always_ff @(posedge aclk or negedge areset_n) begin : p_read_channel
+    if (!areset_n) begin
+      rd_state    <= STATE_RD_IDLE;
       rd_slv_q    <= '0;
       rd_req_q    <= '0;
       err_arid_q  <= '0;
       err_arlen_q <= '0;
     end else begin
       case (rd_state)
-        RD_IDLE: begin
-          if (mst_ARVALID) begin
+        STATE_RD_IDLE: begin
+          if (mst_arvalid) begin
             if (!rd_any_match) begin
-              err_arid_q  <= mst_ARID;
-              err_arlen_q <= mst_ARLEN;
-              rd_state    <= RD_ERR_R;
-            end else if (rd_granted && slvARREADY[rd_slv_dec]) begin
+              err_arid_q  <= mst_arid;
+              err_arlen_q <= mst_arlen;
+              rd_state    <= STATE_RD_ERR_R;
+            end else if (rd_granted && slv_arready[rd_slv_dec]) begin
               rd_slv_q <= rd_slv_dec;
               rd_req_q <= rd_match;
-              rd_state <= RD_DATA;
+              rd_state <= STATE_RD_DATA;
             end
           end
         end
 
-        RD_DATA: begin
-          if (slvRVALID[rd_slv_q] && mst_RREADY && slvRLAST[rd_slv_q]) begin
+        STATE_RD_DATA: begin
+          if (slv_rvalid[rd_slv_q] && mst_rready && slv_rlast[rd_slv_q]) begin
             rd_req_q <= '0;
-            rd_state <= RD_IDLE;
+            rd_state <= STATE_RD_IDLE;
           end
         end
 
-        RD_ERR_R: begin
-          if (mst_RREADY) begin
+        STATE_RD_ERR_R: begin
+          if (mst_rready) begin
             if (err_arlen_q == 8'd0) begin
-              rd_state <= RD_IDLE;
+              rd_state <= STATE_RD_IDLE;
             end else begin
               err_arlen_q <= err_arlen_q - 8'd1;
             end
@@ -323,64 +323,63 @@ module peripheral_msi_master_port_axi4 #(
         end
 
         default: begin
-          rd_state <= RD_IDLE;
+          rd_state <= STATE_RD_IDLE;
         end
       endcase
     end
   end
 
-  assign can_switch_rd = (rd_state == RD_IDLE && !rd_granted) ||
-                         (rd_state == RD_DATA && slvRVALID[rd_slv_q] && mst_RREADY && slvRLAST[rd_slv_q]) ||
-                         (rd_state == RD_ERR_R);
+  assign can_switch_rd = (rd_state == STATE_RD_IDLE && !rd_granted) ||
+    (rd_state == STATE_RD_DATA && slv_rvalid[rd_slv_q] && mst_rready && slv_rlast[rd_slv_q]) ||
+    (rd_state == STATE_RD_ERR_R);
 
   // Outgoing signals to slave ports
-  assign slvpriority = mst_priority;
-  assign slvAWID     = mst_AWID;
-  assign slvAWADDR   = mst_AWADDR;
-  assign slvAWLEN    = mst_AWLEN;
-  assign slvAWSIZE   = mst_AWSIZE;
-  assign slvAWBURST  = mst_AWBURST;
-  assign slvAWLOCK   = mst_AWLOCK;
-  assign slvAWCACHE  = mst_AWCACHE;
-  assign slvAWPROT   = mst_AWPROT;
-  assign slvAWQOS    = mst_AWQOS;
-  assign slvAWREGION = mst_AWREGION;
-  assign slvAWVALID  = (wr_state == WR_IDLE) ? (mst_AWVALID & wr_any_match) : 1'b0;
+  assign slv_priority = mst_priority;
+  assign slv_awid     = mst_awid;
+  assign slv_awaddr   = mst_awaddr;
+  assign slv_awlen    = mst_awlen;
+  assign slv_awsize   = mst_awsize;
+  assign slv_awburst  = mst_awburst;
+  assign slv_awlock   = mst_awlock;
+  assign slv_awcache  = mst_awcache;
+  assign slv_awprot   = mst_awprot;
+  assign slv_awqos    = mst_awqos;
+  assign slv_awregion = mst_awregion;
+  assign slv_awvalid  = (wr_state == STATE_WR_IDLE) ? (mst_awvalid & wr_any_match) : 1'b0;
 
-  assign slvWDATA    = mst_WDATA;
-  assign slvWSTRB    = mst_WSTRB;
-  assign slvWLAST    = mst_WLAST;
-  assign slvWVALID   = (wr_state == WR_DATA) ? mst_WVALID : 1'b0;
-  assign slvBREADY   = (wr_state == WR_RESP) ? mst_BREADY : 1'b0;
+  assign slv_wdata  = mst_wdata;
+  assign slv_wstrb  = mst_wstrb;
+  assign slv_wlast  = mst_wlast;
+  assign slv_wvalid = (wr_state == STATE_WR_DATA) ? mst_wvalid : 1'b0;
+  assign slv_bready = (wr_state == STATE_WR_RESP) ? mst_bready : 1'b0;
 
-  assign slvARID     = mst_ARID;
-  assign slvARADDR   = mst_ARADDR;
-  assign slvARLEN    = mst_ARLEN;
-  assign slvARSIZE   = mst_ARSIZE;
-  assign slvARBURST  = mst_ARBURST;
-  assign slvARLOCK   = mst_ARLOCK;
-  assign slvARCACHE  = mst_ARCACHE;
-  assign slvARPROT   = mst_ARPROT;
-  assign slvARQOS    = mst_ARQOS;
-  assign slvARREGION = mst_ARREGION;
-  assign slvARVALID  = (rd_state == RD_IDLE) ? (mst_ARVALID & rd_any_match) : 1'b0;
-  assign slvRREADY   = (rd_state == RD_DATA) ? mst_RREADY : 1'b0;
+  assign slv_arid     = mst_arid;
+  assign slv_araddr   = mst_araddr;
+  assign slv_arlen    = mst_arlen;
+  assign slv_arsize   = mst_arsize;
+  assign slv_arburst  = mst_arburst;
+  assign slv_arlock   = mst_arlock;
+  assign slv_arcache  = mst_arcache;
+  assign slv_arprot   = mst_arprot;
+  assign slv_arqos    = mst_arqos;
+  assign slv_arregion = mst_arregion;
+  assign slv_arvalid  = (rd_state == STATE_RD_IDLE) ? (mst_arvalid & rd_any_match) : 1'b0;
+  assign slv_rready   = (rd_state == STATE_RD_DATA) ? mst_rready : 1'b0;
 
   // Incoming responses to master
-  assign mst_AWREADY = (wr_state == WR_IDLE) ? (!wr_any_match ? 1'b1 : (wr_granted & slvAWREADY[wr_slv_dec])) : 1'b0;
-  assign mst_WREADY  = (wr_state == WR_DATA) ? slvWREADY[wr_slv_q] :
-                       (wr_state == WR_ERR_W) ? 1'b1 : 1'b0;
-  assign mst_BID     = (wr_state == WR_ERR_B) ? err_awid_q : slvBID[wr_slv_q];
-  assign mst_BRESP   = (wr_state == WR_ERR_B) ? AXI_RESPONSE_DECODE_ERROR : slvBRESP[wr_slv_q];
-  assign mst_BVALID  = (wr_state == WR_RESP) ? slvBVALID[wr_slv_q] :
-                       (wr_state == WR_ERR_B) ? 1'b1 : 1'b0;
+  assign
+    mst_awready = (wr_state == STATE_WR_IDLE) ? (!wr_any_match ? 1'b1 : (wr_granted & slv_awready[wr_slv_dec])) : 1'b0;
+  assign mst_wready = (wr_state == STATE_WR_DATA) ? slv_wready[wr_slv_q] : (wr_state == STATE_WR_ERR_W) ? 1'b1 : 1'b0;
+  assign mst_bid = (wr_state == STATE_WR_ERR_B) ? err_awid_q : slv_bid[wr_slv_q];
+  assign mst_bresp = (wr_state == STATE_WR_ERR_B) ? AXI_RESPONSE_DECODE_ERROR : slv_bresp[wr_slv_q];
+  assign mst_bvalid = (wr_state == STATE_WR_RESP) ? slv_bvalid[wr_slv_q] : (wr_state == STATE_WR_ERR_B) ? 1'b1 : 1'b0;
 
-  assign mst_ARREADY = (rd_state == RD_IDLE) ? (!rd_any_match ? 1'b1 : (rd_granted & slvARREADY[rd_slv_dec])) : 1'b0;
-  assign mst_RID     = (rd_state == RD_ERR_R) ? err_arid_q : slvRID[rd_slv_q];
-  assign mst_RDATA   = (rd_state == RD_ERR_R) ? '0 : slvRDATA[rd_slv_q];
-  assign mst_RRESP   = (rd_state == RD_ERR_R) ? AXI_RESPONSE_DECODE_ERROR : slvRRESP[rd_slv_q];
-  assign mst_RLAST   = (rd_state == RD_ERR_R) ? (err_arlen_q == 8'd0) : slvRLAST[rd_slv_q];
-  assign mst_RVALID  = (rd_state == RD_DATA) ? slvRVALID[rd_slv_q] :
-                       (rd_state == RD_ERR_R) ? 1'b1 : 1'b0;
+  assign
+    mst_arready = (rd_state == STATE_RD_IDLE) ? (!rd_any_match ? 1'b1 : (rd_granted & slv_arready[rd_slv_dec])) : 1'b0;
+  assign mst_rid = (rd_state == STATE_RD_ERR_R) ? err_arid_q : slv_rid[rd_slv_q];
+  assign mst_rdata = (rd_state == STATE_RD_ERR_R) ? '0 : slv_rdata[rd_slv_q];
+  assign mst_rresp = (rd_state == STATE_RD_ERR_R) ? AXI_RESPONSE_DECODE_ERROR : slv_rresp[rd_slv_q];
+  assign mst_rlast = (rd_state == STATE_RD_ERR_R) ? (err_arlen_q == 8'd0) : slv_rlast[rd_slv_q];
+  assign mst_rvalid = (rd_state == STATE_RD_DATA) ? slv_rvalid[rd_slv_q] : (rd_state == STATE_RD_ERR_R) ? 1'b1 : 1'b0;
 
 endmodule

@@ -38,12 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the BB interconnect to the verification targets.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter        PLEN      = peripheral_bb_pkg::BB_ADDR_WIDTH,
   parameter        XLEN      = peripheral_bb_pkg::BB_DATA_WIDTH,
   parameter        MEM_DEPTH = 4,
   parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR
 ) (
+  // Peripheral address, data and write controls.
   output logic [  XLEN-1:0] per_dout,
   input  logic              mclk,
   input  logic [  PLEN-1:0] per_addr,
@@ -52,9 +55,11 @@ module peripheral_design #(
   input  logic [XLEN/8-1:0] per_we,
   input  logic              puc_rst
 );
+  // Number of initiator and target ports.
   localparam MASTERS = 2;
-  localparam SLAVES  = 2;
+  localparam SLAVES = 2;
 
+  // Priorities and signals for each master connected to the interconnect.
   logic [MASTERS-1:0][       2:0] mst_priority;
   logic [MASTERS-1:0][  PLEN-1:0] mst_per_addr;
   logic [MASTERS-1:0]             mst_per_en;
@@ -62,18 +67,20 @@ module peripheral_design #(
   logic [MASTERS-1:0][  XLEN-1:0] mst_per_din;
   logic [MASTERS-1:0][  XLEN-1:0] mst_per_dout;
 
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_mask;
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_addr_base;
-  logic [ SLAVES-1:0][  PLEN-1:0] slv_per_addr;
-  logic [ SLAVES-1:0]             slv_per_en;
-  logic [ SLAVES-1:0][XLEN/8-1:0] slv_per_we;
-  logic [ SLAVES-1:0][  XLEN-1:0] slv_per_din;
-  logic [ SLAVES-1:0][  XLEN-1:0] slv_per_dout;
+  // Slave decode windows and target-side connections.
+  logic [SLAVES-1:0][  PLEN-1:0] slv_addr_mask;
+  logic [SLAVES-1:0][  PLEN-1:0] slv_addr_base;
+  logic [SLAVES-1:0][  PLEN-1:0] slv_per_addr;
+  logic [SLAVES-1:0]             slv_per_en;
+  logic [SLAVES-1:0][XLEN/8-1:0] slv_per_we;
+  logic [SLAVES-1:0][  XLEN-1:0] slv_per_din;
+  logic [SLAVES-1:0][  XLEN-1:0] slv_per_dout;
 
-  logic                           m1_req_ready;
-  logic                           m1_rsp_valid;
-  logic [   XLEN-1:0]             m1_rsp_rdata;
-  logic                           unused_m1;
+  // Status of the auxiliary master.
+  logic            m1_req_ready;
+  logic            m1_rsp_valid;
+  logic [XLEN-1:0] m1_rsp_rdata;
+  logic            unused_m1;
 
   assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata);
 
@@ -86,6 +93,7 @@ module peripheral_design #(
 
   assign mst_priority[1] = 3'd1;
 
+  // Keep the auxiliary initiator connected but idle.
   peripheral_bfm_master_bb #(
     .PLEN(PLEN),
     .XLEN(XLEN)
@@ -96,7 +104,7 @@ module peripheral_design #(
     .req_write(1'b0),
     .req_addr ({PLEN{1'b0}}),
     .req_wdata({XLEN{1'b0}}),
-    .req_strb ({(XLEN/8){1'b0}}),
+    .req_strb ({(XLEN / 8) {1'b0}}),
     .req_ready(m1_req_ready),
     .rsp_valid(m1_rsp_valid),
     .rsp_rdata(m1_rsp_rdata),
@@ -113,6 +121,7 @@ module peripheral_design #(
   assign slv_addr_mask[1] = 14'h3FFC;
   assign slv_addr_base[1] = BASE_ADDR[14:1] + 14'd4;
 
+  // Route BB accesses between initiators and targets.
   peripheral_msi_interface_bb #(
     .PLEN   (PLEN),
     .XLEN   (XLEN),
@@ -136,6 +145,7 @@ module peripheral_design #(
     .slv_per_dout (slv_per_dout)
   );
 
+  // Service requests mapped to the first target.
   peripheral_bfm_slave_bb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
@@ -150,6 +160,7 @@ module peripheral_design #(
     .per_dout(slv_per_dout[0])
   );
 
+  // Service requests mapped to the second target.
   peripheral_bfm_slave_bb #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

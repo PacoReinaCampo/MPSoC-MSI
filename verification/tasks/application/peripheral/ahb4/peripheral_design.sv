@@ -38,98 +38,107 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the AHB4 interconnect to the verification targets.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic            HCLK,
-  input  logic            HRESETn,
+  // Clock for AHB4 transfers.
+  input logic hclk,
+  input logic hreset_n,
 
-  input  logic            HSEL,
-  input  logic [PLEN-1:0] HADDR,
-  input  logic [XLEN-1:0] HWDATA,
-  output logic [XLEN-1:0] HRDATA,
-  input  logic            HWRITE,
-  input  logic [     2:0] HSIZE,
-  input  logic [     2:0] HBURST,
-  input  logic [     3:0] HPROT,
-  input  logic [     1:0] HTRANS,
-  input  logic            HMASTLOCK,
-  input  logic            HREADY,
-  output logic            HREADYOUT,
-  output logic            HRESP
+  // AHB address, data and transfer handshakes.
+  input  logic            hsel,
+  input  logic [PLEN-1:0] haddr,
+  input  logic [XLEN-1:0] hwdata,
+  output logic [XLEN-1:0] hrdata,
+  input  logic            hwrite,
+  input  logic [     2:0] hsize,
+  input  logic [     2:0] hburst,
+  input  logic [     3:0] hprot,
+  input  logic [     1:0] htrans,
+  input  logic            hmastlock,
+  input  logic            hready,
+  output logic            hreadyout,
+  output logic            hresp
 );
   import peripheral_ahb4_pkg::*;
 
+  // Number of initiator and target ports.
   localparam MASTERS = 2;
-  localparam SLAVES  = 3;
+  localparam SLAVES = 3;
 
+  // Priorities and signals for each master connected to the interconnect.
   logic [MASTERS-1:0][     2:0] mst_priority;
-  logic [MASTERS-1:0]           mst_HSEL;
-  logic [MASTERS-1:0][PLEN-1:0] mst_HADDR;
-  logic [MASTERS-1:0][XLEN-1:0] mst_HWDATA;
-  logic [MASTERS-1:0][XLEN-1:0] mst_HRDATA;
-  logic [MASTERS-1:0]           mst_HWRITE;
-  logic [MASTERS-1:0][     2:0] mst_HSIZE;
-  logic [MASTERS-1:0][     2:0] mst_HBURST;
-  logic [MASTERS-1:0][     3:0] mst_HPROT;
-  logic [MASTERS-1:0][     1:0] mst_HTRANS;
-  logic [MASTERS-1:0]           mst_HMASTLOCK;
-  logic [MASTERS-1:0]           mst_HREADYOUT;
-  logic [MASTERS-1:0]           mst_HREADY;
-  logic [MASTERS-1:0]           mst_HRESP;
+  logic [MASTERS-1:0]           mst_hsel;
+  logic [MASTERS-1:0][PLEN-1:0] mst_haddr;
+  logic [MASTERS-1:0][XLEN-1:0] mst_hwdata;
+  logic [MASTERS-1:0][XLEN-1:0] mst_hrdata;
+  logic [MASTERS-1:0]           mst_hwrite;
+  logic [MASTERS-1:0][     2:0] mst_hsize;
+  logic [MASTERS-1:0][     2:0] mst_hburst;
+  logic [MASTERS-1:0][     3:0] mst_hprot;
+  logic [MASTERS-1:0][     1:0] mst_htrans;
+  logic [MASTERS-1:0]           mst_hmastlock;
+  logic [MASTERS-1:0]           mst_hreadyout;
+  logic [MASTERS-1:0]           mst_hready;
+  logic [MASTERS-1:0]           mst_hresp;
 
-  logic [ SLAVES-1:0][PLEN-1:0] slv_addr_mask;
-  logic [ SLAVES-1:0][PLEN-1:0] slv_addr_base;
-  logic [ SLAVES-1:0]           slv_HSEL;
-  logic [ SLAVES-1:0][PLEN-1:0] slv_HADDR;
-  logic [ SLAVES-1:0][XLEN-1:0] slv_HWDATA;
-  logic [ SLAVES-1:0][XLEN-1:0] slv_HRDATA;
-  logic [ SLAVES-1:0]           slv_HWRITE;
-  logic [ SLAVES-1:0][     2:0] slv_HSIZE;
-  logic [ SLAVES-1:0][     2:0] slv_HBURST;
-  logic [ SLAVES-1:0][     3:0] slv_HPROT;
-  logic [ SLAVES-1:0][     1:0] slv_HTRANS;
-  logic [ SLAVES-1:0]           slv_HMASTLOCK;
-  logic [ SLAVES-1:0]           slv_HREADYOUT;
-  logic [ SLAVES-1:0]           slv_HREADY;
-  logic [ SLAVES-1:0]           slv_HRESP;
+  // Slave decode windows and target-side connections.
+  logic [SLAVES-1:0][PLEN-1:0] slv_addr_mask;
+  logic [SLAVES-1:0][PLEN-1:0] slv_addr_base;
+  logic [SLAVES-1:0]           slv_hsel;
+  logic [SLAVES-1:0][PLEN-1:0] slv_haddr;
+  logic [SLAVES-1:0][XLEN-1:0] slv_hwdata;
+  logic [SLAVES-1:0][XLEN-1:0] slv_hrdata;
+  logic [SLAVES-1:0]           slv_hwrite;
+  logic [SLAVES-1:0][     2:0] slv_hsize;
+  logic [SLAVES-1:0][     2:0] slv_hburst;
+  logic [SLAVES-1:0][     3:0] slv_hprot;
+  logic [SLAVES-1:0][     1:0] slv_htrans;
+  logic [SLAVES-1:0]           slv_hmastlock;
+  logic [SLAVES-1:0]           slv_hreadyout;
+  logic [SLAVES-1:0]           slv_hready;
+  logic [SLAVES-1:0]           slv_hresp;
 
-  logic                         m1_req_ready;
-  logic                         m1_rsp_valid;
-  logic [   XLEN-1:0]           m1_rsp_rdata;
-  logic                         m1_rsp_err;
-  logic                         unused_m1;
+  // Status of the auxiliary master.
+  logic            m1_req_ready;
+  logic            m1_rsp_valid;
+  logic [XLEN-1:0] m1_rsp_rdata;
+  logic            m1_rsp_err;
+  logic            unused_m1;
 
   assign unused_m1 = m1_req_ready ^ m1_rsp_valid ^ (^m1_rsp_rdata) ^ m1_rsp_err;
 
   // Master 0: external verification port
   assign mst_priority[0]  = 3'd7;
-  assign mst_HSEL[0]      = HSEL;
-  assign mst_HADDR[0]     = HADDR;
-  assign mst_HWDATA[0]    = HWDATA;
-  assign mst_HWRITE[0]    = HWRITE;
-  assign mst_HSIZE[0]     = HSIZE;
-  assign mst_HBURST[0]    = HBURST;
-  assign mst_HPROT[0]     = HPROT;
-  assign mst_HTRANS[0]    = HTRANS;
-  assign mst_HMASTLOCK[0] = HMASTLOCK;
-  assign mst_HREADY[0]    = HREADY;
-  assign HRDATA           = mst_HRDATA[0];
-  assign HREADYOUT        = mst_HREADYOUT[0];
-  assign HRESP            = mst_HRESP[0];
+  assign mst_hsel[0]      = hsel;
+  assign mst_haddr[0]     = haddr;
+  assign mst_hwdata[0]    = hwdata;
+  assign mst_hwrite[0]    = hwrite;
+  assign mst_hsize[0]     = hsize;
+  assign mst_hburst[0]    = hburst;
+  assign mst_hprot[0]     = hprot;
+  assign mst_htrans[0]    = htrans;
+  assign mst_hmastlock[0] = hmastlock;
+  assign mst_hready[0]    = hready;
+  assign hrdata           = mst_hrdata[0];
+  assign hreadyout        = mst_hreadyout[0];
+  assign hresp            = mst_hresp[0];
 
   // Master 1: auxiliary RTL BFM master (idle)
-  assign mst_priority[1]  = 3'd1;
-  assign mst_HREADY[1]    = mst_HREADYOUT[1];
+  assign mst_priority[1] = 3'd1;
+  assign mst_hready[1]   = mst_hreadyout[1];
 
+  // Keep the auxiliary initiator connected but idle.
   peripheral_bfm_master_ahb4 #(
     .PLEN(PLEN),
     .XLEN(XLEN)
   ) u_mst1 (
-    .HRESETn  (HRESETn),
-    .HCLK     (HCLK),
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
     .req_valid(1'b0),
     .req_write(1'b0),
     .req_addr ({PLEN{1'b0}}),
@@ -139,18 +148,18 @@ module peripheral_design #(
     .rsp_valid(m1_rsp_valid),
     .rsp_rdata(m1_rsp_rdata),
     .rsp_err  (m1_rsp_err),
-    .HSEL     (mst_HSEL[1]),
-    .HADDR    (mst_HADDR[1]),
-    .HWDATA   (mst_HWDATA[1]),
-    .HRDATA   (mst_HRDATA[1]),
-    .HWRITE   (mst_HWRITE[1]),
-    .HSIZE    (mst_HSIZE[1]),
-    .HBURST   (mst_HBURST[1]),
-    .HPROT    (mst_HPROT[1]),
-    .HTRANS   (mst_HTRANS[1]),
-    .HMASTLOCK(mst_HMASTLOCK[1]),
-    .HREADY   (mst_HREADYOUT[1]),
-    .HRESP    (mst_HRESP[1])
+    .hsel     (mst_hsel[1]),
+    .haddr    (mst_haddr[1]),
+    .hwdata   (mst_hwdata[1]),
+    .hrdata   (mst_hrdata[1]),
+    .hwrite   (mst_hwrite[1]),
+    .hsize    (mst_hsize[1]),
+    .hburst   (mst_hburst[1]),
+    .hprot    (mst_hprot[1]),
+    .htrans   (mst_htrans[1]),
+    .hmastlock(mst_hmastlock[1]),
+    .hready   (mst_hreadyout[1]),
+    .hresp    (mst_hresp[1])
   );
 
   // Address map:
@@ -164,102 +173,106 @@ module peripheral_design #(
   assign slv_addr_base[2] = 32'h0000_0800;
   assign slv_addr_mask[2] = 32'hFFFF_FC00;
 
+  // Route AHB4 accesses between initiators and targets.
   peripheral_msi_interface_ahb4 #(
     .PLEN   (PLEN),
     .XLEN   (XLEN),
     .MASTERS(MASTERS),
     .SLAVES (SLAVES)
   ) u_msi_ahb4 (
-    .HRESETn      (HRESETn),
-    .HCLK         (HCLK),
+    .hreset_n     (hreset_n),
+    .hclk         (hclk),
     .mst_priority (mst_priority),
-    .mst_HSEL     (mst_HSEL),
-    .mst_HADDR    (mst_HADDR),
-    .mst_HWDATA   (mst_HWDATA),
-    .mst_HRDATA   (mst_HRDATA),
-    .mst_HWRITE   (mst_HWRITE),
-    .mst_HSIZE    (mst_HSIZE),
-    .mst_HBURST   (mst_HBURST),
-    .mst_HPROT    (mst_HPROT),
-    .mst_HTRANS   (mst_HTRANS),
-    .mst_HMASTLOCK(mst_HMASTLOCK),
-    .mst_HREADYOUT(mst_HREADYOUT),
-    .mst_HREADY   (mst_HREADY),
-    .mst_HRESP    (mst_HRESP),
+    .mst_hsel     (mst_hsel),
+    .mst_haddr    (mst_haddr),
+    .mst_hwdata   (mst_hwdata),
+    .mst_hrdata   (mst_hrdata),
+    .mst_hwrite   (mst_hwrite),
+    .mst_hsize    (mst_hsize),
+    .mst_hburst   (mst_hburst),
+    .mst_hprot    (mst_hprot),
+    .mst_htrans   (mst_htrans),
+    .mst_hmastlock(mst_hmastlock),
+    .mst_hreadyout(mst_hreadyout),
+    .mst_hready   (mst_hready),
+    .mst_hresp    (mst_hresp),
     .slv_addr_mask(slv_addr_mask),
     .slv_addr_base(slv_addr_base),
-    .slv_HSEL     (slv_HSEL),
-    .slv_HADDR    (slv_HADDR),
-    .slv_HWDATA   (slv_HWDATA),
-    .slv_HRDATA   (slv_HRDATA),
-    .slv_HWRITE   (slv_HWRITE),
-    .slv_HSIZE    (slv_HSIZE),
-    .slv_HBURST   (slv_HBURST),
-    .slv_HPROT    (slv_HPROT),
-    .slv_HTRANS   (slv_HTRANS),
-    .slv_HMASTLOCK(slv_HMASTLOCK),
-    .slv_HREADYOUT(slv_HREADYOUT),
-    .slv_HREADY   (slv_HREADY),
-    .slv_HRESP    (slv_HRESP)
+    .slv_hsel     (slv_hsel),
+    .slv_haddr    (slv_haddr),
+    .slv_hwdata   (slv_hwdata),
+    .slv_hrdata   (slv_hrdata),
+    .slv_hwrite   (slv_hwrite),
+    .slv_hsize    (slv_hsize),
+    .slv_hburst   (slv_hburst),
+    .slv_hprot    (slv_hprot),
+    .slv_htrans   (slv_htrans),
+    .slv_hmastlock(slv_hmastlock),
+    .slv_hreadyout(slv_hreadyout),
+    .slv_hready   (slv_hready),
+    .slv_hresp    (slv_hresp)
   );
 
+  // Service requests mapped to the first target.
   peripheral_bfm_slave_ahb4 #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
     .MEM_DEPTH(MEM_DEPTH)
   ) u_slv0 (
-    .HRESETn  (HRESETn),
-    .HCLK     (HCLK),
-    .HSEL     (slv_HSEL[0]),
-    .HADDR    (slv_HADDR[0]),
-    .HWDATA   (slv_HWDATA[0]),
-    .HRDATA   (slv_HRDATA[0]),
-    .HWRITE   (slv_HWRITE[0]),
-    .HSIZE    (slv_HSIZE[0]),
-    .HBURST   (slv_HBURST[0]),
-    .HPROT    (slv_HPROT[0]),
-    .HTRANS   (slv_HTRANS[0]),
-    .HMASTLOCK(slv_HMASTLOCK[0]),
-    .HREADY   (slv_HREADYOUT[0]),
-    .HREADYOUT(slv_HREADY[0]),
-    .HRESP    (slv_HRESP[0])
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
+    .hsel     (slv_hsel[0]),
+    .haddr    (slv_haddr[0]),
+    .hwdata   (slv_hwdata[0]),
+    .hrdata   (slv_hrdata[0]),
+    .hwrite   (slv_hwrite[0]),
+    .hsize    (slv_hsize[0]),
+    .hburst   (slv_hburst[0]),
+    .hprot    (slv_hprot[0]),
+    .htrans   (slv_htrans[0]),
+    .hmastlock(slv_hmastlock[0]),
+    .hready   (slv_hreadyout[0]),
+    .hreadyout(slv_hready[0]),
+    .hresp    (slv_hresp[0])
   );
 
+  // Service requests mapped to the second target.
   peripheral_bfm_slave_ahb4 #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
     .MEM_DEPTH(MEM_DEPTH)
   ) u_slv1 (
-    .HRESETn  (HRESETn),
-    .HCLK     (HCLK),
-    .HSEL     (slv_HSEL[1]),
-    .HADDR    (slv_HADDR[1]),
-    .HWDATA   (slv_HWDATA[1]),
-    .HRDATA   (slv_HRDATA[1]),
-    .HWRITE   (slv_HWRITE[1]),
-    .HSIZE    (slv_HSIZE[1]),
-    .HBURST   (slv_HBURST[1]),
-    .HPROT    (slv_HPROT[1]),
-    .HTRANS   (slv_HTRANS[1]),
-    .HMASTLOCK(slv_HMASTLOCK[1]),
-    .HREADY   (slv_HREADYOUT[1]),
-    .HREADYOUT(slv_HREADY[1]),
-    .HRESP    (slv_HRESP[1])
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
+    .hsel     (slv_hsel[1]),
+    .haddr    (slv_haddr[1]),
+    .hwdata   (slv_hwdata[1]),
+    .hrdata   (slv_hrdata[1]),
+    .hwrite   (slv_hwrite[1]),
+    .hsize    (slv_hsize[1]),
+    .hburst   (slv_hburst[1]),
+    .hprot    (slv_hprot[1]),
+    .htrans   (slv_htrans[1]),
+    .hmastlock(slv_hmastlock[1]),
+    .hready   (slv_hreadyout[1]),
+    .hreadyout(slv_hready[1]),
+    .hresp    (slv_hresp[1])
   );
 
   // Slave 2: default error responder
   logic slv2_err_q;
   logic unused_slv2;
-  assign unused_slv2 = (^slv_HADDR[2]) ^ (^slv_HWDATA[2]) ^ slv_HWRITE[2] ^
-                       (^slv_HSIZE[2]) ^ (^slv_HBURST[2]) ^ (^slv_HPROT[2]) ^ slv_HMASTLOCK[2];
-  always_ff @(posedge HCLK or negedge HRESETn) begin
-    if (!HRESETn) begin
+  assign unused_slv2 = (^slv_haddr[2]) ^ (^slv_hwdata[2]) ^ slv_hwrite[2] ^ (^slv_hsize[2]) ^ (^slv_hburst[2]) ^
+    (^slv_hprot[2]) ^ slv_hmastlock[2];
+  // Track the response to an unmapped address.
+  always_ff @(posedge hclk or negedge hreset_n) begin : p_decode_error
+    if (!hreset_n) begin
       slv2_err_q <= 1'b0;
-    end else if (slv_HREADYOUT[2]) begin
-      slv2_err_q <= slv_HSEL[2] && (slv_HTRANS[2] == HTRANS_NONSEQ || slv_HTRANS[2] == HTRANS_SEQ);
+    end else if (slv_hreadyout[2]) begin
+      slv2_err_q <= slv_hsel[2] && (slv_htrans[2] == HTRANS_NONSEQ || slv_htrans[2] == HTRANS_SEQ);
     end
   end
-  assign slv_HRDATA[2] = '0;
-  assign slv_HREADY[2] = 1'b1;
-  assign slv_HRESP[2]  = slv2_err_q ? HRESP_ERROR : HRESP_OKAY;
+  assign slv_hrdata[2] = '0;
+  assign slv_hready[2] = 1'b1;
+  assign slv_hresp[2]  = slv2_err_q ? HRESP_ERROR : HRESP_OKAY;
 endmodule

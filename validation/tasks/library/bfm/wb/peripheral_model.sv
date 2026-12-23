@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect Wishbone test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for Wishbone transfers.
   input logic wb_clk_i
 );
+  // Wishbone bus controls with active-high reset.
   logic        wb_rst_i;
   logic        req_valid;
   logic        req_write;
@@ -52,25 +55,26 @@ interface peripheral_design_if (
   logic [31:0] rsp_rdata;
   logic        rsp_err;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
-    wb_rst_i     = 1'b1;
+    wb_rst_i  = 1'b1;
     req_valid = 1'b0;
     req_write = 1'b0;
     req_addr  = 32'h0;
     req_wdata = 32'h0;
     req_strb  = 4'h0;
     repeat (3) @(negedge wb_clk_i);
-    wb_rst_i     = 1'b0;
+    wb_rst_i = 1'b0;
     repeat (2) @(negedge wb_clk_i);
   endtask
 
-  task automatic host_access(
-    input logic [31:0] addr,
-    input logic [31:0] value,
-    input logic [ 3:0] strb,
-    input logic        is_write,
-    input bit          expect_err
-  );
+  // Issue a host command and check the returned data or status.
+  task automatic host_access(input logic [31:0] addr,  // Transfer address.
+                             input logic [31:0] value,  // Write data or expected readback.
+                             input logic [3:0] strb,  // Enabled byte lanes.
+                             input logic is_write,  // Write control.
+                             /* Expected error indication. */ input bit expect_err);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     bit done;
 
@@ -100,7 +104,9 @@ interface peripheral_design_if (
     if (!done) $fatal(1, "BFM WB timeout at %h", addr);
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     host_access(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
     host_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);

@@ -38,54 +38,52 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate APB4 transfers to a single slave.
 module peripheral_msi_slave_port_apb4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 32,
   parameter XLEN    = 32,
   parameter MASTERS = 5,
   parameter SLAVES  = 5
 ) (
-  input PRESETn,
-  input PCLK,
+  // APB4 bus controls with active-low reset.
+  input preset_n,
+  input pclk,
 
   // APB Slave Interfaces (receive from APB Master Ports)
-  input  [MASTERS-1:0][       2:0] mstpriority,
-  input  [MASTERS-1:0]             mstPSEL,
-  input  [MASTERS-1:0]             mstPENABLE,
-  input  [MASTERS-1:0][  PLEN-1:0] mstPADDR,
-  input  [MASTERS-1:0][  XLEN-1:0] mstPWDATA,
-  output [   XLEN-1:0]             mstPRDATA,
-  input  [MASTERS-1:0]             mstPWRITE,
-  input  [MASTERS-1:0][XLEN/8-1:0] mstPSTRB,
-  input  [MASTERS-1:0][       2:0] mstPPROT,
-  output                           mstPREADY,
-  output                           mstPSLVERR,
+  input  [MASTERS-1:0][       2:0] mst_priority,
+  input  [MASTERS-1:0]             mst_psel,
+  input  [MASTERS-1:0]             mst_penable,
+  input  [MASTERS-1:0][  PLEN-1:0] mst_paddr,
+  input  [MASTERS-1:0][  XLEN-1:0] mst_pwdata,
+  output [   XLEN-1:0]             mst_prdata,
+  input  [MASTERS-1:0]             mst_pwrite,
+  input  [MASTERS-1:0][XLEN/8-1:0] mst_pstrb,
+  input  [MASTERS-1:0][       2:0] mst_pprot,
+  output                           mst_pready,
+  output                           mst_pslverr,
 
   // APB Master Interface (connects to APB Slave)
-  output              slv_PSEL,
-  output              slv_PENABLE,
-  output [  PLEN-1:0] slv_PADDR,
-  output [  XLEN-1:0] slv_PWDATA,
-  input  [  XLEN-1:0] slv_PRDATA,
-  output              slv_PWRITE,
-  output [XLEN/8-1:0] slv_PSTRB,
-  output [       2:0] slv_PPROT,
-  input               slv_PREADY,
-  input               slv_PSLVERR,
+  output              slv_psel,
+  output              slv_penable,
+  output [  PLEN-1:0] slv_paddr,
+  output [  XLEN-1:0] slv_pwdata,
+  input  [  XLEN-1:0] slv_prdata,
+  output              slv_pwrite,
+  output [XLEN/8-1:0] slv_pstrb,
+  output [       2:0] slv_pprot,
+  input               slv_pready,
+  input               slv_pslverr,
 
+  // Arbitration control exchanged with the slave ports.
   input      [MASTERS-1:0] can_switch,
   output reg [MASTERS-1:0] granted_master
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Width of a binary port index, including single-port configurations.
   localparam MASTER_BITS = MASTERS > 1 ? $clog2(MASTERS) : 1;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Selected priority and round-robin grant history.
   logic [            2:0]              requested_priority_lvl;
   logic [MASTERS    -1:0]              priority_masters;
   logic [MASTERS    -1:0]              pending_master;
@@ -94,11 +92,9 @@ module peripheral_msi_slave_port_apb4 #(
   logic [MASTER_BITS-1:0]              granted_master_idx;
   logic                                can_switch_master;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [MASTER_BITS-1:0] onehot2int(input logic [MASTERS-1:0] onehot);
+  // Encode the index of the highest asserted bit.
+  function automatic logic [MASTER_BITS-1:0] onehot2int(
+    /* One bit per port. */ input logic [MASTERS-1:0] onehot);
     onehot2int = '0;
     for (int i = 0; i < MASTERS; i++) begin
       if (onehot[i]) begin
@@ -107,10 +103,10 @@ module peripheral_msi_slave_port_apb4 #(
     end
   endfunction
 
+  // Find the highest priority among requesting masters.
   function automatic logic [2:0] highest_requested_priority(
-    input logic [MASTERS-1:0]      sel,
-    input logic [MASTERS-1:0][2:0] priorities
-  );
+    input logic [MASTERS-1:0] sel,  // Selected masters.
+    /* Per-master priorities. */ input logic [MASTERS-1:0][2:0] priorities);
     highest_requested_priority = 3'd0;
     for (int n = 0; n < MASTERS; n++) begin
       if (sel[n] && priorities[n] > highest_requested_priority) begin
@@ -119,21 +115,22 @@ module peripheral_msi_slave_port_apb4 #(
     end
   endfunction
 
+  // Return the active requests at the selected priority.
   function automatic logic [MASTERS-1:0] requesters(
-    input logic [MASTERS-1:0]      sel,
-    input logic [MASTERS-1:0][2:0] priorities,
-    input logic [        2:0]      priority_select
-  );
+    input logic [MASTERS-1:0] sel,  // Selected masters.
+    input logic [MASTERS-1:0][2:0] priorities,  // Per-master priorities.
+    /* Selected priority level. */ input logic [2:0] priority_select);
     for (int n = 0; n < MASTERS; n++) begin
-      requesters[n] = (priorities[n] == priority_select) & sel[n];
+      requesters[n] = (priorities[n] == priority_select) & sel[n];  // Consider only pending requests.
     end
   endfunction
 
+  // Search cyclically after the last winner at this priority.
   function automatic logic [MASTERS-1:0] nxt_master(
-    input logic [MASTERS-1:0] pending_masters,
-    input logic [MASTERS-1:0] last_master,
-    input logic [MASTERS-1:0] current_master
-  );
+    input logic [MASTERS-1:0] pending_masters,  // Eligible masters.
+    input logic [MASTERS-1:0] last_master,  // Last winner at this priority.
+    /* Current grant vector. */ input logic [MASTERS-1:0] current_master);
+    // Starting point and duplicated request vector for wraparound arbitration.
     int                   offset;
     logic [MASTERS*2-1:0] sr;
 
@@ -141,25 +138,22 @@ module peripheral_msi_slave_port_apb4 #(
     offset     = int'(onehot2int(last_master)) + 1;
     sr         = {pending_masters, pending_masters};
     for (int n = 0; n < MASTERS; n++) begin
-      if (sr[n + offset]) begin
+      if (sr[n+offset]) begin
         return (MASTERS'(1) << ((n + offset) % MASTERS));
       end
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  assign requested_priority_lvl = highest_requested_priority(mstPSEL, mstpriority);
-  assign priority_masters       = requesters(mstPSEL, mstpriority, requested_priority_lvl);
+  assign requested_priority_lvl = highest_requested_priority(mst_psel, mst_priority);
+  assign priority_masters       = requesters(mst_psel, mst_priority, requested_priority_lvl);
   assign last_granted_master    = last_granted_masters[requested_priority_lvl];
   assign pending_master         = nxt_master(priority_masters, last_granted_master, granted_master);
   assign can_switch_master      = can_switch[granted_master_idx];
 
-  always_ff @(posedge PCLK or negedge PRESETn) begin
-    if (!PRESETn) begin
-      granted_master <= MASTERS'(1);
+  // Update the selected master and arbitration history.
+  always_ff @(posedge pclk or negedge preset_n) begin : p_arbitrate
+    if (!preset_n) begin
+      granted_master     <= MASTERS'(1);
       granted_master_idx <= '0;
       for (int p = 0; p < 8; p++) begin
         last_granted_masters[p] <= MASTERS'(1);
@@ -171,16 +165,16 @@ module peripheral_msi_slave_port_apb4 #(
     end
   end
 
-  assign slv_PSEL    = mstPSEL[granted_master_idx];
-  assign slv_PENABLE = mstPENABLE[granted_master_idx];
-  assign slv_PADDR   = mstPADDR[granted_master_idx];
-  assign slv_PWDATA  = mstPWDATA[granted_master_idx];
-  assign slv_PWRITE  = mstPWRITE[granted_master_idx];
-  assign slv_PSTRB   = mstPSTRB[granted_master_idx];
-  assign slv_PPROT   = mstPPROT[granted_master_idx];
+  assign slv_psel    = mst_psel[granted_master_idx];
+  assign slv_penable = mst_penable[granted_master_idx];
+  assign slv_paddr   = mst_paddr[granted_master_idx];
+  assign slv_pwdata  = mst_pwdata[granted_master_idx];
+  assign slv_pwrite  = mst_pwrite[granted_master_idx];
+  assign slv_pstrb   = mst_pstrb[granted_master_idx];
+  assign slv_pprot   = mst_pprot[granted_master_idx];
 
-  assign mstPRDATA   = slv_PRDATA;
-  assign mstPREADY   = slv_PREADY;
-  assign mstPSLVERR  = slv_PSLVERR;
+  assign mst_prdata  = slv_prdata;
+  assign mst_pready  = slv_pready;
+  assign mst_pslverr = slv_pslverr;
 
 endmodule

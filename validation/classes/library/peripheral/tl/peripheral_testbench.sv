@@ -40,42 +40,51 @@
 
 `include "peripheral_model.sv"
 
-module peripheral_testbench;
+// Clock the TileLink design and run the class-based testbench.
+module peripheral_tb;
+  // Clock source for the TileLink test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Share the generated clock with the bus interface.
+  peripheral_design_if u_bus (clk);
 
-  peripheral_design dut (
-    .clk      (vif.clk),
-    .rst      (vif.rst),
-    .a_valid  (vif.a_valid),
-    .a_ready  (vif.a_ready),
-    .a_opcode (vif.a_opcode),
-    .a_param  (vif.a_param),
-    .a_size   (vif.a_size),
-    .a_source (vif.a_source),
-    .a_address(vif.a_address),
-    .a_mask   (vif.a_mask),
-    .a_data   (vif.a_data),
-    .a_corrupt(vif.a_corrupt),
-    .d_valid  (vif.d_valid),
-    .d_ready  (vif.d_ready),
-    .d_opcode (vif.d_opcode),
-    .d_param  (vif.d_param),
-    .d_size   (vif.d_size),
-    .d_source (vif.d_source),
-    .d_sink   (vif.d_sink),
-    .d_denied (vif.d_denied),
-    .d_data   (vif.d_data),
-    .d_corrupt(vif.d_corrupt)
+  // Connect the design pins to the verification interface.
+  peripheral_design u_dut (
+    .clk      (u_bus.clk),
+    .rst      (u_bus.rst),
+    .a_valid  (u_bus.a_valid),
+    .a_ready  (u_bus.a_ready),
+    .a_opcode (u_bus.a_opcode),
+    .a_param  (u_bus.a_param),
+    .a_size   (u_bus.a_size),
+    .a_source (u_bus.a_source),
+    .a_address(u_bus.a_address),
+    .a_mask   (u_bus.a_mask),
+    .a_data   (u_bus.a_data),
+    .a_corrupt(u_bus.a_corrupt),
+    .d_valid  (u_bus.d_valid),
+    .d_ready  (u_bus.d_ready),
+    .d_opcode (u_bus.d_opcode),
+    .d_param  (u_bus.d_param),
+    .d_size   (u_bus.d_size),
+    .d_source (u_bus.d_source),
+    .d_sink   (u_bus.d_sink),
+    .d_denied (u_bus.d_denied),
+    .d_data   (u_bus.d_data),
+    .d_corrupt(u_bus.d_corrupt)
   );
 
-  peripheral_test t1 (vif);
+  // Run class-based stimulus through the shared interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the testbench hierarchy for waveform inspection.
+  initial begin : p_dump_waveforms
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

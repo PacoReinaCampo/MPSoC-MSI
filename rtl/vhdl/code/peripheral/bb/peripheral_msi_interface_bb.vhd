@@ -40,42 +40,46 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_bb_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_bb_pkg.all;
+-- Route BB transfers between the configured masters and slaves.
 
 entity peripheral_msi_interface_bb is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN    : integer := 14;
     XLEN    : integer := 16;
     MASTERS : integer := 5;
     SLAVES  : integer := 5
-    );
+  );
   port (
     -- Common signals
-    puc_rst : in std_logic;
-    mclk    : in std_logic;
+    puc_rst : in    std_logic;
+    mclk    : in    std_logic;
 
     -- Master Ports; BackBone Bus initiators connect to these
-    mst_priority : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-    mst_per_addr : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-    mst_per_en   : in  std_logic_vector(MASTERS-1 downto 0);
-    mst_per_we   : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-    mst_per_din  : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-    mst_per_dout : out std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
+    mst_priority : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+    mst_per_addr : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+    mst_per_en   : in    std_logic_vector(MASTERS - 1 downto 0);
+    mst_per_we   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+    mst_per_din  : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+    mst_per_dout : out   std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
 
     -- Slave Ports; BackBone Bus targets connect to these
-    slv_addr_mask : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_addr_base : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_per_addr  : out std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-    slv_per_en    : out std_logic_vector(SLAVES-1 downto 0);
-    slv_per_we    : out std_logic_matrix(SLAVES-1 downto 0)(XLEN/8-1 downto 0);
-    slv_per_din   : out std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-    slv_per_dout  : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0)
-    );
-end peripheral_msi_interface_bb;
+    slv_addr_mask : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_addr_base : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_per_addr  : out   std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+    slv_per_en    : out   std_logic_vector(SLAVES - 1 downto 0);
+    slv_per_we    : out   std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN / 8 - 1 downto 0);
+    slv_per_din   : out   std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+    slv_per_dout  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0)
+  );
+end entity peripheral_msi_interface_bb;
+
+-- Connect the master and slave port arrays through the crossbar.
 
 architecture rtl of peripheral_msi_interface_bb is
 
@@ -85,161 +89,184 @@ architecture rtl of peripheral_msi_interface_bb is
 
   component peripheral_msi_master_port_bb
     generic (
+      -- Address and data widths for the attached bus interfaces.
       PLEN    : integer := 14;
       XLEN    : integer := 16;
       MASTERS : integer := 5;
       SLAVES  : integer := 5
-      );
+    );
     port (
-      puc_rst        : in  std_logic;
-      mclk           : in  std_logic;
-      mst_priority   : in  std_logic_vector(2 downto 0);
-      mst_per_addr   : in  std_logic_vector(PLEN-1 downto 0);
-      mst_per_en     : in  std_logic;
-      mst_per_we     : in  std_logic_vector(XLEN/8-1 downto 0);
-      mst_per_din    : in  std_logic_vector(XLEN-1 downto 0);
-      mst_per_dout   : out std_logic_vector(XLEN-1 downto 0);
-      slvADDRmask    : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-      slvADDRbase    : in  std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-      slvpriority    : out std_logic_vector(2 downto 0);
-      slv_per_en     : out std_logic_vector(SLAVES-1 downto 0);
-      slv_per_addr   : out std_logic_vector(PLEN-1 downto 0);
-      slv_per_we     : out std_logic_vector(XLEN/8-1 downto 0);
-      slv_per_din    : out std_logic_vector(XLEN-1 downto 0);
-      slv_per_dout   : in  std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-      can_switch     : out std_logic;
-      master_granted : in  std_logic_vector(SLAVES-1 downto 0)
-      );
-  end component;
+      -- BB clock, reset and transfer signals.
+      puc_rst        : in    std_logic;
+      mclk           : in    std_logic;
+      mst_priority   : in    std_logic_vector(2 downto 0);
+      mst_per_addr   : in    std_logic_vector(PLEN - 1 downto 0);
+      mst_per_en     : in    std_logic;
+      mst_per_we     : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+      mst_per_din    : in    std_logic_vector(XLEN - 1 downto 0);
+      mst_per_dout   : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_addr_mask  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+      slv_addr_base  : in    std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+      slv_priority   : out   std_logic_vector(2 downto 0);
+      slv_per_en     : out   std_logic_vector(SLAVES - 1 downto 0);
+      slv_per_addr   : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_per_we     : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+      slv_per_din    : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_per_dout   : in    std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+      can_switch     : out   std_logic;
+      master_granted : in    std_logic_vector(SLAVES - 1 downto 0)
+    );
+  end component peripheral_msi_master_port_bb;
 
   component peripheral_msi_slave_port_bb
     generic (
+      -- Address and data widths for the attached bus interfaces.
       PLEN    : integer := 14;
       XLEN    : integer := 16;
       MASTERS : integer := 5;
       SLAVES  : integer := 5
-      );
+    );
     port (
-      puc_rst        : in  std_logic;
-      mclk           : in  std_logic;
-      mstpriority    : in  std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-      mst_per_en     : in  std_logic_vector(MASTERS-1 downto 0);
-      mst_per_addr   : in  std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-      mst_per_we     : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-      mst_per_din    : in  std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-      mst_per_dout   : out std_logic_vector(XLEN-1 downto 0);
-      slv_per_en     : out std_logic;
-      slv_per_addr   : out std_logic_vector(PLEN-1 downto 0);
-      slv_per_we     : out std_logic_vector(XLEN/8-1 downto 0);
-      slv_per_din    : out std_logic_vector(XLEN-1 downto 0);
-      slv_per_dout   : in  std_logic_vector(XLEN-1 downto 0);
-      can_switch     : in  std_logic_vector(MASTERS-1 downto 0);
-      granted_master : out std_logic_vector(MASTERS-1 downto 0)
-      );
-  end component;
+      -- BB clock, reset and transfer signals.
+      puc_rst        : in    std_logic;
+      mclk           : in    std_logic;
+      mst_priority   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+      mst_per_en     : in    std_logic_vector(MASTERS - 1 downto 0);
+      mst_per_addr   : in    std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+      mst_per_we     : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+      mst_per_din    : in    std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+      mst_per_dout   : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_per_en     : out   std_logic;
+      slv_per_addr   : out   std_logic_vector(PLEN - 1 downto 0);
+      slv_per_we     : out   std_logic_vector(XLEN / 8 - 1 downto 0);
+      slv_per_din    : out   std_logic_vector(XLEN - 1 downto 0);
+      slv_per_dout   : in    std_logic_vector(XLEN - 1 downto 0);
+      can_switch     : in    std_logic_vector(MASTERS - 1 downto 0);
+      granted_master : out   std_logic_vector(MASTERS - 1 downto 0)
+    );
+  end component peripheral_msi_slave_port_bb;
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
-  signal frommstpriority   : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal frommst_en        : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
-  signal frommst_addr      : std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal frommst_we        : std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-  signal frommst_din       : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-  signal tomst_dout        : std_logic_3array(MASTERS-1 downto 0)(SLAVES-1 downto 0)(XLEN-1 downto 0);
-  signal frommst_canswitch : std_logic_vector(MASTERS-1 downto 0);
-  signal tomstgrant        : std_logic_matrix(MASTERS-1 downto 0)(SLAVES-1 downto 0);
+  -- Collect signals from the master ports.
+  signal from_mst_priority   : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal from_mst_en         : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
+  signal from_mst_addr       : std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal from_mst_we         : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal from_mst_din        : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+  signal to_mst_dout         : std_logic_3array_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+  signal from_mst_can_switch : std_logic_vector(MASTERS - 1 downto 0);
+  signal to_mst_grant        : std_logic_matrix_t(MASTERS - 1 downto 0)(SLAVES - 1 downto 0);
 
-  signal toslvpriority   : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(2 downto 0);
-  signal toslv_en        : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal toslv_addr      : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal toslv_we        : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-  signal toslv_din       : std_logic_3array(SLAVES-1 downto 0)(MASTERS-1 downto 0)(XLEN-1 downto 0);
-  signal fromslv_dout    : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-  signal toslv_canswitch : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
-  signal fromslvgrant    : std_logic_matrix(SLAVES-1 downto 0)(MASTERS-1 downto 0);
+  -- Route signals to the slave ports.
+  signal to_slv_priority   : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(2 downto 0);
+  signal to_slv_en         : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal to_slv_addr       : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal to_slv_we         : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal to_slv_din        : std_logic_3array_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+  signal from_slv_dout     : std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+  signal to_slv_can_switch : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
+  signal from_slv_grant    : std_logic_matrix_t(SLAVES - 1 downto 0)(MASTERS - 1 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  generating_0 : for m in 0 to MASTERS - 1 generate
-    master_port : peripheral_msi_master_port_bb
+  -- Provide a request path for every master.
+
+  gen_master_ports : for master_index in 0 to MASTERS - 1 generate
+    -- Decode one master request stream.
+    u_master_port : peripheral_msi_master_port_bb
       generic map (
         PLEN    => PLEN,
         XLEN    => XLEN,
         MASTERS => MASTERS,
         SLAVES  => SLAVES
-        )
+      )
       port map (
         puc_rst        => puc_rst,
         mclk           => mclk,
-        mst_priority   => mst_priority(m),
-        mst_per_addr   => mst_per_addr(m),
-        mst_per_en     => mst_per_en(m),
-        mst_per_we     => mst_per_we(m),
-        mst_per_din    => mst_per_din(m),
-        mst_per_dout   => mst_per_dout(m),
-        slvADDRmask    => slv_addr_mask,
-        slvADDRbase    => slv_addr_base,
-        slvpriority    => frommstpriority(m),
-        slv_per_en     => frommst_en(m),
-        slv_per_addr   => frommst_addr(m),
-        slv_per_we     => frommst_we(m),
-        slv_per_din    => frommst_din(m),
-        slv_per_dout   => tomst_dout(m),
-        can_switch     => frommst_canswitch(m),
-        master_granted => tomstgrant(m)
-        );
-  end generate;
+        mst_priority   => mst_priority(master_index),
+        mst_per_addr   => mst_per_addr(master_index),
+        mst_per_en     => mst_per_en(master_index),
+        mst_per_we     => mst_per_we(master_index),
+        mst_per_din    => mst_per_din(master_index),
+        mst_per_dout   => mst_per_dout(master_index),
+        slv_addr_mask  => slv_addr_mask,
+        slv_addr_base  => slv_addr_base,
+        slv_priority   => from_mst_priority(master_index),
+        slv_per_en     => from_mst_en(master_index),
+        slv_per_addr   => from_mst_addr(master_index),
+        slv_per_we     => from_mst_we(master_index),
+        slv_per_din    => from_mst_din(master_index),
+        slv_per_dout   => to_mst_dout(master_index),
+        can_switch     => from_mst_can_switch(master_index),
+        master_granted => to_mst_grant(master_index)
+      );
+
+  end generate gen_master_ports;
 
   -- Crossbar wire mangling: Master --> Slave
-  generating_1 : for s in 0 to SLAVES - 1 generate
-    generating_2 : for m in 0 to MASTERS - 1 generate
-      toslvpriority(s)(m)   <= frommstpriority(m);
-      toslv_en(s)(m)        <= frommst_en(m)(s);
-      toslv_addr(s)(m)      <= frommst_addr(m);
-      toslv_we(s)(m)        <= frommst_we(m);
-      toslv_din(s)(m)       <= frommst_din(m);
-      toslv_canswitch(s)(m) <= frommst_canswitch(m);
-    end generate;
-  end generate;
+
+  gen_slave_requests : for slave_index in 0 to SLAVES - 1 generate
+    -- Collect the request from each master for this target.
+
+    gen_request_sources : for master_index in 0 to MASTERS - 1 generate
+      to_slv_priority(slave_index)(master_index)   <= from_mst_priority(master_index);
+      to_slv_en(slave_index)(master_index)         <= from_mst_en(master_index)(slave_index);
+      to_slv_addr(slave_index)(master_index)       <= from_mst_addr(master_index);
+      to_slv_we(slave_index)(master_index)         <= from_mst_we(master_index);
+      to_slv_din(slave_index)(master_index)        <= from_mst_din(master_index);
+      to_slv_can_switch(slave_index)(master_index) <= from_mst_can_switch(master_index);
+    end generate gen_request_sources;
+
+  end generate gen_slave_requests;
 
   -- Crossbar wire mangling: Slave --> Master
-  generating_3 : for m in 0 to MASTERS - 1 generate
-    generating_4 : for s in 0 to SLAVES - 1 generate
-      tomstgrant(m)(s) <= fromslvgrant(s)(m);
-      tomst_dout(m)(s) <= fromslv_dout(s);
-    end generate;
-  end generate;
 
-  generating_5 : for s in 0 to SLAVES - 1 generate
-    slave_port : peripheral_msi_slave_port_bb
+  gen_master_responses : for master_index in 0 to MASTERS - 1 generate
+    -- Route each target response back to this master.
+
+    gen_response_sources : for slave_index in 0 to SLAVES - 1 generate
+      to_mst_grant(master_index)(slave_index) <= from_slv_grant(slave_index)(master_index);
+      to_mst_dout(master_index)(slave_index)  <= from_slv_dout(slave_index);
+    end generate gen_response_sources;
+
+  end generate gen_master_responses;
+
+  -- Provide an arbitration path for every slave.
+
+  gen_slave_ports : for slave_index in 0 to SLAVES - 1 generate
+    -- Arbitrate requests for one target.
+    u_slave_port : peripheral_msi_slave_port_bb
       generic map (
         PLEN    => PLEN,
         XLEN    => XLEN,
         MASTERS => MASTERS,
         SLAVES  => SLAVES
-        )
+      )
       port map (
         puc_rst        => puc_rst,
         mclk           => mclk,
-        mstpriority    => toslvpriority(s),
-        mst_per_en     => toslv_en(s),
-        mst_per_addr   => toslv_addr(s),
-        mst_per_we     => toslv_we(s),
-        mst_per_din    => toslv_din(s),
-        mst_per_dout   => fromslv_dout(s),
-        slv_per_en     => slv_per_en(s),
-        slv_per_addr   => slv_per_addr(s),
-        slv_per_we     => slv_per_we(s),
-        slv_per_din    => slv_per_din(s),
-        slv_per_dout   => slv_per_dout(s),
-        can_switch     => toslv_canswitch(s),
-        granted_master => fromslvgrant(s)
-        );
-  end generate;
+        mst_priority   => to_slv_priority(slave_index),
+        mst_per_en     => to_slv_en(slave_index),
+        mst_per_addr   => to_slv_addr(slave_index),
+        mst_per_we     => to_slv_we(slave_index),
+        mst_per_din    => to_slv_din(slave_index),
+        mst_per_dout   => from_slv_dout(slave_index),
+        slv_per_en     => slv_per_en(slave_index),
+        slv_per_addr   => slv_per_addr(slave_index),
+        slv_per_we     => slv_per_we(slave_index),
+        slv_per_din    => slv_per_din(slave_index),
+        slv_per_dout   => slv_per_dout(slave_index),
+        can_switch     => to_slv_can_switch(slave_index),
+        granted_master => from_slv_grant(slave_index)
+      );
 
-end rtl;
+  end generate gen_slave_ports;
+
+end architecture rtl;

@@ -39,36 +39,50 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_ahb4_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_ahb4_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Drive the AHB4 test sequence and compare the design with the reference model.
 
-architecture test of peripheral_types_testbench is
-  signal HCLK     : std_logic := '0';
-  signal HRESETn     : std_logic := '0';
-  signal req_valid : std_logic := '0';
-  signal req_write : std_logic := '0';
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
+
+-- Supply a common clock and stimulus to both implementations.
+
+architecture test of peripheral_types_tb is
+
+  -- Clock, reset and stimulus shared by both AHB4 instances.
+  signal hclk      : std_logic                     := '0';
+  signal hreset_n  : std_logic                     := '0';
+  signal req_valid : std_logic                     := '0';
+  signal req_write : std_logic                     := '0';
   signal req_addr  : std_logic_vector(31 downto 0) := (others => '0');
   signal req_wdata : std_logic_vector(31 downto 0) := (others => '0');
   signal req_strb  : std_logic_vector(3 downto 0)  := (others => '0');
 
-  signal req_ready_dut, req_ready_ref : std_logic;
-  signal rsp_valid_dut, rsp_valid_ref : std_logic;
-  signal rsp_rdata_dut, rsp_rdata_ref : std_logic_vector(31 downto 0);
-  signal rsp_err_dut,   rsp_err_ref   : std_logic;
-begin
-  HCLK <= not HCLK after 5 ns;
+  -- Observe the design and reference responses independently.
+  signal req_ready_dut : std_logic;
+  signal req_ready_ref : std_logic;
+  signal rsp_valid_dut : std_logic;
+  signal rsp_valid_ref : std_logic;
+  signal rsp_rdata_dut : std_logic_vector(31 downto 0);
+  signal rsp_rdata_ref : std_logic_vector(31 downto 0);
+  signal rsp_err_dut   : std_logic;
+  signal rsp_err_ref   : std_logic;
 
-  dut : entity work.peripheral_types_design
+begin
+
+  hclk <= not hclk after 5 ns;
+
+  -- Apply the stimulus to the design under test.
+  u_dut : entity work.peripheral_types_design
     port map (
-      HCLK     => HCLK,
-      HRESETn     => HRESETn,
+      hclk      => hclk,
+      hreset_n  => hreset_n,
       req_valid => req_valid,
       req_write => req_write,
       req_addr  => req_addr,
@@ -80,10 +94,11 @@ begin
       rsp_err   => rsp_err_dut
     );
 
-  model : entity work.peripheral_types_model
+  -- Compute the reference response from the same stimulus.
+  u_model : entity work.peripheral_types_model
     port map (
-      HCLK     => HCLK,
-      HRESETn     => HRESETn,
+      hclk      => hclk,
+      hreset_n  => hreset_n,
       req_valid => req_valid,
       req_write => req_write,
       req_addr  => req_addr,
@@ -95,63 +110,97 @@ begin
       rsp_err   => rsp_err_ref
     );
 
-  stimulus : process
+  -- Drive transactions and check responses against expected values on rising hclk edges.
+  p_stimulus : process
+
+    -- Initialize the bus controls and release reset.
+
     procedure reset_bus is
     begin
-      HRESETn     <= '0';
+
+      hreset_n  <= '0';
       req_valid <= '0';
       req_write <= '0';
       req_addr  <= (others => '0');
       req_wdata <= (others => '0');
       req_strb  <= (others => '0');
-      for c in 0 to 2 loop
-        wait until falling_edge(HCLK);
-      end loop;
-      HRESETn <= '1';
-      wait until falling_edge(HCLK);
-      wait until falling_edge(HCLK);
-    end procedure;
 
-    procedure host_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
-    ) is
-      variable cycles : integer := 0;
-    begin
-      wait until falling_edge(HCLK);
-      while req_ready_dut /= '1' loop
-        wait until falling_edge(HCLK);
+      for c in 0 to 2 loop
+
+        wait until falling_edge(hclk);
+
       end loop;
+
+      hreset_n <= '1';
+      wait until falling_edge(hclk);
+      wait until falling_edge(hclk);
+
+    end procedure reset_bus;
+
+    -- Issue a host request and check its response.
+
+    procedure host_access (
+      -- Identify the transfer and supply the values used for checking.
+      constant LABEL_S  : in string;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant STRB     : in std_logic_vector(3 downto 0);
+      constant IS_WRITE : in std_logic;
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
+    ) is
+
+      -- Count clock cycles while waiting for completion.
+      variable cycles : integer := 0;
+
+    begin
+
+      wait until falling_edge(hclk);
+
+      while req_ready_dut /= '1' loop
+
+        wait until falling_edge(hclk);
+
+      end loop;
+
       req_valid <= '1';
-      req_write <= is_write;
-      req_addr  <= addr;
-      req_wdata <= wdata;
-      req_strb  <= strb;
-      wait until rising_edge(HCLK);
-      wait until falling_edge(HCLK);
+      req_write <= IS_WRITE;
+      req_addr  <= ADDR;
+      req_wdata <= WDATA;
+      req_strb  <= STRB;
+      wait until rising_edge(hclk);
+      wait until falling_edge(hclk);
       req_valid <= '0';
 
-      wait until rising_edge(HCLK);
+      wait until rising_edge(hclk);
+
       while rsp_valid_dut /= '1' and cycles < 32 loop
-        wait until rising_edge(HCLK);
+
+        wait until rising_edge(hclk);
         cycles := cycles + 1;
+
       end loop;
-      assert rsp_valid_dut = '1' report "BFM AHB4 timeout" severity failure;
-      assert rsp_err_dut = exp_err and rsp_err_ref = exp_err
+
+      -- Require a valid response before the wait limit expires.
+      a_response_timeout : assert rsp_valid_dut = '1' report "BFM AHB4 timeout" severity failure;
+      -- Check the reported transfer status.
+      a_rsp_err_dut_match : assert rsp_err_dut = EXP_ERR and rsp_err_ref = EXP_ERR
         report "BFM err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert rsp_rdata_dut = exp_data and rsp_rdata_ref = exp_data
+
+      if IS_WRITE = '0' and EXP_ERR = '0' then
+        -- Verify the returned data against the expected value.
+        a_rsp_rdata_dut_match : assert rsp_rdata_dut = EXP_DATA and rsp_rdata_ref = EXP_DATA
           report "BFM read data mismatch" severity failure;
       end if;
-    end procedure;
+
+    end procedure host_access;
+
   begin
+
     reset_bus;
+
     for i in BUS_TEST_VECTOR'range loop
+
       if BUS_TEST_VECTOR(i).is_write then
         host_access("tx_wr", BUS_TEST_VECTOR(i).addr, BUS_TEST_VECTOR(i).wdata,
                     BUS_TEST_VECTOR(i).strb, '1', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
@@ -159,9 +208,13 @@ begin
         host_access("tx_rd", BUS_TEST_VECTOR(i).addr, x"00000000",
                     BUS_TEST_VECTOR(i).strb, '0', BUS_TEST_VECTOR(i).exp_data, BUS_TEST_VECTOR(i).exp_err);
       end if;
+
     end loop;
+
     report "MPSoC-MSI types BFM AHB4 PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

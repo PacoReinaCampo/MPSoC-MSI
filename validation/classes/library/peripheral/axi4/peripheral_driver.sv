@@ -38,62 +38,68 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_driver;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) generator_to_driver,  // Driver request queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order and wait for each response.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
       if (tr.is_write) begin
-        @(negedge vif.ACLK);
-        vif.AWID    = 4'h1;
-        vif.AWADDR  = tr.addr;
-        vif.AWLEN   = 8'd0;
-        vif.AWSIZE  = AXI_BURST_SIZE_WORD;
-        vif.AWBURST = AXI_BURST_TYPE_INCR;
-        vif.AWVALID = 1'b1;
-        @(posedge vif.ACLK);
-        while (vif.AWREADY !== 1'b1) @(posedge vif.ACLK);
-        @(negedge vif.ACLK);
-        vif.AWVALID = 1'b0;
-        vif.WDATA   = tr.wdata;
-        vif.WSTRB   = tr.strb;
-        vif.WLAST   = 1'b1;
-        vif.WVALID  = 1'b1;
-        @(posedge vif.ACLK);
-        while (vif.WREADY !== 1'b1) @(posedge vif.ACLK);
-        @(negedge vif.ACLK);
-        vif.WVALID  = 1'b0;
-        vif.WLAST   = 1'b0;
-        vif.BREADY  = 1'b1;
-        @(posedge vif.ACLK);
-        while (vif.BVALID !== 1'b1) @(posedge vif.ACLK);
-        @(negedge vif.ACLK);
-        vif.BREADY  = 1'b0;
+        @(negedge vif.aclk);
+        vif.awid    = 4'h1;
+        vif.awaddr  = tr.addr;
+        vif.awlen   = 8'd0;
+        vif.awsize  = AXI_BURST_SIZE_WORD;
+        vif.awburst = AXI_BURST_TYPE_INCR;
+        vif.awvalid = 1'b1;
+        @(posedge vif.aclk);
+        while (vif.awready !== 1'b1) @(posedge vif.aclk);
+        @(negedge vif.aclk);
+        vif.awvalid = 1'b0;
+        vif.wdata   = tr.wdata;
+        vif.wstrb   = tr.strb;
+        vif.wlast   = 1'b1;
+        vif.wvalid  = 1'b1;
+        @(posedge vif.aclk);
+        while (vif.wready !== 1'b1) @(posedge vif.aclk);
+        @(negedge vif.aclk);
+        vif.wvalid = 1'b0;
+        vif.wlast  = 1'b0;
+        vif.bready = 1'b1;
+        @(posedge vif.aclk);
+        while (vif.bvalid !== 1'b1) @(posedge vif.aclk);
+        @(negedge vif.aclk);
+        vif.bready = 1'b0;
       end else begin
-        @(negedge vif.ACLK);
-        vif.ARID    = 4'h2;
-        vif.ARADDR  = tr.addr;
-        vif.ARLEN   = 8'd0;
-        vif.ARSIZE  = AXI_BURST_SIZE_WORD;
-        vif.ARBURST = AXI_BURST_TYPE_INCR;
-        vif.ARVALID = 1'b1;
-        @(posedge vif.ACLK);
-        while (vif.ARREADY !== 1'b1) @(posedge vif.ACLK);
-        @(negedge vif.ACLK);
-        vif.ARVALID = 1'b0;
-        vif.RREADY  = 1'b1;
-        @(posedge vif.ACLK);
-        while (vif.RVALID !== 1'b1) @(posedge vif.ACLK);
-        @(negedge vif.ACLK);
-        vif.RREADY  = 1'b0;
+        @(negedge vif.aclk);
+        vif.arid    = 4'h2;
+        vif.araddr  = tr.addr;
+        vif.arlen   = 8'd0;
+        vif.arsize  = AXI_BURST_SIZE_WORD;
+        vif.arburst = AXI_BURST_TYPE_INCR;
+        vif.arvalid = 1'b1;
+        @(posedge vif.aclk);
+        while (vif.arready !== 1'b1) @(posedge vif.aclk);
+        @(negedge vif.aclk);
+        vif.arvalid = 1'b0;
+        vif.rready  = 1'b1;
+        @(posedge vif.aclk);
+        while (vif.rvalid !== 1'b1) @(posedge vif.aclk);
+        @(negedge vif.aclk);
+        vif.rready = 1'b0;
       end
     end
   endtask

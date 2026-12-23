@@ -40,9 +40,12 @@
 
 import peripheral_bb_pkg::*;
 
+// Connect BB test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for BB transfers.
   input logic mclk
 );
+  // BB bus controls with active-high reset.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic                     per_en;

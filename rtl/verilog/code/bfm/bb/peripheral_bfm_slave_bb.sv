@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Service BB transactions using local storage.
 module peripheral_bfm_slave_bb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 14,
   parameter XLEN      = 16,
   parameter MEM_DEPTH = 256
@@ -55,43 +57,36 @@ module peripheral_bfm_slave_bb #(
   output logic [  XLEN  -1:0] per_dout
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Address geometry of the word array.
   localparam BYTES_PER_WORD = XLEN / 8;
-  localparam IDX_BITS       = $clog2(MEM_DEPTH);
+  localparam IDX_BITS = $clog2(MEM_DEPTH);  // Bits per word index.
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [XLEN    -1:0] mem [0:MEM_DEPTH-1];
+  // Storage indexed by the decoded word address.
+  logic [XLEN    -1:0] mem         [0:MEM_DEPTH-1];
   logic [IDX_BITS-1:0] addr_idx;
   logic                unused_addr;
 
-  genvar i;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Elaboration indices for the replicated bus connections.
+  genvar word_index;
 
   // BackBone Bus per_addr is a 14-bit word address (logical byte address = {per_addr, 1'b0})
   assign unused_addr = ^per_addr;
   assign addr_idx    = per_addr[IDX_BITS-1:0];
 
   // BackBone Bus OR-bus combinational read: drives 0 when unselected or during write
-  assign per_dout    = (per_en && !(|per_we)) ? mem[addr_idx] : '0;
+  assign per_dout = (per_en && !(|per_we)) ? mem[addr_idx] : '0;
 
   generate
-    for (i = 0; i < MEM_DEPTH; i = i + 1) begin : gen_mem
-      always_ff @(posedge mclk or posedge puc_rst) begin
+    // Implement a separately clocked write path for each word.
+    for (word_index = 0; word_index < MEM_DEPTH; word_index = word_index + 1) begin : gen_mem
+      // Commit writes to the selected storage location.
+      always_ff @(posedge mclk or posedge puc_rst) begin : p_write_memory
         if (puc_rst) begin
-          mem[i] <= '0;
-        end else if (per_en && (addr_idx == IDX_BITS'(i))) begin
+          mem[word_index] <= '0;
+        end else if (per_en && (addr_idx == IDX_BITS'(word_index))) begin
           for (int b = 0; b < BYTES_PER_WORD; b++) begin
             if (per_we[b]) begin
-              mem[i][b*8 +: 8] <= per_din[b*8 +: 8];
+              mem[word_index][b*8+:8] <= per_din[b*8+:8];
             end
           end
         end

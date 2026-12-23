@@ -38,51 +38,58 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect AXI4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic ACLK
+  // Clock for AXI4 transfers.
+  input logic aclk
 );
-  logic        ARESETn;
-  logic [ 3:0] AWID;
-  logic [31:0] AWADDR;
-  logic [ 7:0] AWLEN;
-  logic [ 2:0] AWSIZE;
-  logic [ 1:0] AWBURST;
-  logic        AWLOCK;
-  logic [ 3:0] AWCACHE;
-  logic [ 2:0] AWPROT;
-  logic [ 3:0] AWQOS;
-  logic [ 3:0] AWREGION;
-  logic        AWVALID;
-  logic        AWREADY;
+  // AXI4 bus controls with active-low reset.
+  logic        areset_n;
+  logic [ 3:0] awid;
+  logic [31:0] awaddr;
+  logic [ 7:0] awlen;
+  logic [ 2:0] awsize;
+  logic [ 1:0] awburst;
+  logic        awlock;
+  logic [ 3:0] awcache;
+  logic [ 2:0] awprot;
+  logic [ 3:0] awqos;
+  logic [ 3:0] awregion;
+  logic        awvalid;
+  logic        awready;
 
-  logic [31:0] WDATA;
-  logic [ 3:0] WSTRB;
-  logic        WLAST;
-  logic        WVALID;
-  logic        WREADY;
+  // Write data and byte lane strobes.
+  logic [31:0] wdata;
+  logic [ 3:0] wstrb;
+  logic        wlast;
+  logic        wvalid;
+  logic        wready;
 
-  logic [ 3:0] BID;
-  logic [ 1:0] BRESP;
-  logic        BVALID;
-  logic        BREADY;
+  // Write response from the target.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
 
-  logic [ 3:0] ARID;
-  logic [31:0] ARADDR;
-  logic [ 7:0] ARLEN;
-  logic [ 2:0] ARSIZE;
-  logic [ 1:0] ARBURST;
-  logic        ARLOCK;
-  logic [ 3:0] ARCACHE;
-  logic [ 2:0] ARPROT;
-  logic [ 3:0] ARQOS;
-  logic [ 3:0] ARREGION;
-  logic        ARVALID;
-  logic        ARREADY;
+  // AXI read address and burst attributes.
+  logic [ 3:0] arid;
+  logic [31:0] araddr;
+  logic [ 7:0] arlen;
+  logic [ 2:0] arsize;
+  logic [ 1:0] arburst;
+  logic        arlock;
+  logic [ 3:0] arcache;
+  logic [ 2:0] arprot;
+  logic [ 3:0] arqos;
+  logic [ 3:0] arregion;
+  logic        arvalid;
+  logic        arready;
 
-  logic [ 3:0] RID;
-  logic [31:0] RDATA;
-  logic [ 1:0] RRESP;
-  logic        RLAST;
-  logic        RVALID;
-  logic        RREADY;
+  // Read response and returned data.
+  logic [ 3:0] rid;
+  logic [31:0] rdata;
+  logic [ 1:0] rresp;
+  logic        rlast;
+  logic        rvalid;
+  logic        rready;
 endinterface

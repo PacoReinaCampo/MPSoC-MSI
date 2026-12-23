@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the TileLink bus functional models to the host test interface.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter TL_SRCW   = 8,
@@ -46,9 +48,11 @@ module peripheral_design #(
   parameter TL_SZW    = 3,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic              clk,
-  input  logic              rst,
+  // Clock for TileLink transfers.
+  input logic clk,
+  input logic rst,
 
+  // Host command and response handshakes.
   input  logic              req_valid,
   input  logic              req_write,
   input  logic [  PLEN-1:0] req_addr,
@@ -61,18 +65,20 @@ module peripheral_design #(
 );
   import peripheral_tl_pkg::*;
 
-  logic                a_valid;
-  logic                a_ready_slv;
-  logic                a_ready;
-  logic [         2:0] a_opcode;
-  logic [         2:0] a_param;
-  logic [  TL_SZW-1:0] a_size;
-  logic [ TL_SRCW-1:0] a_source;
-  logic [    PLEN-1:0] a_address;
-  logic [  XLEN/8-1:0] a_mask;
-  logic [    XLEN-1:0] a_data;
-  logic                a_corrupt;
+  // TileLink request channel.
+  logic               a_valid;
+  logic               a_ready_slv;
+  logic               a_ready;
+  logic [        2:0] a_opcode;
+  logic [        2:0] a_param;
+  logic [ TL_SZW-1:0] a_size;
+  logic [TL_SRCW-1:0] a_source;
+  logic [   PLEN-1:0] a_address;
+  logic [ XLEN/8-1:0] a_mask;
+  logic [   XLEN-1:0] a_data;
+  logic               a_corrupt;
 
+  // TileLink response channel.
   logic                d_valid_slv;
   logic                d_valid;
   logic                d_ready;
@@ -93,11 +99,12 @@ module peripheral_design #(
   logic                d_corrupt_slv;
   logic                d_corrupt;
 
-  logic                addr_oob;
-  logic                oob_valid_q;
-  logic [         2:0] oob_opcode_q;
-  logic [  TL_SZW-1:0] oob_size_q;
-  logic [ TL_SRCW-1:0] oob_source_q;
+  // Address checks for requests outside the implemented memory.
+  logic               addr_oob;
+  logic               oob_valid_q;
+  logic [        2:0] oob_opcode_q;
+  logic [ TL_SZW-1:0] oob_size_q;
+  logic [TL_SRCW-1:0] oob_source_q;
 
   assign addr_oob  = (a_address[PLEN-1:10] != '0);
   assign a_ready   = addr_oob ? !oob_valid_q : a_ready_slv;
@@ -111,10 +118,11 @@ module peripheral_design #(
   assign d_data    = oob_valid_q ? '0 : d_data_slv;
   assign d_corrupt = oob_valid_q ? 1'b0 : d_corrupt_slv;
 
-  always_ff @(posedge clk or posedge rst) begin
+  // Track the response to an unmapped address.
+  always_ff @(posedge clk or posedge rst) begin : p_decode_error
     if (rst) begin
       oob_valid_q  <= 1'b0;
-      oob_opcode_q <= TL_D_ACCESSACK;
+      oob_opcode_q <= OPCODE_TL_D_ACCESS_ACK;
       oob_size_q   <= '0;
       oob_source_q <= '0;
     end else begin
@@ -123,13 +131,14 @@ module peripheral_design #(
       end
       if (a_valid && addr_oob && !oob_valid_q) begin
         oob_valid_q  <= 1'b1;
-        oob_opcode_q <= (a_opcode == TL_A_GET) ? TL_D_ACCESSACKDATA : TL_D_ACCESSACK;
+        oob_opcode_q <= (a_opcode == OPCODE_TL_A_GET) ? OPCODE_TL_D_ACCESS_ACK_DATA : OPCODE_TL_D_ACCESS_ACK;
         oob_size_q   <= a_size;
         oob_source_q <= a_source;
       end
     end
   end
 
+  // Translate host commands into bus transfers.
   peripheral_bfm_master_tl #(
     .PLEN    (PLEN),
     .XLEN    (XLEN),
@@ -171,6 +180,7 @@ module peripheral_design #(
     .d_corrupt (d_corrupt)
   );
 
+  // Service the bus with the functional target model.
   peripheral_bfm_slave_tl #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),

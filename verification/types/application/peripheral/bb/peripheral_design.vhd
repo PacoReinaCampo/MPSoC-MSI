@@ -39,77 +39,95 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
+-- Declare the BB test configuration for component instantiation.
 package peripheral_types_design_pkg is
+
   component peripheral_types_design is
     generic (
+      -- Address and data widths for the attached bus interfaces.
       PLEN      : integer := BB_ADDR_WIDTH;
       XLEN      : integer := BB_DATA_WIDTH;
       MEM_DEPTH : integer := 4;
       BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
     );
     port (
-      per_dout : out std_logic_vector(XLEN-1 downto 0);
-      mclk     : in  std_logic;
-      per_addr : in  std_logic_vector(PLEN-1 downto 0);
-      per_din  : in  std_logic_vector(XLEN-1 downto 0);
-      per_en   : in  std_logic;
-      per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
-      puc_rst  : in  std_logic
+      -- BB transfer control and response signals.
+      per_dout : out   std_logic_vector(XLEN - 1 downto 0);
+      mclk     : in    std_logic;
+      per_addr : in    std_logic_vector(PLEN - 1 downto 0);
+      per_din  : in    std_logic_vector(XLEN - 1 downto 0);
+      per_en   : in    std_logic;
+      per_we   : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+      puc_rst  : in    std_logic
     );
   end component peripheral_types_design;
+
 end package peripheral_types_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_bb_pkg.all;
+
+-- Connect the BB design to the testbench stimulus and response checks.
 
 entity peripheral_types_design is
   generic (
-    PLEN      : integer := BB_ADDR_WIDTH;
-    XLEN      : integer := BB_DATA_WIDTH;
-    MEM_DEPTH : integer := 4;
+    -- Address and data widths for the attached bus interfaces.
+    PLEN      : integer                       := BB_ADDR_WIDTH;
+    XLEN      : integer                       := BB_DATA_WIDTH;
+    MEM_DEPTH : integer                       := 4;
     BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
   );
   port (
-    per_dout : out std_logic_vector(XLEN-1 downto 0);
-    mclk     : in  std_logic;
-    per_addr : in  std_logic_vector(PLEN-1 downto 0);
-    per_din  : in  std_logic_vector(XLEN-1 downto 0);
-    per_en   : in  std_logic;
-    per_we   : in  std_logic_vector(XLEN/8-1 downto 0);
-    puc_rst  : in  std_logic
+    -- BB transfer control and response signals.
+    per_dout : out   std_logic_vector(XLEN - 1 downto 0);
+    mclk     : in    std_logic;
+    per_addr : in    std_logic_vector(PLEN - 1 downto 0);
+    per_din  : in    std_logic_vector(XLEN - 1 downto 0);
+    per_en   : in    std_logic;
+    per_we   : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    puc_rst  : in    std_logic
   );
 end entity peripheral_types_design;
 
+-- Wire the BB test configuration and return the design responses.
+
 architecture rtl of peripheral_types_design is
+
+  -- Configure the number of master and slave interfaces.
   constant MASTERS : integer := 2;
   constant SLAVES  : integer := 2;
 
-  signal mst_priority  : std_logic_matrix(MASTERS-1 downto 0)(2 downto 0);
-  signal mst_per_addr  : std_logic_matrix(MASTERS-1 downto 0)(PLEN-1 downto 0);
-  signal mst_per_en    : std_logic_vector(MASTERS-1 downto 0);
-  signal mst_per_we    : std_logic_matrix(MASTERS-1 downto 0)(XLEN/8-1 downto 0);
-  signal mst_per_din   : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
-  signal mst_per_dout  : std_logic_matrix(MASTERS-1 downto 0)(XLEN-1 downto 0);
+  -- Master arbitration priorities and routing configuration.
+  signal mst_priority : std_logic_matrix_t(MASTERS - 1 downto 0)(2 downto 0);
+  signal mst_per_addr : std_logic_matrix_t(MASTERS - 1 downto 0)(PLEN - 1 downto 0);
+  signal mst_per_en   : std_logic_vector(MASTERS - 1 downto 0);
+  signal mst_per_we   : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal mst_per_din  : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
+  signal mst_per_dout : std_logic_matrix_t(MASTERS - 1 downto 0)(XLEN - 1 downto 0);
 
-  signal slv_addr_mask : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-  signal slv_addr_base : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-  signal slv_per_addr  : std_logic_matrix(SLAVES-1 downto 0)(PLEN-1 downto 0);
-  signal slv_per_en    : std_logic_vector(SLAVES-1 downto 0);
-  signal slv_per_we    : std_logic_matrix(SLAVES-1 downto 0)(XLEN/8-1 downto 0);
-  signal slv_per_din   : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
-  signal slv_per_dout  : std_logic_matrix(SLAVES-1 downto 0)(XLEN-1 downto 0);
+  -- Address windows for target selection.
+  signal slv_addr_mask : std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+  signal slv_addr_base : std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+  signal slv_per_addr  : std_logic_matrix_t(SLAVES - 1 downto 0)(PLEN - 1 downto 0);
+  signal slv_per_en    : std_logic_vector(SLAVES - 1 downto 0);
+  signal slv_per_we    : std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN / 8 - 1 downto 0);
+  signal slv_per_din   : std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
+  signal slv_per_dout  : std_logic_matrix_t(SLAVES - 1 downto 0)(XLEN - 1 downto 0);
 
-  signal m1_req_ready  : std_logic;
-  signal m1_rsp_valid  : std_logic;
-  signal m1_rsp_rdata  : std_logic_vector(XLEN-1 downto 0);
+  -- Handshake with the second request source.
+  signal m1_req_ready : std_logic;
+  signal m1_rsp_valid : std_logic;
+  signal m1_rsp_rdata : std_logic_vector(XLEN - 1 downto 0);
+
 begin
+
   mst_priority(0) <= "111";
   mst_per_addr(0) <= per_addr;
   mst_per_en(0)   <= per_en;
@@ -119,8 +137,10 @@ begin
 
   mst_priority(1) <= "001";
 
+  -- Drive the second master interface.
   u_mst1 : entity work.peripheral_bfm_master_bb
-    generic map (PLEN => PLEN, XLEN => XLEN)
+    generic map (PLEN => PLEN,
+      XLEN            => XLEN)
     port map (
       puc_rst   => puc_rst,
       mclk      => mclk,
@@ -145,8 +165,12 @@ begin
   slv_addr_mask(1) <= "11111111111100";
   slv_addr_base(1) <= std_logic_vector(unsigned(BASE_ADDR(14 downto 1)) + 4);
 
+  -- Connect the BB interfaces to the MSI core.
   u_msi : entity work.peripheral_msi_interface_bb
-    generic map (PLEN => PLEN, XLEN => XLEN, MASTERS => MASTERS, SLAVES => SLAVES)
+    generic map (PLEN => PLEN,
+      XLEN            => XLEN,
+      MASTERS         => MASTERS,
+      SLAVES          => SLAVES)
     port map (
       puc_rst       => puc_rst,
       mclk          => mclk,
@@ -165,8 +189,11 @@ begin
       slv_per_dout  => slv_per_dout
     );
 
+  -- Connect the first target memory.
   u_slv0 : entity work.peripheral_bfm_slave_bb
-    generic map (PLEN => PLEN, XLEN => XLEN, MEM_DEPTH => MEM_DEPTH)
+    generic map (PLEN => PLEN,
+      XLEN            => XLEN,
+      MEM_DEPTH       => MEM_DEPTH)
     port map (
       puc_rst  => puc_rst,
       mclk     => mclk,
@@ -177,8 +204,11 @@ begin
       per_dout => slv_per_dout(0)
     );
 
+  -- Connect the second target memory.
   u_slv1 : entity work.peripheral_bfm_slave_bb
-    generic map (PLEN => PLEN, XLEN => XLEN, MEM_DEPTH => MEM_DEPTH)
+    generic map (PLEN => PLEN,
+      XLEN            => XLEN,
+      MEM_DEPTH       => MEM_DEPTH)
     port map (
       puc_rst  => puc_rst,
       mclk     => mclk,
@@ -188,4 +218,5 @@ begin
       per_din  => slv_per_din(1),
       per_dout => slv_per_dout(1)
     );
+
 end architecture rtl;

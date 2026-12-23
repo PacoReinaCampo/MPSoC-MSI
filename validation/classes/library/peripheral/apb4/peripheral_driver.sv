@@ -38,35 +38,41 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_driver;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) generator_to_driver,  // Driver request queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order and wait for each response.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
-      @(negedge vif.PCLK);
-      vif.PSEL    = 1'b1;
-      vif.PENABLE = 1'b0;
-      vif.PADDR   = tr.addr;
-      vif.PWDATA  = tr.wdata;
-      vif.PWRITE  = tr.is_write;
-      vif.PSTRB   = tr.strb;
-      vif.PPROT   = PPROT_NORMAL;
-      @(posedge vif.PCLK);
-      @(negedge vif.PCLK);
-      vif.PENABLE = 1'b1;
-      @(posedge vif.PCLK);
-      while (vif.PREADY !== 1'b1) @(posedge vif.PCLK);
-      @(negedge vif.PCLK);
-      vif.PSEL    = 1'b0;
-      vif.PENABLE = 1'b0;
+      @(negedge vif.pclk);
+      vif.psel    = 1'b1;
+      vif.penable = 1'b0;
+      vif.paddr   = tr.addr;
+      vif.pwdata  = tr.wdata;
+      vif.pwrite  = tr.is_write;
+      vif.pstrb   = tr.strb;
+      vif.pprot   = PPROT_NORMAL;
+      @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.penable = 1'b1;
+      @(posedge vif.pclk);
+      while (vif.pready !== 1'b1) @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.psel    = 1'b0;
+      vif.penable = 1'b0;
     end
   endtask
 endclass

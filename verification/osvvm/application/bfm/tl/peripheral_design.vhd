@@ -39,52 +39,63 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Declare the TileLink test configuration for component instantiation.
 package peripheral_osvvm_design_pkg is
+
   component peripheral_osvvm_design is
     port (
-    clk     : in  std_logic;
-    rst     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+      -- TileLink clock, reset and transfer signals.
+      clk       : in    std_logic;
+      rst       : in    std_logic;
+      req_valid : in    std_logic;
+      req_write : in    std_logic;
+      req_addr  : in    std_logic_vector(31 downto 0);
+      req_wdata : in    std_logic_vector(31 downto 0);
+      req_strb  : in    std_logic_vector(3 downto 0);
+      req_ready : out   std_logic;
+      rsp_valid : out   std_logic;
+      rsp_rdata : out   std_logic_vector(31 downto 0);
+      rsp_err   : out   std_logic
     );
   end component peripheral_osvvm_design;
+
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.vhdl_pkg.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_tl_pkg.all;
+
+-- Connect the TileLink design to the testbench stimulus and response checks.
 
 entity peripheral_osvvm_design is
   port (
-    clk     : in  std_logic;
-    rst     : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(31 downto 0);
-    req_wdata : in  std_logic_vector(31 downto 0);
-    req_strb  : in  std_logic_vector(3 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(31 downto 0);
-    rsp_err   : out std_logic
+    -- TileLink clock, reset and transfer signals.
+    clk       : in    std_logic;
+    rst       : in    std_logic;
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(31 downto 0);
+    req_wdata : in    std_logic_vector(31 downto 0);
+    req_strb  : in    std_logic_vector(3 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(31 downto 0);
+    rsp_err   : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Wire the TileLink test configuration and return the design responses.
+
 architecture rtl of peripheral_osvvm_design is
+
+  -- TileLink request and response channels.
   signal a_valid       : std_logic;
   signal a_ready_slv   : std_logic;
   signal a_ready       : std_logic;
@@ -116,14 +127,17 @@ architecture rtl of peripheral_osvvm_design is
   signal d_corrupt_slv : std_logic;
   signal d_corrupt     : std_logic;
 
-  signal addr_oob      : std_logic;
-  signal a_valid_slv   : std_logic;
-  signal d_ready_slv   : std_logic;
-  signal oob_valid_q   : std_logic := '0';
-  signal oob_opcode_q  : std_logic_vector(2 downto 0) := TL_D_ACCESSACK;
-  signal oob_size_q    : std_logic_vector(2 downto 0) := (others => '0');
-  signal oob_source_q  : std_logic_vector(7 downto 0) := (others => '0');
+  -- Detect accesses outside the implemented address window.
+  signal addr_oob     : std_logic;
+  signal a_valid_slv  : std_logic;
+  signal d_ready_slv  : std_logic;
+  signal oob_valid_q  : std_logic                    := '0';
+  signal oob_opcode_q : std_logic_vector(2 downto 0) := OPCODE_TL_D_ACCESSACK;
+  signal oob_size_q   : std_logic_vector(2 downto 0) := (others => '0');
+  signal oob_source_q : std_logic_vector(7 downto 0) := (others => '0');
+
 begin
+
   addr_oob    <= '1' when (a_address(31 downto 10) /= (21 downto 0 => '0')) else '0';
   a_valid_slv <= a_valid and (not addr_oob);
   d_ready_slv <= d_ready and (not oob_valid_q);
@@ -138,11 +152,13 @@ begin
   d_data      <= (others => '0') when (oob_valid_q = '1') else d_data_slv;
   d_corrupt   <= '0' when (oob_valid_q = '1') else d_corrupt_slv;
 
-  process (clk, rst)
+  -- Track error responses for unmapped accesses on rising clk edges with asynchronous reset.
+  p_decode_error : process (clk, rst)
   begin
+
     if (rst = '1') then
       oob_valid_q  <= '0';
-      oob_opcode_q <= TL_D_ACCESSACK;
+      oob_opcode_q <= OPCODE_TL_D_ACCESSACK;
       oob_size_q   <= (others => '0');
       oob_source_q <= (others => '0');
     elsif rising_edge(clk) then
@@ -151,19 +167,25 @@ begin
       end if;
       if (a_valid = '1' and addr_oob = '1' and oob_valid_q = '0') then
         oob_valid_q <= '1';
-        if (a_opcode = TL_A_GET) then
-          oob_opcode_q <= TL_D_ACCESSACKDATA;
+        if (a_opcode = OPCODE_TL_A_GET) then
+          oob_opcode_q <= OPCODE_TL_D_ACCESSACKDATA;
         else
-          oob_opcode_q <= TL_D_ACCESSACK;
+          oob_opcode_q <= OPCODE_TL_D_ACCESSACK;
         end if;
         oob_size_q   <= a_size;
         oob_source_q <= a_source;
       end if;
     end if;
-  end process;
 
+  end process p_decode_error;
+
+  -- Convert host requests to bus transfers.
   u_bfm_master : entity work.peripheral_bfm_master_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3)
     port map (
       rst        => rst,
       clk        => clk,
@@ -199,8 +221,14 @@ begin
       d_corrupt  => d_corrupt
     );
 
+  -- Terminate the bus with the memory model.
   u_bfm_slave : entity work.peripheral_bfm_slave_tl
-    generic map (PLEN => 32, XLEN => 32, TL_SRCW => 8, TL_SINKW => 1, TL_SZW => 3, MEM_DEPTH => 256)
+    generic map (PLEN => 32,
+      XLEN            => 32,
+      TL_SRCW         => 8,
+      TL_SINKW        => 1,
+      TL_SZW          => 3,
+      MEM_DEPTH       => 256)
     port map (
       rst       => rst,
       clk       => clk,
@@ -225,4 +253,5 @@ begin
       d_data    => d_data_slv,
       d_corrupt => d_corrupt_slv
     );
+
 end architecture rtl;

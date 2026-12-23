@@ -38,10 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect AXI4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic ACLK
+  // Clock for AXI4 transfers.
+  input logic aclk
 );
-  logic        ARESETn;
+  // AXI4 bus controls with active-low reset.
+  logic        areset_n;
   logic        req_valid;
   logic        req_write;
   logic [31:0] req_addr;

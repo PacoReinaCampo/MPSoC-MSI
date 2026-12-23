@@ -40,74 +40,78 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_axi4_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_axi4_pkg.all;
+-- Service AXI4 transactions against a local memory.
 
 entity peripheral_bfm_slave_axi4 is
   generic (
+    -- Address and data widths for the attached bus interfaces.
     PLEN      : integer := 64;
     XLEN      : integer := 64;
     ID_WIDTH  : integer := 4;
     MEM_DEPTH : integer := 256
-    );
+  );
   port (
     -- Global Signals
-    ARESETn : in std_logic;
-    ACLK    : in std_logic;
+    areset_n : in    std_logic;
+    aclk     : in    std_logic;
 
     -- Write Address Channel
-    AWID     : in  std_logic_vector(ID_WIDTH-1 downto 0);
-    AWADDR   : in  std_logic_vector(PLEN-1 downto 0);
-    AWLEN    : in  std_logic_vector(7 downto 0);
-    AWSIZE   : in  std_logic_vector(2 downto 0);
-    AWBURST  : in  std_logic_vector(1 downto 0);
-    AWLOCK   : in  std_logic;
-    AWCACHE  : in  std_logic_vector(3 downto 0);
-    AWPROT   : in  std_logic_vector(2 downto 0);
-    AWQOS    : in  std_logic_vector(3 downto 0);
-    AWREGION : in  std_logic_vector(3 downto 0);
-    AWVALID  : in  std_logic;
-    AWREADY  : out std_logic;
+    awid     : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+    awaddr   : in    std_logic_vector(PLEN - 1 downto 0);
+    awlen    : in    std_logic_vector(7 downto 0);
+    awsize   : in    std_logic_vector(2 downto 0);
+    awburst  : in    std_logic_vector(1 downto 0);
+    awlock   : in    std_logic;
+    awcache  : in    std_logic_vector(3 downto 0);
+    awprot   : in    std_logic_vector(2 downto 0);
+    awqos    : in    std_logic_vector(3 downto 0);
+    awregion : in    std_logic_vector(3 downto 0);
+    awvalid  : in    std_logic;
+    awready  : out   std_logic;
 
     -- Write Data Channel
-    WDATA  : in  std_logic_vector(XLEN-1 downto 0);
-    WSTRB  : in  std_logic_vector(XLEN/8-1 downto 0);
-    WLAST  : in  std_logic;
-    WVALID : in  std_logic;
-    WREADY : out std_logic;
+    wdata  : in    std_logic_vector(XLEN - 1 downto 0);
+    wstrb  : in    std_logic_vector(XLEN / 8 - 1 downto 0);
+    wlast  : in    std_logic;
+    wvalid : in    std_logic;
+    wready : out   std_logic;
 
     -- Write Response Channel
-    BID    : out std_logic_vector(ID_WIDTH-1 downto 0);
-    BRESP  : out std_logic_vector(1 downto 0);
-    BVALID : out std_logic;
-    BREADY : in  std_logic;
+    bid    : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+    bresp  : out   std_logic_vector(1 downto 0);
+    bvalid : out   std_logic;
+    bready : in    std_logic;
 
     -- Read Address Channel
-    ARID     : in  std_logic_vector(ID_WIDTH-1 downto 0);
-    ARADDR   : in  std_logic_vector(PLEN-1 downto 0);
-    ARLEN    : in  std_logic_vector(7 downto 0);
-    ARSIZE   : in  std_logic_vector(2 downto 0);
-    ARBURST  : in  std_logic_vector(1 downto 0);
-    ARLOCK   : in  std_logic;
-    ARCACHE  : in  std_logic_vector(3 downto 0);
-    ARPROT   : in  std_logic_vector(2 downto 0);
-    ARQOS    : in  std_logic_vector(3 downto 0);
-    ARREGION : in  std_logic_vector(3 downto 0);
-    ARVALID  : in  std_logic;
-    ARREADY  : out std_logic;
+    arid     : in    std_logic_vector(ID_WIDTH - 1 downto 0);
+    araddr   : in    std_logic_vector(PLEN - 1 downto 0);
+    arlen    : in    std_logic_vector(7 downto 0);
+    arsize   : in    std_logic_vector(2 downto 0);
+    arburst  : in    std_logic_vector(1 downto 0);
+    arlock   : in    std_logic;
+    arcache  : in    std_logic_vector(3 downto 0);
+    arprot   : in    std_logic_vector(2 downto 0);
+    arqos    : in    std_logic_vector(3 downto 0);
+    arregion : in    std_logic_vector(3 downto 0);
+    arvalid  : in    std_logic;
+    arready  : out   std_logic;
 
     -- Read Data Channel
-    RID    : out std_logic_vector(ID_WIDTH-1 downto 0);
-    RDATA  : out std_logic_vector(XLEN-1 downto 0);
-    RRESP  : out std_logic_vector(1 downto 0);
-    RLAST  : out std_logic;
-    RVALID : out std_logic;
-    RREADY : in  std_logic
-    );
-end peripheral_bfm_slave_axi4;
+    rid    : out   std_logic_vector(ID_WIDTH - 1 downto 0);
+    rdata  : out   std_logic_vector(XLEN - 1 downto 0);
+    rresp  : out   std_logic_vector(1 downto 0);
+    rlast  : out   std_logic;
+    rvalid : out   std_logic;
+    rready : in    std_logic
+  );
+end entity peripheral_bfm_slave_axi4;
+
+-- Implement the target address decode, memory access and bus response.
 
 architecture rtl of peripheral_bfm_slave_axi4 is
 
@@ -115,103 +119,125 @@ architecture rtl of peripheral_bfm_slave_axi4 is
   -- Constants
   ------------------------------------------------------------------------------
 
+  -- Derive the memory geometry from the bus width.
   constant BYTES_PER_WORD : integer := XLEN / 8;
   constant WORD_SHIFT     : integer := sel_bits(BYTES_PER_WORD);
   constant IDX_BITS       : integer := sel_bits(MEM_DEPTH);
 
-  constant W_IDLE : std_logic_vector(1 downto 0) := "00";
-  constant W_DATA : std_logic_vector(1 downto 0) := "01";
-  constant W_RESP : std_logic_vector(1 downto 0) := "10";
+  -- Transfer state encodings for the controller.
+  constant STATE_W_IDLE : std_logic_vector(1 downto 0) := "00";
+  constant STATE_W_DATA : std_logic_vector(1 downto 0) := "01";
+  constant STATE_W_RESP : std_logic_vector(1 downto 0) := "10";
 
-  constant R_IDLE : std_logic := '0';
-  constant R_DATA : std_logic := '1';
+  -- Transfer state encodings for the controller.
+  constant STATE_R_IDLE : std_logic := '0';
+  constant STATE_R_DATA : std_logic := '1';
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Internal signals
   ------------------------------------------------------------------------------
 
-  signal mem     : std_logic_matrix(0 to MEM_DEPTH-1)(XLEN-1 downto 0) := (others => (others => '0'));
+  -- Local memory and bus response state.
+  signal mem     : std_logic_matrix_t(0 to MEM_DEPTH - 1)(XLEN - 1 downto 0) := (others => (others => '0'));
   signal w_state : std_logic_vector(1 downto 0);
-  signal w_idx_q : std_logic_vector(IDX_BITS-1 downto 0);
-  signal w_id_q  : std_logic_vector(ID_WIDTH-1 downto 0);
+  signal w_idx_q : std_logic_vector(IDX_BITS - 1 downto 0);
+  signal w_id_q  : std_logic_vector(ID_WIDTH - 1 downto 0);
 
+  -- Read channel state and saved request fields.
   signal r_state : std_logic;
-  signal r_idx_q : std_logic_vector(IDX_BITS-1 downto 0);
-  signal r_id_q  : std_logic_vector(ID_WIDTH-1 downto 0);
+  signal r_idx_q : std_logic_vector(IDX_BITS - 1 downto 0);
+  signal r_id_q  : std_logic_vector(ID_WIDTH - 1 downto 0);
   signal r_len_q : std_logic_vector(7 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  AWREADY <= '1' when w_state = W_IDLE else '0';
-  WREADY  <= '1' when w_state = W_DATA else '0';
-  BVALID  <= '1' when w_state = W_RESP else '0';
-  BID     <= w_id_q;
-  BRESP   <= AXI_RESPONSE_OKAY;
+  awready <= '1' when w_state = STATE_W_IDLE else '0';
+  wready  <= '1' when w_state = STATE_W_DATA else '0';
+  bvalid  <= '1' when w_state = STATE_W_RESP else '0';
+  bid     <= w_id_q;
+  bresp   <= AXI_RESPONSE_OKAY;
 
-  ARREADY <= '1' when r_state = R_IDLE else '0';
-  RVALID  <= '1' when r_state = R_DATA else '0';
-  RID     <= r_id_q;
-  RDATA   <= mem(to_integer(unsigned(r_idx_q)));
-  RRESP   <= AXI_RESPONSE_OKAY;
-  RLAST   <= '1' when unsigned(r_len_q) = 0 else '0';
+  arready <= '1' when r_state = STATE_R_IDLE else '0';
+  rvalid  <= '1' when r_state = STATE_R_DATA else '0';
+  rid     <= r_id_q;
+  rdata   <= mem(to_integer(unsigned(r_idx_q)));
+  rresp   <= AXI_RESPONSE_OKAY;
+  rlast   <= '1' when unsigned(r_len_q) = 0 else '0';
 
-  processing_0 : process (ACLK, ARESETn)
+  -- Service transfers to the local memory on rising aclk edges with asynchronous reset.
+  p_service_request : process (aclk, areset_n)
   begin
-    if (ARESETn = '0') then
-      w_state <= W_IDLE;
+
+    if (areset_n = '0') then
+      w_state <= STATE_W_IDLE;
       w_idx_q <= (others => '0');
       w_id_q  <= (others => '0');
-      r_state <= R_IDLE;
+      r_state <= STATE_R_IDLE;
       r_idx_q <= (others => '0');
       r_id_q  <= (others => '0');
       r_len_q <= (others => '0');
-    elsif (rising_edge(ACLK)) then
+    elsif (rising_edge(aclk)) then
+
       case (w_state) is
-        when W_IDLE =>
-          if (AWVALID = '1') then
-            w_idx_q <= AWADDR(WORD_SHIFT+IDX_BITS-1 downto WORD_SHIFT);
-            w_id_q  <= AWID;
-            w_state <= W_DATA;
+
+        when STATE_W_IDLE =>
+
+          if (awvalid = '1') then
+            w_idx_q <= awaddr(WORD_SHIFT + IDX_BITS - 1 downto WORD_SHIFT);
+            w_id_q  <= awid;
+            w_state <= STATE_W_DATA;
           end if;
 
-        when W_DATA =>
-          if (WVALID = '1') then
+        when STATE_W_DATA =>
+
+          if (wvalid = '1') then
+
             for b in 0 to BYTES_PER_WORD - 1 loop
-              if (WSTRB(b) = '1') then
-                mem(to_integer(unsigned(w_idx_q)))((b+1)*8-1 downto b*8) <= WDATA((b+1)*8-1 downto b*8);
+
+              if (wstrb(b) = '1') then
+                mem(to_integer(unsigned(w_idx_q)))((b + 1) * 8 - 1 downto b * 8) <= wdata((b + 1) * 8 - 1 downto b * 8);
               end if;
+
             end loop;
+
             w_idx_q <= std_logic_vector(unsigned(w_idx_q) + 1);
-            if (WLAST = '1') then
-              w_state <= W_RESP;
+            if (wlast = '1') then
+              w_state <= STATE_W_RESP;
             end if;
           end if;
 
-        when W_RESP =>
-          if (BREADY = '1') then
-            w_state <= W_IDLE;
+        when STATE_W_RESP =>
+
+          if (bready = '1') then
+            w_state <= STATE_W_IDLE;
           end if;
 
         when others =>
-          w_state <= W_IDLE;
+
+          w_state <= STATE_W_IDLE;
+
       end case;
 
       case (r_state) is
-        when R_IDLE =>
-          if (ARVALID = '1') then
-            r_idx_q <= ARADDR(WORD_SHIFT+IDX_BITS-1 downto WORD_SHIFT);
-            r_id_q  <= ARID;
-            r_len_q <= ARLEN;
-            r_state <= R_DATA;
+
+        when STATE_R_IDLE =>
+
+          if (arvalid = '1') then
+            r_idx_q <= araddr(WORD_SHIFT + IDX_BITS - 1 downto WORD_SHIFT);
+            r_id_q  <= arid;
+            r_len_q <= arlen;
+            r_state <= STATE_R_DATA;
           end if;
 
-        when R_DATA =>
-          if (RREADY = '1') then
+        when STATE_R_DATA =>
+
+          if (rready = '1') then
             if (unsigned(r_len_q) = 0) then
-              r_state <= R_IDLE;
+              r_state <= STATE_R_IDLE;
             else
               r_idx_q <= std_logic_vector(unsigned(r_idx_q) + 1);
               r_len_q <= std_logic_vector(unsigned(r_len_q) - 1);
@@ -219,9 +245,13 @@ begin
           end if;
 
         when others =>
-          r_state <= R_IDLE;
-      end case;
-    end if;
-  end process;
 
-end rtl;
+          r_state <= STATE_R_IDLE;
+
+      end case;
+
+    end if;
+
+  end process p_service_request;
+
+end architecture rtl;

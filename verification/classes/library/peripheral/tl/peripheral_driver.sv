@@ -38,38 +38,45 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_driver;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) generator_to_driver,  // Driver request queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order and wait for each response.
   task run();
+    // Transaction exchanged with the verification environment.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b1;
-      vif.a_opcode  = tr.is_write ? ((&tr.strb) ? TL_A_PUTFULLDATA : TL_A_PUTPARTIALDATA) : TL_A_GET;
-      vif.a_param   = 3'd0;
-      vif.a_size    = 3'd2;
-      vif.a_source  = 8'h03;
+      vif.a_valid = 1'b1;
+      vif.a_opcode = tr.is_write ? ((&tr.strb) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) :
+        OPCODE_TL_A_GET;
+      vif.a_param = 3'd0;
+      vif.a_size = 3'd2;
+      vif.a_source = 8'h03;
       vif.a_address = tr.addr;
-      vif.a_mask    = tr.strb;
-      vif.a_data    = tr.wdata;
+      vif.a_mask = tr.strb;
+      vif.a_data = tr.wdata;
       vif.a_corrupt = 1'b0;
       @(posedge vif.clk);
       while (vif.a_ready !== 1'b1) @(posedge vif.clk);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b0;
-      vif.d_ready   = 1'b1;
+      vif.a_valid = 1'b0;
+      vif.d_ready = 1'b1;
       @(posedge vif.clk);
       while (vif.d_valid !== 1'b1) @(posedge vif.clk);
       @(negedge vif.clk);
-      vif.d_ready   = 1'b0;
+      vif.d_ready = 1'b0;
     end
   endtask
 endclass

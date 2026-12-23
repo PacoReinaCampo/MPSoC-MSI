@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive TileLink transfers from the host request interface.
 module peripheral_bfm_master_tl #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 32,
   parameter XLEN     = 32,
   parameter TL_SRCW  = 8,
@@ -50,28 +52,28 @@ module peripheral_bfm_master_tl #(
   input logic clk,
 
   // Host Command Interface
-  input  logic                req_valid,
-  input  logic                req_write,
-  input  logic [ TL_SRCW-1:0] req_source,
-  input  logic [    PLEN-1:0] req_addr,
-  input  logic [    XLEN-1:0] req_wdata,
-  input  logic [  XLEN/8-1:0] req_mask,
-  output logic                req_ready,
-  output logic                rsp_valid,
-  output logic [    XLEN-1:0] rsp_rdata,
-  output logic                rsp_err,
+  input  logic               req_valid,
+  input  logic               req_write,
+  input  logic [TL_SRCW-1:0] req_source,
+  input  logic [   PLEN-1:0] req_addr,
+  input  logic [   XLEN-1:0] req_wdata,
+  input  logic [ XLEN/8-1:0] req_mask,
+  output logic               req_ready,
+  output logic               rsp_valid,
+  output logic [   XLEN-1:0] rsp_rdata,
+  output logic               rsp_err,
 
   // Channel A Signals
-  output logic                a_valid,
-  input  logic                a_ready,
-  output logic [         2:0] a_opcode,
-  output logic [         2:0] a_param,
-  output logic [  TL_SZW-1:0] a_size,
-  output logic [ TL_SRCW-1:0] a_source,
-  output logic [    PLEN-1:0] a_address,
-  output logic [  XLEN/8-1:0] a_mask,
-  output logic [    XLEN-1:0] a_data,
-  output logic                a_corrupt,
+  output logic               a_valid,
+  input  logic               a_ready,
+  output logic [        2:0] a_opcode,
+  output logic [        2:0] a_param,
+  output logic [ TL_SZW-1:0] a_size,
+  output logic [TL_SRCW-1:0] a_source,
+  output logic [   PLEN-1:0] a_address,
+  output logic [ XLEN/8-1:0] a_mask,
+  output logic [   XLEN-1:0] a_data,
+  output logic               a_corrupt,
 
   // Channel D Signals
   input  logic                d_valid,
@@ -86,37 +88,29 @@ module peripheral_bfm_master_tl #(
   input  logic                d_corrupt
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
   import peripheral_tl_pkg::*;
 
+  // Transfer size encoded as the logarithm of the byte count.
   localparam [TL_SZW-1:0] WORD_SIZE = TL_SZW'($clog2(XLEN / 8));
 
-  localparam [1:0] ST_IDLE   = 2'd0;
-  localparam [1:0] ST_SEND_A = 2'd1;
-  localparam [1:0] ST_WAIT_D = 2'd2;
+  // State encodings for transaction sequencing.
+  localparam [1:0] STATE_IDLE = 2'd0;
+  localparam [1:0] STATE_SEND_A = 2'd1;
+  localparam [1:0] STATE_WAIT_D = 2'd2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Current transaction phase and retained request information.
   logic [1:0] state;
   logic       unused_d;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   assign unused_d  = (^d_opcode) ^ (^d_param) ^ (^d_size) ^ (^d_source) ^ (^d_sink);
-  assign req_ready = (state == ST_IDLE);
+  assign req_ready = (state == STATE_IDLE);
 
-  always_ff @(posedge clk or posedge rst) begin
+  // Sequence host requests and capture bus responses.
+  always_ff @(posedge clk or posedge rst) begin : p_issue_request
     if (rst) begin
-      state     <= ST_IDLE;
+      state     <= STATE_IDLE;
       a_valid   <= 1'b0;
-      a_opcode  <= TL_A_GET;
+      a_opcode  <= OPCODE_TL_A_GET;
       a_param   <= 3'd0;
       a_size    <= WORD_SIZE;
       a_source  <= '0;
@@ -132,41 +126,42 @@ module peripheral_bfm_master_tl #(
       rsp_valid <= 1'b0;
 
       case (state)
-        ST_IDLE: begin
+        STATE_IDLE: begin
           if (req_valid) begin
-            a_valid   <= 1'b1;
-            a_opcode  <= req_write ? ((&req_mask) ? TL_A_PUTFULLDATA : TL_A_PUTPARTIALDATA) : TL_A_GET;
-            a_param   <= 3'd0;
-            a_size    <= WORD_SIZE;
-            a_source  <= req_source;
+            a_valid <= 1'b1;
+            a_opcode <= req_write ? ((&req_mask) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) :
+              OPCODE_TL_A_GET;
+            a_param <= 3'd0;
+            a_size <= WORD_SIZE;
+            a_source <= req_source;
             a_address <= req_addr;
-            a_mask    <= req_mask;
-            a_data    <= req_wdata;
+            a_mask <= req_mask;
+            a_data <= req_wdata;
             a_corrupt <= 1'b0;
-            state     <= ST_SEND_A;
+            state <= STATE_SEND_A;
           end
         end
 
-        ST_SEND_A: begin
+        STATE_SEND_A: begin
           if (a_ready) begin
             a_valid <= 1'b0;
             d_ready <= 1'b1;
-            state   <= ST_WAIT_D;
+            state   <= STATE_WAIT_D;
           end
         end
 
-        ST_WAIT_D: begin
+        STATE_WAIT_D: begin
           if (d_valid) begin
             d_ready   <= 1'b0;
             rsp_valid <= 1'b1;
             rsp_rdata <= d_data;
             rsp_err   <= d_denied | d_corrupt;
-            state     <= ST_IDLE;
+            state     <= STATE_IDLE;
           end
         end
 
         default: begin
-          state <= ST_IDLE;
+          state <= STATE_IDLE;
         end
       endcase
     end

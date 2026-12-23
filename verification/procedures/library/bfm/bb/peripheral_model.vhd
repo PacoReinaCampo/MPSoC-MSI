@@ -39,97 +39,134 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
+-- Define the BB reference interface and test support routines.
 package peripheral_types_model_pkg is
+
   component peripheral_types_model is
     generic (
+      -- Address window and storage configuration for the reference target.
       BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
     );
     port (
-      mclk      : in  std_logic;
-      puc_rst   : in  std_logic;
-      req_valid : in  std_logic;
-      req_write : in  std_logic;
-      req_addr  : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
-      req_wdata : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-      req_strb  : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
-      req_ready : out std_logic;
-      rsp_valid : out std_logic;
-      rsp_rdata : out std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+      -- BB clock, reset and transfer signals.
+      mclk      : in    std_logic;
+      puc_rst   : in    std_logic;
+      req_valid : in    std_logic;
+      req_write : in    std_logic;
+      req_addr  : in    std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      req_wdata : in    std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      req_strb  : in    std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+      req_ready : out   std_logic;
+      rsp_valid : out   std_logic;
+      rsp_rdata : out   std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
     );
   end component peripheral_types_model;
 
-  procedure check_bb_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+  -- Compare both BB readbacks with the expected word.
+
+  procedure check_bb_word (
+    -- Identify the transfer and supply the values used for checking.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant REF_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant EXP_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   );
+
 end package peripheral_types_model_pkg;
 
+-- Check the observed responses against the expected values.
+
 package body peripheral_types_model_pkg is
-  procedure check_bb_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    constant ref_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    constant exp_val : in std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+
+  -- Compare both BB readbacks with the expected word.
+
+  procedure check_bb_word (
+    -- Identify the transfer and supply the values used for checking.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant REF_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant EXP_VAL : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   ) is
   begin
-    assert dut_val = exp_val
-      report "BFM BB " & label_s & " DUT mismatch"
+
+    -- Verify the returned data against the expected value.
+    a_dut_val_match : assert DUT_VAL = EXP_VAL
+      report "BFM BB " & LABEL_S & " DUT mismatch"
       severity failure;
-    assert ref_val = exp_val
-      report "BFM BB " & label_s & " REF mismatch"
+    -- Verify the returned data against the expected value.
+    a_ref_val_match : assert REF_VAL = EXP_VAL
+      report "BFM BB " & LABEL_S & " REF mismatch"
       severity failure;
-  end procedure;
+
+  end procedure check_bb_word;
+
 end package body peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
+
+-- Model the expected BB data and responses for the testbench.
 
 entity peripheral_types_model is
   generic (
+    -- Address window and storage configuration for the reference target.
     BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
   );
   port (
-    mclk      : in  std_logic;
-    puc_rst   : in  std_logic;
-    req_valid : in  std_logic;
-    req_write : in  std_logic;
-    req_addr  : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
-    req_wdata : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    req_strb  : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
-    req_ready : out std_logic;
-    rsp_valid : out std_logic;
-    rsp_rdata : out std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+    -- BB clock, reset and transfer signals.
+    mclk      : in    std_logic;
+    puc_rst   : in    std_logic;
+    req_valid : in    std_logic;
+    req_write : in    std_logic;
+    req_addr  : in    std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+    req_wdata : in    std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    req_strb  : in    std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+    req_ready : out   std_logic;
+    rsp_valid : out   std_logic;
+    rsp_rdata : out   std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   );
 end entity peripheral_types_model;
 
+-- Track memory contents and derive the expected response to each access.
+
 architecture behavioral of peripheral_types_model is
-  type mem_t is array (0 to 3) of std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-  signal memory  : mem_t := (others => (others => '0'));
-  signal busy_q  : std_logic := '0';
-  signal wr_q    : std_logic := '0';
-  signal addr_q  : std_logic_vector(BB_ADDR_WIDTH-1 downto 0) := (others => '0');
-  signal wdata_q : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
-  signal strb_q  : std_logic_vector(BB_WE_WIDTH-1 downto 0)   := (others => '0');
-  signal valid_q : std_logic := '0';
-  signal rdata_q : std_logic_vector(BB_DATA_WIDTH-1 downto 0) := (others => '0');
+
+  -- Store the addressable words in the memory model.
+
+  type mem_t is array (0 to 3) of std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+
+  -- Reference storage and registered response signals.
+  signal memory  : mem_t                                        := (others => (others => '0'));
+  signal busy_q  : std_logic                                    := '0';
+  signal wr_q    : std_logic                                    := '0';
+  signal addr_q  : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0) := (others => '0');
+  signal wdata_q : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal strb_q  : std_logic_vector(BB_WE_WIDTH - 1 downto 0)   := (others => '0');
+  signal valid_q : std_logic                                    := '0';
+  signal rdata_q : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+
 begin
+
   req_ready <= not busy_q;
   rsp_valid <= valid_q;
   rsp_rdata <= rdata_q;
 
-  process (mclk, puc_rst)
+  -- Model the memory access and response on rising mclk edges with asynchronous reset.
+  p_reference_memory : process (mclk, puc_rst)
+
+    -- Decoded word index and local memory access values.
     variable idx    : integer range 0 to 3;
     variable sel    : boolean;
-    variable word_v : std_logic_vector(BB_DATA_WIDTH-1 downto 0);
+    variable word_v : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+
   begin
+
     if (puc_rst = '1') then
       memory  <= (others => (others => '0'));
       busy_q  <= '0';
@@ -152,7 +189,7 @@ begin
       else
         busy_q  <= '0';
         valid_q <= '1';
-        sel     := (addr_q(BB_ADDR_WIDTH-1 downto 2) = BASE_ADDR(14 downto 3));
+        sel     := (addr_q(BB_ADDR_WIDTH - 1 downto 2) = BASE_ADDR(14 downto 3));
         idx     := to_integer(unsigned(addr_q(1 downto 0)));
         if not sel then
           rdata_q <= (others => '0');
@@ -160,12 +197,14 @@ begin
           word_v := memory(idx);
           if strb_q(0) = '1' then word_v( 7 downto 0) := wdata_q( 7 downto 0); end if;
           if strb_q(1) = '1' then word_v(15 downto 8) := wdata_q(15 downto 8); end if;
-          memory(idx) <= word_v;
-          rdata_q <= (others => '0');
+          memory(idx)                                 <= word_v;
+          rdata_q                                     <= (others => '0');
         else
           rdata_q <= memory(idx);
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_reference_memory;
+
 end architecture behavioral;

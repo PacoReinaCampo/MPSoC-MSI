@@ -39,32 +39,38 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Define the AHB4 reference interface and transaction vectors.
 package peripheral_types_model_pkg is
+
   component peripheral_types_model is
     port (
-    HCLK      : in  std_logic;
-    HRESETn   : in  std_logic;
-    HSEL      : in  std_logic;
-    HADDR     : in  std_logic_vector(31 downto 0);
-    HWDATA    : in  std_logic_vector(31 downto 0);
-    HRDATA    : out std_logic_vector(31 downto 0);
-    HWRITE    : in  std_logic;
-    HSIZE     : in  std_logic_vector(2 downto 0);
-    HBURST    : in  std_logic_vector(2 downto 0);
-    HPROT     : in  std_logic_vector(3 downto 0);
-    HTRANS    : in  std_logic_vector(1 downto 0);
-    HMASTLOCK : in  std_logic;
-    HREADY    : in  std_logic;
-    HREADYOUT : out std_logic;
-    HRESP     : out std_logic
+      -- AHB4 clock, active-low reset and transfer signals.
+      hclk      : in    std_logic;
+      hreset_n  : in    std_logic;
+      hsel      : in    std_logic;
+      haddr     : in    std_logic_vector(31 downto 0);
+      hwdata    : in    std_logic_vector(31 downto 0);
+      hrdata    : out   std_logic_vector(31 downto 0);
+      hwrite    : in    std_logic;
+      hsize     : in    std_logic_vector(2 downto 0);
+      hburst    : in    std_logic_vector(2 downto 0);
+      hprot     : in    std_logic_vector(3 downto 0);
+      htrans    : in    std_logic_vector(1 downto 0);
+      hmastlock : in    std_logic;
+      hready    : in    std_logic;
+      hreadyout : out   std_logic;
+      hresp     : out   std_logic
     );
   end component peripheral_types_model;
 
+  -- Bundle one test transfer with its expected result.
+
   type bus_tx_t is record
+    -- Direction, address, payload and expected response.
     is_write : boolean;
     addr     : std_logic_vector(31 downto 0);
     strb     : std_logic_vector(3 downto 0);
@@ -72,78 +78,91 @@ package peripheral_types_model_pkg is
     exp_data : std_logic_vector(31 downto 0);
     exp_err  : std_logic;
   end record;
+
+  -- Keep the transactions in stimulus order.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", '0'),
-    (true,  x"00000008", "1111", x"96A55A69", x"00000000", '0'),
-    (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'),
-    (false, x"00000004", "1111", x"00000000", x"12345678", '0'),
-    (false, x"00000008", "1111", x"00000000", x"96A55A69", '0'),
-    (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'),
-    (false, x"00000800", "1111", x"00000000", x"00000000", '1')
-  );
+  -- Apply the writes and readbacks in the specified order.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := ((true,  x"00000004", "1111", x"12345678", x"00000000", '0'), (true,  x"00000008", "1111", x"96A55A69", x"00000000", '0'), (true,  x"00000404", "1111", x"CAFEBABE", x"00000000", '0'), (false, x"00000004", "1111", x"00000000", x"12345678", '0'), (false, x"00000008", "1111", x"00000000", x"96A55A69", '0'), (false, x"00000404", "1111", x"00000000", x"CAFEBABE", '0'), (false, x"00000800", "1111", x"00000000", x"00000000", '1'));
+
 end package peripheral_types_model_pkg;
 
-
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Model the expected AHB4 data and responses for the testbench.
 
 entity peripheral_types_model is
   port (
-    HCLK      : in  std_logic;
-    HRESETn   : in  std_logic;
-    HSEL      : in  std_logic;
-    HADDR     : in  std_logic_vector(31 downto 0);
-    HWDATA    : in  std_logic_vector(31 downto 0);
-    HRDATA    : out std_logic_vector(31 downto 0);
-    HWRITE    : in  std_logic;
-    HSIZE     : in  std_logic_vector(2 downto 0);
-    HBURST    : in  std_logic_vector(2 downto 0);
-    HPROT     : in  std_logic_vector(3 downto 0);
-    HTRANS    : in  std_logic_vector(1 downto 0);
-    HMASTLOCK : in  std_logic;
-    HREADY    : in  std_logic;
-    HREADYOUT : out std_logic;
-    HRESP     : out std_logic
+    -- AHB4 clock, active-low reset and transfer signals.
+    hclk      : in    std_logic;
+    hreset_n  : in    std_logic;
+    hsel      : in    std_logic;
+    haddr     : in    std_logic_vector(31 downto 0);
+    hwdata    : in    std_logic_vector(31 downto 0);
+    hrdata    : out   std_logic_vector(31 downto 0);
+    hwrite    : in    std_logic;
+    hsize     : in    std_logic_vector(2 downto 0);
+    hburst    : in    std_logic_vector(2 downto 0);
+    hprot     : in    std_logic_vector(3 downto 0);
+    htrans    : in    std_logic_vector(1 downto 0);
+    hmastlock : in    std_logic;
+    hready    : in    std_logic;
+    hreadyout : out   std_logic;
+    hresp     : out   std_logic
   );
 end entity peripheral_types_model;
 
-architecture behavioral of peripheral_types_model is
-  type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
-  signal memory   : mem_t := (others => (others => '0'));
-  signal active_q : std_logic := '0';
-  signal write_q  : std_logic := '0';
-  signal idx_q    : integer range 0 to 511 := 0;
-  signal rdata_q  : std_logic_vector(31 downto 0) := (others => '0');
-  signal resp_q   : std_logic := HRESP_OKAY;
-begin
-  HREADYOUT <= '1';
-  HRESP     <= resp_q;
-  HRDATA    <= rdata_q;
+-- Track memory contents and derive the expected response to each access.
 
-  process (HCLK, HRESETn)
+architecture behavioral of peripheral_types_model is
+
+  -- Store the addressable words in the memory model.
+
+  type mem_t is array (0 to 511) of std_logic_vector(31 downto 0);
+
+  -- Reference storage and registered response signals.
+  signal memory   : mem_t                         := (others => (others => '0'));
+  signal active_q : std_logic                     := '0';
+  signal write_q  : std_logic                     := '0';
+  signal idx_q    : integer range 0 to 511        := 0;
+  signal rdata_q  : std_logic_vector(31 downto 0) := (others => '0');
+  signal resp_q   : std_logic                     := HRESP_OKAY;
+
+begin
+
+  hreadyout <= '1';
+  hresp     <= resp_q;
+  hrdata    <= rdata_q;
+
+  -- Model the memory access and response on rising hclk edges with asynchronous reset.
+  p_reference_memory : process (hclk, hreset_n)
+
+    -- Detect addresses outside the memory window.
     variable addr_oob : boolean;
     variable idx_in   : integer range 0 to 511;
+
   begin
-    if (HRESETn = '0') then
+
+    if (hreset_n = '0') then
       memory   <= (others => (others => '0'));
       active_q <= '0';
       write_q  <= '0';
       idx_q    <= 0;
       rdata_q  <= (others => '0');
       resp_q   <= HRESP_OKAY;
-    elsif rising_edge(HCLK) then
-      if (HREADY = '1') then
+    elsif rising_edge(hclk) then
+      if (hready = '1') then
         if (active_q = '1' and write_q = '1') then
-          memory(idx_q) <= HWDATA;
+          memory(idx_q) <= hwdata;
         end if;
 
-        if (HSEL = '1' and (HTRANS = HTRANS_NONSEQ or HTRANS = HTRANS_SEQ)) then
-          addr_oob := (HADDR(31 downto 11) /= (20 downto 0 => '0'));
-          idx_in   := to_integer(unsigned(HADDR(10 downto 2)));
+        if (hsel = '1' and (htrans = HTRANS_NONSEQ or htrans = HTRANS_SEQ)) then
+          addr_oob := (haddr(31 downto 11) /= (20 downto 0 => '0'));
+          idx_in   := to_integer(unsigned(haddr(10 downto 2)));
           if addr_oob then
             active_q <= '0';
             write_q  <= '0';
@@ -151,10 +170,10 @@ begin
             rdata_q  <= (others => '0');
           else
             active_q <= '1';
-            write_q  <= HWRITE;
+            write_q  <= hwrite;
             idx_q    <= idx_in;
             resp_q   <= HRESP_OKAY;
-            if (HWRITE = '0') then
+            if (hwrite = '0') then
               rdata_q <= memory(idx_in);
             end if;
           end if;
@@ -165,5 +184,7 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_reference_memory;
+
 end architecture behavioral;

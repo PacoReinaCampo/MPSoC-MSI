@@ -20,6 +20,7 @@
 //   permissions and limitations under the License.
 //----------------------------------------------------------------------
 
+// Declare the transaction interfaces before the ports and exports that implement them.
 `include "tlm1/uvm_tlm_ifs.svh"
 `include "tlm1/uvm_sqr_ifs.svh"
 `include "base/uvm_port_base.svh"
@@ -36,4 +37,3 @@
 `include "tlm1/uvm_tlm_req_rsp.svh"
 
 `include "tlm1/uvm_sqr_connections.svh"
-

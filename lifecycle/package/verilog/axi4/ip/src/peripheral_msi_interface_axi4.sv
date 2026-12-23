@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Route AXI4 transactions between multiple masters and slaves.
 module peripheral_msi_interface_axi4 #(
+  // Bus geometry and configuration parameters.
   parameter PLEN     = 64,
   parameter XLEN     = 64,
   parameter ID_WIDTH = 4,
@@ -46,496 +48,517 @@ module peripheral_msi_interface_axi4 #(
   parameter SLAVES   = 5
 ) (
   // Common signals
-  input ARESETn,
-  input ACLK,
+  input areset_n,
+  input aclk,
 
   // Master Ports; AXI4 masters connect to these
   input [MASTERS-1:0][2:0] mst_priority,
 
   // Write Address Channel (Masters)
-  input  [MASTERS-1:0][ID_WIDTH-1:0] mst_AWID,
-  input  [MASTERS-1:0][    PLEN-1:0] mst_AWADDR,
-  input  [MASTERS-1:0][         7:0] mst_AWLEN,
-  input  [MASTERS-1:0][         2:0] mst_AWSIZE,
-  input  [MASTERS-1:0][         1:0] mst_AWBURST,
-  input  [MASTERS-1:0]               mst_AWLOCK,
-  input  [MASTERS-1:0][         3:0] mst_AWCACHE,
-  input  [MASTERS-1:0][         2:0] mst_AWPROT,
-  input  [MASTERS-1:0][         3:0] mst_AWQOS,
-  input  [MASTERS-1:0][         3:0] mst_AWREGION,
-  input  [MASTERS-1:0]               mst_AWVALID,
-  output [MASTERS-1:0]               mst_AWREADY,
+  input  [MASTERS-1:0][ID_WIDTH-1:0] mst_awid,
+  input  [MASTERS-1:0][    PLEN-1:0] mst_awaddr,
+  input  [MASTERS-1:0][         7:0] mst_awlen,
+  input  [MASTERS-1:0][         2:0] mst_awsize,
+  input  [MASTERS-1:0][         1:0] mst_awburst,
+  input  [MASTERS-1:0]               mst_awlock,
+  input  [MASTERS-1:0][         3:0] mst_awcache,
+  input  [MASTERS-1:0][         2:0] mst_awprot,
+  input  [MASTERS-1:0][         3:0] mst_awqos,
+  input  [MASTERS-1:0][         3:0] mst_awregion,
+  input  [MASTERS-1:0]               mst_awvalid,
+  output [MASTERS-1:0]               mst_awready,
 
   // Write Data Channel (Masters)
-  input  [MASTERS-1:0][  XLEN  -1:0] mst_WDATA,
-  input  [MASTERS-1:0][XLEN/8  -1:0] mst_WSTRB,
-  input  [MASTERS-1:0]               mst_WLAST,
-  input  [MASTERS-1:0]               mst_WVALID,
-  output [MASTERS-1:0]               mst_WREADY,
+  input  [MASTERS-1:0][  XLEN  -1:0] mst_wdata,
+  input  [MASTERS-1:0][XLEN/8  -1:0] mst_wstrb,
+  input  [MASTERS-1:0]               mst_wlast,
+  input  [MASTERS-1:0]               mst_wvalid,
+  output [MASTERS-1:0]               mst_wready,
 
   // Write Response Channel (Masters)
-  output [MASTERS-1:0][ID_WIDTH-1:0] mst_BID,
-  output [MASTERS-1:0][         1:0] mst_BRESP,
-  output [MASTERS-1:0]               mst_BVALID,
-  input  [MASTERS-1:0]               mst_BREADY,
+  output [MASTERS-1:0][ID_WIDTH-1:0] mst_bid,
+  output [MASTERS-1:0][         1:0] mst_bresp,
+  output [MASTERS-1:0]               mst_bvalid,
+  input  [MASTERS-1:0]               mst_bready,
 
   // Read Address Channel (Masters)
-  input  [MASTERS-1:0][ID_WIDTH-1:0] mst_ARID,
-  input  [MASTERS-1:0][    PLEN-1:0] mst_ARADDR,
-  input  [MASTERS-1:0][         7:0] mst_ARLEN,
-  input  [MASTERS-1:0][         2:0] mst_ARSIZE,
-  input  [MASTERS-1:0][         1:0] mst_ARBURST,
-  input  [MASTERS-1:0]               mst_ARLOCK,
-  input  [MASTERS-1:0][         3:0] mst_ARCACHE,
-  input  [MASTERS-1:0][         2:0] mst_ARPROT,
-  input  [MASTERS-1:0][         3:0] mst_ARQOS,
-  input  [MASTERS-1:0][         3:0] mst_ARREGION,
-  input  [MASTERS-1:0]               mst_ARVALID,
-  output [MASTERS-1:0]               mst_ARREADY,
+  input  [MASTERS-1:0][ID_WIDTH-1:0] mst_arid,
+  input  [MASTERS-1:0][    PLEN-1:0] mst_araddr,
+  input  [MASTERS-1:0][         7:0] mst_arlen,
+  input  [MASTERS-1:0][         2:0] mst_arsize,
+  input  [MASTERS-1:0][         1:0] mst_arburst,
+  input  [MASTERS-1:0]               mst_arlock,
+  input  [MASTERS-1:0][         3:0] mst_arcache,
+  input  [MASTERS-1:0][         2:0] mst_arprot,
+  input  [MASTERS-1:0][         3:0] mst_arqos,
+  input  [MASTERS-1:0][         3:0] mst_arregion,
+  input  [MASTERS-1:0]               mst_arvalid,
+  output [MASTERS-1:0]               mst_arready,
 
   // Read Data Channel (Masters)
-  output [MASTERS-1:0][ID_WIDTH-1:0] mst_RID,
-  output [MASTERS-1:0][    XLEN-1:0] mst_RDATA,
-  output [MASTERS-1:0][         1:0] mst_RRESP,
-  output [MASTERS-1:0]               mst_RLAST,
-  output [MASTERS-1:0]               mst_RVALID,
-  input  [MASTERS-1:0]               mst_RREADY,
+  output [MASTERS-1:0][ID_WIDTH-1:0] mst_rid,
+  output [MASTERS-1:0][    XLEN-1:0] mst_rdata,
+  output [MASTERS-1:0][         1:0] mst_rresp,
+  output [MASTERS-1:0]               mst_rlast,
+  output [MASTERS-1:0]               mst_rvalid,
+  input  [MASTERS-1:0]               mst_rready,
 
   // Slave Ports; AXI4 slaves connect to these
   input [SLAVES-1:0][PLEN-1:0] slv_addr_mask,
   input [SLAVES-1:0][PLEN-1:0] slv_addr_base,
 
   // Write Address Channel (Slaves)
-  output [SLAVES-1:0][ID_WIDTH-1:0] slv_AWID,
-  output [SLAVES-1:0][    PLEN-1:0] slv_AWADDR,
-  output [SLAVES-1:0][         7:0] slv_AWLEN,
-  output [SLAVES-1:0][         2:0] slv_AWSIZE,
-  output [SLAVES-1:0][         1:0] slv_AWBURST,
-  output [SLAVES-1:0]               slv_AWLOCK,
-  output [SLAVES-1:0][         3:0] slv_AWCACHE,
-  output [SLAVES-1:0][         2:0] slv_AWPROT,
-  output [SLAVES-1:0][         3:0] slv_AWQOS,
-  output [SLAVES-1:0][         3:0] slv_AWREGION,
-  output [SLAVES-1:0]               slv_AWVALID,
-  input  [SLAVES-1:0]               slv_AWREADY,
+  output [SLAVES-1:0][ID_WIDTH-1:0] slv_awid,
+  output [SLAVES-1:0][    PLEN-1:0] slv_awaddr,
+  output [SLAVES-1:0][         7:0] slv_awlen,
+  output [SLAVES-1:0][         2:0] slv_awsize,
+  output [SLAVES-1:0][         1:0] slv_awburst,
+  output [SLAVES-1:0]               slv_awlock,
+  output [SLAVES-1:0][         3:0] slv_awcache,
+  output [SLAVES-1:0][         2:0] slv_awprot,
+  output [SLAVES-1:0][         3:0] slv_awqos,
+  output [SLAVES-1:0][         3:0] slv_awregion,
+  output [SLAVES-1:0]               slv_awvalid,
+  input  [SLAVES-1:0]               slv_awready,
 
   // Write Data Channel (Slaves)
-  output [SLAVES-1:0][  XLEN  -1:0] slv_WDATA,
-  output [SLAVES-1:0][XLEN/8  -1:0] slv_WSTRB,
-  output [SLAVES-1:0]               slv_WLAST,
-  output [SLAVES-1:0]               slv_WVALID,
-  input  [SLAVES-1:0]               slv_WREADY,
+  output [SLAVES-1:0][  XLEN  -1:0] slv_wdata,
+  output [SLAVES-1:0][XLEN/8  -1:0] slv_wstrb,
+  output [SLAVES-1:0]               slv_wlast,
+  output [SLAVES-1:0]               slv_wvalid,
+  input  [SLAVES-1:0]               slv_wready,
 
   // Write Response Channel (Slaves)
-  input  [SLAVES-1:0][ID_WIDTH-1:0] slv_BID,
-  input  [SLAVES-1:0][         1:0] slv_BRESP,
-  input  [SLAVES-1:0]               slv_BVALID,
-  output [SLAVES-1:0]               slv_BREADY,
+  input  [SLAVES-1:0][ID_WIDTH-1:0] slv_bid,
+  input  [SLAVES-1:0][         1:0] slv_bresp,
+  input  [SLAVES-1:0]               slv_bvalid,
+  output [SLAVES-1:0]               slv_bready,
 
   // Read Address Channel (Slaves)
-  output [SLAVES-1:0][ID_WIDTH-1:0] slv_ARID,
-  output [SLAVES-1:0][    PLEN-1:0] slv_ARADDR,
-  output [SLAVES-1:0][         7:0] slv_ARLEN,
-  output [SLAVES-1:0][         2:0] slv_ARSIZE,
-  output [SLAVES-1:0][         1:0] slv_ARBURST,
-  output [SLAVES-1:0]               slv_ARLOCK,
-  output [SLAVES-1:0][         3:0] slv_ARCACHE,
-  output [SLAVES-1:0][         2:0] slv_ARPROT,
-  output [SLAVES-1:0][         3:0] slv_ARQOS,
-  output [SLAVES-1:0][         3:0] slv_ARREGION,
-  output [SLAVES-1:0]               slv_ARVALID,
-  input  [SLAVES-1:0]               slv_ARREADY,
+  output [SLAVES-1:0][ID_WIDTH-1:0] slv_arid,
+  output [SLAVES-1:0][    PLEN-1:0] slv_araddr,
+  output [SLAVES-1:0][         7:0] slv_arlen,
+  output [SLAVES-1:0][         2:0] slv_arsize,
+  output [SLAVES-1:0][         1:0] slv_arburst,
+  output [SLAVES-1:0]               slv_arlock,
+  output [SLAVES-1:0][         3:0] slv_arcache,
+  output [SLAVES-1:0][         2:0] slv_arprot,
+  output [SLAVES-1:0][         3:0] slv_arqos,
+  output [SLAVES-1:0][         3:0] slv_arregion,
+  output [SLAVES-1:0]               slv_arvalid,
+  input  [SLAVES-1:0]               slv_arready,
 
   // Read Data Channel (Slaves)
-  input  [SLAVES-1:0][ID_WIDTH-1:0] slv_RID,
-  input  [SLAVES-1:0][    XLEN-1:0] slv_RDATA,
-  input  [SLAVES-1:0][         1:0] slv_RRESP,
-  input  [SLAVES-1:0]               slv_RLAST,
-  input  [SLAVES-1:0]               slv_RVALID,
-  output [SLAVES-1:0]               slv_RREADY
+  input  [SLAVES-1:0][ID_WIDTH-1:0] slv_rid,
+  input  [SLAVES-1:0][    XLEN-1:0] slv_rdata,
+  input  [SLAVES-1:0][         1:0] slv_rresp,
+  input  [SLAVES-1:0]               slv_rlast,
+  input  [SLAVES-1:0]               slv_rvalid,
+  output [SLAVES-1:0]               slv_rready
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  // Requests and priority information indexed by master.
+  logic [MASTERS-1:0][         2:0] from_mst_priority;
+  logic [MASTERS-1:0][ SLAVES -1:0] from_mst_awreq;
+  logic [MASTERS-1:0][ID_WIDTH-1:0] from_mst_awid;
+  logic [MASTERS-1:0][    PLEN-1:0] from_mst_awaddr;
+  logic [MASTERS-1:0][         7:0] from_mst_awlen;
+  logic [MASTERS-1:0][         2:0] from_mst_awsize;
+  logic [MASTERS-1:0][         1:0] from_mst_awburst;
+  logic [MASTERS-1:0]               from_mst_awlock;
+  logic [MASTERS-1:0][         3:0] from_mst_awcache;
+  logic [MASTERS-1:0][         2:0] from_mst_awprot;
+  logic [MASTERS-1:0][         3:0] from_mst_awqos;
+  logic [MASTERS-1:0][         3:0] from_mst_awregion;
+  logic [MASTERS-1:0]               from_mst_awvalid;
+  logic [MASTERS-1:0][ SLAVES -1:0] to_mst_awready;
 
-  logic [MASTERS-1:0][        2:0]             frommstpriority;
-  logic [MASTERS-1:0][SLAVES -1:0]             frommstAWREQ;
-  logic [MASTERS-1:0][ID_WIDTH-1:0]            frommstAWID;
-  logic [MASTERS-1:0][   PLEN-1:0]             frommstAWADDR;
-  logic [MASTERS-1:0][        7:0]             frommstAWLEN;
-  logic [MASTERS-1:0][        2:0]             frommstAWSIZE;
-  logic [MASTERS-1:0][        1:0]             frommstAWBURST;
-  logic [MASTERS-1:0]                          frommstAWLOCK;
-  logic [MASTERS-1:0][        3:0]             frommstAWCACHE;
-  logic [MASTERS-1:0][        2:0]             frommstAWPROT;
-  logic [MASTERS-1:0][        3:0]             frommstAWQOS;
-  logic [MASTERS-1:0][        3:0]             frommstAWREGION;
-  logic [MASTERS-1:0]                          frommstAWVALID;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstAWREADY;
+  // AXI write data and byte enables.
+  logic [MASTERS-1:0][   XLEN-1:0] from_mst_wdata;
+  logic [MASTERS-1:0][ XLEN/8-1:0] from_mst_wstrb;
+  logic [MASTERS-1:0]              from_mst_wlast;
+  logic [MASTERS-1:0]              from_mst_wvalid;
+  logic [MASTERS-1:0][SLAVES -1:0] to_mst_wready;
 
-  logic [MASTERS-1:0][   XLEN-1:0]             frommstWDATA;
-  logic [MASTERS-1:0][ XLEN/8-1:0]             frommstWSTRB;
-  logic [MASTERS-1:0]                          frommstWLAST;
-  logic [MASTERS-1:0]                          frommstWVALID;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstWREADY;
+  // Write response identifiers, status and handshake.
+  logic [MASTERS-1:0][SLAVES -1:0][ID_WIDTH-1:0] to_mst_bid;
+  logic [MASTERS-1:0][SLAVES -1:0][         1:0] to_mst_bresp;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_bvalid;
+  logic [MASTERS-1:0]                            from_mst_bready;
 
-  logic [MASTERS-1:0][SLAVES -1:0][ID_WIDTH-1:0] tomstBID;
-  logic [MASTERS-1:0][SLAVES -1:0][         1:0] tomstBRESP;
-  logic [MASTERS-1:0][SLAVES -1:0]               tomstBVALID;
-  logic [MASTERS-1:0]                            frommstBREADY;
+  // Read requests and address attributes.
+  logic [MASTERS-1:0][ SLAVES -1:0] from_mst_arreq;
+  logic [MASTERS-1:0][ID_WIDTH-1:0] from_mst_arid;
+  logic [MASTERS-1:0][    PLEN-1:0] from_mst_araddr;
+  logic [MASTERS-1:0][         7:0] from_mst_arlen;
+  logic [MASTERS-1:0][         2:0] from_mst_arsize;
+  logic [MASTERS-1:0][         1:0] from_mst_arburst;
+  logic [MASTERS-1:0]               from_mst_arlock;
+  logic [MASTERS-1:0][         3:0] from_mst_arcache;
+  logic [MASTERS-1:0][         2:0] from_mst_arprot;
+  logic [MASTERS-1:0][         3:0] from_mst_arqos;
+  logic [MASTERS-1:0][         3:0] from_mst_arregion;
+  logic [MASTERS-1:0]               from_mst_arvalid;
+  logic [MASTERS-1:0][ SLAVES -1:0] to_mst_arready;
 
-  logic [MASTERS-1:0][SLAVES -1:0]             frommstARREQ;
-  logic [MASTERS-1:0][ID_WIDTH-1:0]            frommstARID;
-  logic [MASTERS-1:0][   PLEN-1:0]             frommstARADDR;
-  logic [MASTERS-1:0][        7:0]             frommstARLEN;
-  logic [MASTERS-1:0][        2:0]             frommstARSIZE;
-  logic [MASTERS-1:0][        1:0]             frommstARBURST;
-  logic [MASTERS-1:0]                          frommstARLOCK;
-  logic [MASTERS-1:0][        3:0]             frommstARCACHE;
-  logic [MASTERS-1:0][        2:0]             frommstARPROT;
-  logic [MASTERS-1:0][        3:0]             frommstARQOS;
-  logic [MASTERS-1:0][        3:0]             frommstARREGION;
-  logic [MASTERS-1:0]                          frommstARVALID;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstARREADY;
+  // Read data, response status and burst completion.
+  logic [MASTERS-1:0][SLAVES -1:0][ID_WIDTH-1:0] to_mst_rid;
+  logic [MASTERS-1:0][SLAVES -1:0][    XLEN-1:0] to_mst_rdata;
+  logic [MASTERS-1:0][SLAVES -1:0][         1:0] to_mst_rresp;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_rlast;
+  logic [MASTERS-1:0][SLAVES -1:0]               to_mst_rvalid;
+  logic [MASTERS-1:0]                            from_mst_rready;
 
-  logic [MASTERS-1:0][SLAVES -1:0][ID_WIDTH-1:0] tomstRID;
-  logic [MASTERS-1:0][SLAVES -1:0][    XLEN-1:0] tomstRDATA;
-  logic [MASTERS-1:0][SLAVES -1:0][         1:0] tomstRRESP;
-  logic [MASTERS-1:0][SLAVES -1:0]               tomstRLAST;
-  logic [MASTERS-1:0][SLAVES -1:0]               tomstRVALID;
-  logic [MASTERS-1:0]                            frommstRREADY;
+  // Per-channel arbitration and handover controls.
+  logic [MASTERS-1:0]              from_mst_can_switch_wr;
+  logic [MASTERS-1:0]              from_mst_can_switch_rd;
+  logic [MASTERS-1:0][SLAVES -1:0] to_mst_grant_wr;
+  logic [MASTERS-1:0][SLAVES -1:0] to_mst_grant_rd;
 
-  logic [MASTERS-1:0]                          frommst_canswitch_wr;
-  logic [MASTERS-1:0]                          frommst_canswitch_rd;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstgrant_wr;
-  logic [MASTERS-1:0][SLAVES -1:0]             tomstgrant_rd;
+  // Requests presented to each slave in master order.
+  logic [SLAVES -1:0][MASTERS-1:0][         2:0] to_slv_priority;
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_awreq;
+  logic [SLAVES -1:0][MASTERS-1:0][ID_WIDTH-1:0] to_slv_awid;
+  logic [SLAVES -1:0][MASTERS-1:0][    PLEN-1:0] to_slv_awaddr;
+  logic [SLAVES -1:0][MASTERS-1:0][         7:0] to_slv_awlen;
+  logic [SLAVES -1:0][MASTERS-1:0][         2:0] to_slv_awsize;
+  logic [SLAVES -1:0][MASTERS-1:0][         1:0] to_slv_awburst;
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_awlock;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_awcache;
+  logic [SLAVES -1:0][MASTERS-1:0][         2:0] to_slv_awprot;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_awqos;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_awregion;
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_awvalid;
+  logic [SLAVES -1:0]                            from_slv_awready;
 
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvpriority;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvAWREQ;
-  logic [SLAVES -1:0][MASTERS-1:0][ID_WIDTH-1:0] toslvAWID;
-  logic [SLAVES -1:0][MASTERS-1:0][  PLEN-1:0] toslvAWADDR;
-  logic [SLAVES -1:0][MASTERS-1:0][       7:0] toslvAWLEN;
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvAWSIZE;
-  logic [SLAVES -1:0][MASTERS-1:0][       1:0] toslvAWBURST;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvAWLOCK;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvAWCACHE;
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvAWPROT;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvAWQOS;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvAWREGION;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvAWVALID;
-  logic [SLAVES -1:0]                          fromslvAWREADY;
+  // AXI write data and byte enables.
+  logic [SLAVES -1:0][MASTERS-1:0][  XLEN-1:0] to_slv_wdata;
+  logic [SLAVES -1:0][MASTERS-1:0][XLEN/8-1:0] to_slv_wstrb;
+  logic [SLAVES -1:0][MASTERS-1:0]             to_slv_wlast;
+  logic [SLAVES -1:0][MASTERS-1:0]             to_slv_wvalid;
+  logic [SLAVES -1:0]                          from_slv_wready;
 
-  logic [SLAVES -1:0][MASTERS-1:0][  XLEN-1:0] toslvWDATA;
-  logic [SLAVES -1:0][MASTERS-1:0][XLEN/8-1:0] toslvWSTRB;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvWLAST;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvWVALID;
-  logic [SLAVES -1:0]                          fromslvWREADY;
+  // Write response identifiers, status and handshake.
+  logic [SLAVES -1:0][ID_WIDTH-1:0] from_slv_bid;
+  logic [SLAVES -1:0][         1:0] from_slv_bresp;
+  logic [SLAVES -1:0]               from_slv_bvalid;
+  logic [SLAVES -1:0][ MASTERS-1:0] to_slv_bready;
 
-  logic [SLAVES -1:0][ID_WIDTH-1:0]            fromslvBID;
-  logic [SLAVES -1:0][         1:0]            fromslvBRESP;
-  logic [SLAVES -1:0]                          fromslvBVALID;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvBREADY;
+  // Read requests and address attributes.
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_arreq;
+  logic [SLAVES -1:0][MASTERS-1:0][ID_WIDTH-1:0] to_slv_arid;
+  logic [SLAVES -1:0][MASTERS-1:0][    PLEN-1:0] to_slv_araddr;
+  logic [SLAVES -1:0][MASTERS-1:0][         7:0] to_slv_arlen;
+  logic [SLAVES -1:0][MASTERS-1:0][         2:0] to_slv_arsize;
+  logic [SLAVES -1:0][MASTERS-1:0][         1:0] to_slv_arburst;
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_arlock;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_arcache;
+  logic [SLAVES -1:0][MASTERS-1:0][         2:0] to_slv_arprot;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_arqos;
+  logic [SLAVES -1:0][MASTERS-1:0][         3:0] to_slv_arregion;
+  logic [SLAVES -1:0][MASTERS-1:0]               to_slv_arvalid;
+  logic [SLAVES -1:0]                            from_slv_arready;
 
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvARREQ;
-  logic [SLAVES -1:0][MASTERS-1:0][ID_WIDTH-1:0] toslvARID;
-  logic [SLAVES -1:0][MASTERS-1:0][  PLEN-1:0] toslvARADDR;
-  logic [SLAVES -1:0][MASTERS-1:0][       7:0] toslvARLEN;
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvARSIZE;
-  logic [SLAVES -1:0][MASTERS-1:0][       1:0] toslvARBURST;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvARLOCK;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvARCACHE;
-  logic [SLAVES -1:0][MASTERS-1:0][       2:0] toslvARPROT;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvARQOS;
-  logic [SLAVES -1:0][MASTERS-1:0][       3:0] toslvARREGION;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvARVALID;
-  logic [SLAVES -1:0]                          fromslvARREADY;
+  // Read data, response status and burst completion.
+  logic [SLAVES -1:0][ID_WIDTH-1:0] from_slv_rid;
+  logic [SLAVES -1:0][    XLEN-1:0] from_slv_rdata;
+  logic [SLAVES -1:0][         1:0] from_slv_rresp;
+  logic [SLAVES -1:0]               from_slv_rlast;
+  logic [SLAVES -1:0]               from_slv_rvalid;
+  logic [SLAVES -1:0][ MASTERS-1:0] to_slv_rready;
 
-  logic [SLAVES -1:0][ID_WIDTH-1:0]            fromslvRID;
-  logic [SLAVES -1:0][    XLEN-1:0]            fromslvRDATA;
-  logic [SLAVES -1:0][         1:0]            fromslvRRESP;
-  logic [SLAVES -1:0]                          fromslvRLAST;
-  logic [SLAVES -1:0]                          fromslvRVALID;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslvRREADY;
+  // Per-channel arbitration and handover controls.
+  logic [SLAVES -1:0][MASTERS-1:0] to_slv_can_switch_wr;
+  logic [SLAVES -1:0][MASTERS-1:0] to_slv_can_switch_rd;
+  logic [SLAVES -1:0][MASTERS-1:0] from_slv_grant_wr;
+  logic [SLAVES -1:0][MASTERS-1:0] from_slv_grant_rd;
 
-  logic [SLAVES -1:0][MASTERS-1:0]             toslv_canswitch_wr;
-  logic [SLAVES -1:0][MASTERS-1:0]             toslv_canswitch_rd;
-  logic [SLAVES -1:0][MASTERS-1:0]             fromslvgrant_wr;
-  logic [SLAVES -1:0][MASTERS-1:0]             fromslvgrant_rd;
-
-  genvar m, s;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Elaboration indices for the replicated bus connections.
+  genvar master_index;
+  genvar slave_index;
 
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_master_ports
+    // Replicate the request decoder for each master.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_master_ports
+      // Decode requests and select a response for this master.
       peripheral_msi_master_port_axi4 #(
         .PLEN    (PLEN),
         .XLEN    (XLEN),
         .ID_WIDTH(ID_WIDTH),
         .MASTERS (MASTERS),
         .SLAVES  (SLAVES)
-      ) master_port (
-        .ARESETn(ARESETn),
-        .ACLK   (ACLK),
+      ) u_master_port (
+        .areset_n(areset_n),
+        .aclk    (aclk),
 
-        .mst_priority(mst_priority[m]),
-        .mst_AWID    (mst_AWID[m]),
-        .mst_AWADDR  (mst_AWADDR[m]),
-        .mst_AWLEN   (mst_AWLEN[m]),
-        .mst_AWSIZE  (mst_AWSIZE[m]),
-        .mst_AWBURST (mst_AWBURST[m]),
-        .mst_AWLOCK  (mst_AWLOCK[m]),
-        .mst_AWCACHE (mst_AWCACHE[m]),
-        .mst_AWPROT  (mst_AWPROT[m]),
-        .mst_AWQOS   (mst_AWQOS[m]),
-        .mst_AWREGION(mst_AWREGION[m]),
-        .mst_AWVALID (mst_AWVALID[m]),
-        .mst_AWREADY (mst_AWREADY[m]),
-        .mst_WDATA   (mst_WDATA[m]),
-        .mst_WSTRB   (mst_WSTRB[m]),
-        .mst_WLAST   (mst_WLAST[m]),
-        .mst_WVALID  (mst_WVALID[m]),
-        .mst_WREADY  (mst_WREADY[m]),
-        .mst_BID     (mst_BID[m]),
-        .mst_BRESP   (mst_BRESP[m]),
-        .mst_BVALID  (mst_BVALID[m]),
-        .mst_BREADY  (mst_BREADY[m]),
-        .mst_ARID    (mst_ARID[m]),
-        .mst_ARADDR  (mst_ARADDR[m]),
-        .mst_ARLEN   (mst_ARLEN[m]),
-        .mst_ARSIZE  (mst_ARSIZE[m]),
-        .mst_ARBURST (mst_ARBURST[m]),
-        .mst_ARLOCK  (mst_ARLOCK[m]),
-        .mst_ARCACHE (mst_ARCACHE[m]),
-        .mst_ARPROT  (mst_ARPROT[m]),
-        .mst_ARQOS   (mst_ARQOS[m]),
-        .mst_ARREGION(mst_ARREGION[m]),
-        .mst_ARVALID (mst_ARVALID[m]),
-        .mst_ARREADY (mst_ARREADY[m]),
-        .mst_RID     (mst_RID[m]),
-        .mst_RDATA   (mst_RDATA[m]),
-        .mst_RRESP   (mst_RRESP[m]),
-        .mst_RLAST   (mst_RLAST[m]),
-        .mst_RVALID  (mst_RVALID[m]),
-        .mst_RREADY  (mst_RREADY[m]),
+        .mst_priority(mst_priority[master_index]),
+        .mst_awid    (mst_awid[master_index]),
+        .mst_awaddr  (mst_awaddr[master_index]),
+        .mst_awlen   (mst_awlen[master_index]),
+        .mst_awsize  (mst_awsize[master_index]),
+        .mst_awburst (mst_awburst[master_index]),
+        .mst_awlock  (mst_awlock[master_index]),
+        .mst_awcache (mst_awcache[master_index]),
+        .mst_awprot  (mst_awprot[master_index]),
+        .mst_awqos   (mst_awqos[master_index]),
+        .mst_awregion(mst_awregion[master_index]),
+        .mst_awvalid (mst_awvalid[master_index]),
+        .mst_awready (mst_awready[master_index]),
+        .mst_wdata   (mst_wdata[master_index]),
+        .mst_wstrb   (mst_wstrb[master_index]),
+        .mst_wlast   (mst_wlast[master_index]),
+        .mst_wvalid  (mst_wvalid[master_index]),
+        .mst_wready  (mst_wready[master_index]),
+        .mst_bid     (mst_bid[master_index]),
+        .mst_bresp   (mst_bresp[master_index]),
+        .mst_bvalid  (mst_bvalid[master_index]),
+        .mst_bready  (mst_bready[master_index]),
+        .mst_arid    (mst_arid[master_index]),
+        .mst_araddr  (mst_araddr[master_index]),
+        .mst_arlen   (mst_arlen[master_index]),
+        .mst_arsize  (mst_arsize[master_index]),
+        .mst_arburst (mst_arburst[master_index]),
+        .mst_arlock  (mst_arlock[master_index]),
+        .mst_arcache (mst_arcache[master_index]),
+        .mst_arprot  (mst_arprot[master_index]),
+        .mst_arqos   (mst_arqos[master_index]),
+        .mst_arregion(mst_arregion[master_index]),
+        .mst_arvalid (mst_arvalid[master_index]),
+        .mst_arready (mst_arready[master_index]),
+        .mst_rid     (mst_rid[master_index]),
+        .mst_rdata   (mst_rdata[master_index]),
+        .mst_rresp   (mst_rresp[master_index]),
+        .mst_rlast   (mst_rlast[master_index]),
+        .mst_rvalid  (mst_rvalid[master_index]),
+        .mst_rready  (mst_rready[master_index]),
 
-        .slvADDRmask(slv_addr_mask),
-        .slvADDRbase(slv_addr_base),
-        .slvpriority(frommstpriority[m]),
-        .slvAWREQ   (frommstAWREQ[m]),
-        .slvAWID    (frommstAWID[m]),
-        .slvAWADDR  (frommstAWADDR[m]),
-        .slvAWLEN   (frommstAWLEN[m]),
-        .slvAWSIZE  (frommstAWSIZE[m]),
-        .slvAWBURST (frommstAWBURST[m]),
-        .slvAWLOCK  (frommstAWLOCK[m]),
-        .slvAWCACHE (frommstAWCACHE[m]),
-        .slvAWPROT  (frommstAWPROT[m]),
-        .slvAWQOS   (frommstAWQOS[m]),
-        .slvAWREGION(frommstAWREGION[m]),
-        .slvAWVALID (frommstAWVALID[m]),
-        .slvAWREADY (tomstAWREADY[m]),
-        .slvWDATA   (frommstWDATA[m]),
-        .slvWSTRB   (frommstWSTRB[m]),
-        .slvWLAST   (frommstWLAST[m]),
-        .slvWVALID  (frommstWVALID[m]),
-        .slvWREADY  (tomstWREADY[m]),
-        .slvBID     (tomstBID[m]),
-        .slvBRESP   (tomstBRESP[m]),
-        .slvBVALID  (tomstBVALID[m]),
-        .slvBREADY  (frommstBREADY[m]),
-        .slvARREQ   (frommstARREQ[m]),
-        .slvARID    (frommstARID[m]),
-        .slvARADDR  (frommstARADDR[m]),
-        .slvARLEN   (frommstARLEN[m]),
-        .slvARSIZE  (frommstARSIZE[m]),
-        .slvARBURST (frommstARBURST[m]),
-        .slvARLOCK  (frommstARLOCK[m]),
-        .slvARCACHE (frommstARCACHE[m]),
-        .slvARPROT  (frommstARPROT[m]),
-        .slvARQOS   (frommstARQOS[m]),
-        .slvARREGION(frommstARREGION[m]),
-        .slvARVALID (frommstARVALID[m]),
-        .slvARREADY (tomstARREADY[m]),
-        .slvRID     (tomstRID[m]),
-        .slvRDATA   (tomstRDATA[m]),
-        .slvRRESP   (tomstRRESP[m]),
-        .slvRLAST   (tomstRLAST[m]),
-        .slvRVALID  (tomstRVALID[m]),
-        .slvRREADY  (frommstRREADY[m]),
+        .slv_addr_mask(slv_addr_mask),
+        .slv_addr_base(slv_addr_base),
+        .slv_priority (from_mst_priority[master_index]),
+        .slv_awreq    (from_mst_awreq[master_index]),
+        .slv_awid     (from_mst_awid[master_index]),
+        .slv_awaddr   (from_mst_awaddr[master_index]),
+        .slv_awlen    (from_mst_awlen[master_index]),
+        .slv_awsize   (from_mst_awsize[master_index]),
+        .slv_awburst  (from_mst_awburst[master_index]),
+        .slv_awlock   (from_mst_awlock[master_index]),
+        .slv_awcache  (from_mst_awcache[master_index]),
+        .slv_awprot   (from_mst_awprot[master_index]),
+        .slv_awqos    (from_mst_awqos[master_index]),
+        .slv_awregion (from_mst_awregion[master_index]),
+        .slv_awvalid  (from_mst_awvalid[master_index]),
+        .slv_awready  (to_mst_awready[master_index]),
+        .slv_wdata    (from_mst_wdata[master_index]),
+        .slv_wstrb    (from_mst_wstrb[master_index]),
+        .slv_wlast    (from_mst_wlast[master_index]),
+        .slv_wvalid   (from_mst_wvalid[master_index]),
+        .slv_wready   (to_mst_wready[master_index]),
+        .slv_bid      (to_mst_bid[master_index]),
+        .slv_bresp    (to_mst_bresp[master_index]),
+        .slv_bvalid   (to_mst_bvalid[master_index]),
+        .slv_bready   (from_mst_bready[master_index]),
+        .slv_arreq    (from_mst_arreq[master_index]),
+        .slv_arid     (from_mst_arid[master_index]),
+        .slv_araddr   (from_mst_araddr[master_index]),
+        .slv_arlen    (from_mst_arlen[master_index]),
+        .slv_arsize   (from_mst_arsize[master_index]),
+        .slv_arburst  (from_mst_arburst[master_index]),
+        .slv_arlock   (from_mst_arlock[master_index]),
+        .slv_arcache  (from_mst_arcache[master_index]),
+        .slv_arprot   (from_mst_arprot[master_index]),
+        .slv_arqos    (from_mst_arqos[master_index]),
+        .slv_arregion (from_mst_arregion[master_index]),
+        .slv_arvalid  (from_mst_arvalid[master_index]),
+        .slv_arready  (to_mst_arready[master_index]),
+        .slv_rid      (to_mst_rid[master_index]),
+        .slv_rdata    (to_mst_rdata[master_index]),
+        .slv_rresp    (to_mst_rresp[master_index]),
+        .slv_rlast    (to_mst_rlast[master_index]),
+        .slv_rvalid   (to_mst_rvalid[master_index]),
+        .slv_rready   (from_mst_rready[master_index]),
 
-        .can_switch_wr    (frommst_canswitch_wr[m]),
-        .can_switch_rd    (frommst_canswitch_rd[m]),
-        .master_granted_wr(tomstgrant_wr[m]),
-        .master_granted_rd(tomstgrant_rd[m])
+        .can_switch_wr    (from_mst_can_switch_wr[master_index]),
+        .can_switch_rd    (from_mst_can_switch_rd[master_index]),
+        .master_granted_wr(to_mst_grant_wr[master_index]),
+        .master_granted_rd(to_mst_grant_rd[master_index])
       );
     end
   endgenerate
 
   // Crossbar wire mangling: Master --> Slave
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_m2s_slave
-      for (m = 0; m < MASTERS; m = m + 1) begin : gen_m2s_master
-        assign toslvpriority[s][m]      = frommstpriority[m];
-        assign toslvAWREQ[s][m]         = frommstAWREQ[m][s];
-        assign toslvAWID[s][m]          = frommstAWID[m];
-        assign toslvAWADDR[s][m]        = frommstAWADDR[m];
-        assign toslvAWLEN[s][m]         = frommstAWLEN[m];
-        assign toslvAWSIZE[s][m]        = frommstAWSIZE[m];
-        assign toslvAWBURST[s][m]       = frommstAWBURST[m];
-        assign toslvAWLOCK[s][m]        = frommstAWLOCK[m];
-        assign toslvAWCACHE[s][m]       = frommstAWCACHE[m];
-        assign toslvAWPROT[s][m]        = frommstAWPROT[m];
-        assign toslvAWQOS[s][m]         = frommstAWQOS[m];
-        assign toslvAWREGION[s][m]      = frommstAWREGION[m];
-        assign toslvAWVALID[s][m]       = frommstAWVALID[m] & frommstAWREQ[m][s];
-        assign toslvWDATA[s][m]         = frommstWDATA[m];
-        assign toslvWSTRB[s][m]         = frommstWSTRB[m];
-        assign toslvWLAST[s][m]         = frommstWLAST[m];
-        assign toslvWVALID[s][m]        = frommstWVALID[m] & frommstAWREQ[m][s];
-        assign toslvBREADY[s][m]        = frommstBREADY[m] & frommstAWREQ[m][s];
-        assign toslvARREQ[s][m]         = frommstARREQ[m][s];
-        assign toslvARID[s][m]          = frommstARID[m];
-        assign toslvARADDR[s][m]        = frommstARADDR[m];
-        assign toslvARLEN[s][m]         = frommstARLEN[m];
-        assign toslvARSIZE[s][m]        = frommstARSIZE[m];
-        assign toslvARBURST[s][m]       = frommstARBURST[m];
-        assign toslvARLOCK[s][m]        = frommstARLOCK[m];
-        assign toslvARCACHE[s][m]       = frommstARCACHE[m];
-        assign toslvARPROT[s][m]        = frommstARPROT[m];
-        assign toslvARQOS[s][m]         = frommstARQOS[m];
-        assign toslvARREGION[s][m]      = frommstARREGION[m];
-        assign toslvARVALID[s][m]       = frommstARVALID[m] & frommstARREQ[m][s];
-        assign toslvRREADY[s][m]        = frommstRREADY[m] & frommstARREQ[m][s];
-        assign toslv_canswitch_wr[s][m] = frommst_canswitch_wr[m] | ~frommstAWREQ[m][s];
-        assign toslv_canswitch_rd[s][m] = frommst_canswitch_rd[m] | ~frommstARREQ[m][s];
+    // Select the slave dimension of the routing matrix.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_m2s_slave
+      // Select the master dimension of the routing matrix.
+      for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_m2s_master
+        assign to_slv_priority[slave_index][master_index] = from_mst_priority[master_index];
+        assign to_slv_awreq[slave_index][master_index] = from_mst_awreq[master_index][slave_index];
+        assign to_slv_awid[slave_index][master_index] = from_mst_awid[master_index];
+        assign to_slv_awaddr[slave_index][master_index] = from_mst_awaddr[master_index];
+        assign to_slv_awlen[slave_index][master_index] = from_mst_awlen[master_index];
+        assign to_slv_awsize[slave_index][master_index] = from_mst_awsize[master_index];
+        assign to_slv_awburst[slave_index][master_index] = from_mst_awburst[master_index];
+        assign to_slv_awlock[slave_index][master_index] = from_mst_awlock[master_index];
+        assign to_slv_awcache[slave_index][master_index] = from_mst_awcache[master_index];
+        assign to_slv_awprot[slave_index][master_index] = from_mst_awprot[master_index];
+        assign to_slv_awqos[slave_index][master_index] = from_mst_awqos[master_index];
+        assign to_slv_awregion[slave_index][master_index] = from_mst_awregion[master_index];
+        assign to_slv_awvalid[slave_index][master_index] = from_mst_awvalid[master_index] &
+          from_mst_awreq[master_index][slave_index];
+        assign to_slv_wdata[slave_index][master_index] = from_mst_wdata[master_index];
+        assign to_slv_wstrb[slave_index][master_index] = from_mst_wstrb[master_index];
+        assign to_slv_wlast[slave_index][master_index] = from_mst_wlast[master_index];
+        assign to_slv_wvalid[slave_index][master_index] = from_mst_wvalid[master_index] &
+          from_mst_awreq[master_index][slave_index];
+        assign to_slv_bready[slave_index][master_index] = from_mst_bready[master_index] &
+          from_mst_awreq[master_index][slave_index];
+        assign to_slv_arreq[slave_index][master_index] = from_mst_arreq[master_index][slave_index];
+        assign to_slv_arid[slave_index][master_index] = from_mst_arid[master_index];
+        assign to_slv_araddr[slave_index][master_index] = from_mst_araddr[master_index];
+        assign to_slv_arlen[slave_index][master_index] = from_mst_arlen[master_index];
+        assign to_slv_arsize[slave_index][master_index] = from_mst_arsize[master_index];
+        assign to_slv_arburst[slave_index][master_index] = from_mst_arburst[master_index];
+        assign to_slv_arlock[slave_index][master_index] = from_mst_arlock[master_index];
+        assign to_slv_arcache[slave_index][master_index] = from_mst_arcache[master_index];
+        assign to_slv_arprot[slave_index][master_index] = from_mst_arprot[master_index];
+        assign to_slv_arqos[slave_index][master_index] = from_mst_arqos[master_index];
+        assign to_slv_arregion[slave_index][master_index] = from_mst_arregion[master_index];
+        assign to_slv_arvalid[slave_index][master_index] = from_mst_arvalid[master_index] &
+          from_mst_arreq[master_index][slave_index];
+        assign to_slv_rready[slave_index][master_index] = from_mst_rready[master_index] &
+          from_mst_arreq[master_index][slave_index];
+        assign to_slv_can_switch_wr[slave_index][master_index] =
+          from_mst_can_switch_wr[master_index] | ~from_mst_awreq[master_index][slave_index];
+        assign to_slv_can_switch_rd[slave_index][master_index] =
+          from_mst_can_switch_rd[master_index] | ~from_mst_arreq[master_index][slave_index];
       end
     end
   endgenerate
 
   // Crossbar wire mangling: Slave --> Master
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_s2m_master
-      for (s = 0; s < SLAVES; s = s + 1) begin : gen_s2m_slave
-        assign tomstgrant_wr[m][s] = fromslvgrant_wr[s][m];
-        assign tomstgrant_rd[m][s] = fromslvgrant_rd[s][m];
-        assign tomstAWREADY[m][s]  = fromslvAWREADY[s];
-        assign tomstWREADY[m][s]   = fromslvWREADY[s];
-        assign tomstBID[m][s]      = fromslvBID[s];
-        assign tomstBRESP[m][s]    = fromslvBRESP[s];
-        assign tomstBVALID[m][s]   = fromslvBVALID[s];
-        assign tomstARREADY[m][s]  = fromslvARREADY[s];
-        assign tomstRID[m][s]      = fromslvRID[s];
-        assign tomstRDATA[m][s]    = fromslvRDATA[s];
-        assign tomstRRESP[m][s]    = fromslvRRESP[s];
-        assign tomstRLAST[m][s]    = fromslvRLAST[s];
-        assign tomstRVALID[m][s]   = fromslvRVALID[s];
+    // Select the master dimension of the routing matrix.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_s2m_master
+      // Select the slave dimension of the routing matrix.
+      for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_s2m_slave
+        assign to_mst_grant_wr[master_index][slave_index] = from_slv_grant_wr[slave_index][master_index];
+        assign to_mst_grant_rd[master_index][slave_index] = from_slv_grant_rd[slave_index][master_index];
+        assign to_mst_awready[master_index][slave_index]  = from_slv_awready[slave_index];
+        assign to_mst_wready[master_index][slave_index]   = from_slv_wready[slave_index];
+        assign to_mst_bid[master_index][slave_index]      = from_slv_bid[slave_index];
+        assign to_mst_bresp[master_index][slave_index]    = from_slv_bresp[slave_index];
+        assign to_mst_bvalid[master_index][slave_index]   = from_slv_bvalid[slave_index];
+        assign to_mst_arready[master_index][slave_index]  = from_slv_arready[slave_index];
+        assign to_mst_rid[master_index][slave_index]      = from_slv_rid[slave_index];
+        assign to_mst_rdata[master_index][slave_index]    = from_slv_rdata[slave_index];
+        assign to_mst_rresp[master_index][slave_index]    = from_slv_rresp[slave_index];
+        assign to_mst_rlast[master_index][slave_index]    = from_slv_rlast[slave_index];
+        assign to_mst_rvalid[master_index][slave_index]   = from_slv_rvalid[slave_index];
       end
     end
   endgenerate
 
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_slave_ports
+    // Replicate the arbiter for each slave.
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_slave_ports
+      // Arbitrate among masters requesting this target.
       peripheral_msi_slave_port_axi4 #(
         .PLEN    (PLEN),
         .XLEN    (XLEN),
         .ID_WIDTH(ID_WIDTH),
         .MASTERS (MASTERS),
         .SLAVES  (SLAVES)
-      ) slave_port (
-        .ARESETn(ARESETn),
-        .ACLK   (ACLK),
+      ) u_slave_port (
+        .areset_n(areset_n),
+        .aclk    (aclk),
 
-        .mstpriority(toslvpriority[s]),
-        .mstAWREQ   (toslvAWREQ[s]),
-        .mstAWID    (toslvAWID[s]),
-        .mstAWADDR  (toslvAWADDR[s]),
-        .mstAWLEN   (toslvAWLEN[s]),
-        .mstAWSIZE  (toslvAWSIZE[s]),
-        .mstAWBURST (toslvAWBURST[s]),
-        .mstAWLOCK  (toslvAWLOCK[s]),
-        .mstAWCACHE (toslvAWCACHE[s]),
-        .mstAWPROT  (toslvAWPROT[s]),
-        .mstAWQOS   (toslvAWQOS[s]),
-        .mstAWREGION(toslvAWREGION[s]),
-        .mstAWVALID (toslvAWVALID[s]),
-        .mstAWREADY (fromslvAWREADY[s]),
-        .mstWDATA   (toslvWDATA[s]),
-        .mstWSTRB   (toslvWSTRB[s]),
-        .mstWLAST   (toslvWLAST[s]),
-        .mstWVALID  (toslvWVALID[s]),
-        .mstWREADY  (fromslvWREADY[s]),
-        .mstBID     (fromslvBID[s]),
-        .mstBRESP   (fromslvBRESP[s]),
-        .mstBVALID  (fromslvBVALID[s]),
-        .mstBREADY  (toslvBREADY[s]),
-        .mstARREQ   (toslvARREQ[s]),
-        .mstARID    (toslvARID[s]),
-        .mstARADDR  (toslvARADDR[s]),
-        .mstARLEN   (toslvARLEN[s]),
-        .mstARSIZE  (toslvARSIZE[s]),
-        .mstARBURST (toslvARBURST[s]),
-        .mstARLOCK  (toslvARLOCK[s]),
-        .mstARCACHE (toslvARCACHE[s]),
-        .mstARPROT  (toslvARPROT[s]),
-        .mstARQOS   (toslvARQOS[s]),
-        .mstARREGION(toslvARREGION[s]),
-        .mstARVALID (toslvARVALID[s]),
-        .mstARREADY (fromslvARREADY[s]),
-        .mstRID     (fromslvRID[s]),
-        .mstRDATA   (fromslvRDATA[s]),
-        .mstRRESP   (fromslvRRESP[s]),
-        .mstRLAST   (fromslvRLAST[s]),
-        .mstRVALID  (fromslvRVALID[s]),
-        .mstRREADY  (toslvRREADY[s]),
+        .mst_priority(to_slv_priority[slave_index]),
+        .mst_awreq   (to_slv_awreq[slave_index]),
+        .mst_awid    (to_slv_awid[slave_index]),
+        .mst_awaddr  (to_slv_awaddr[slave_index]),
+        .mst_awlen   (to_slv_awlen[slave_index]),
+        .mst_awsize  (to_slv_awsize[slave_index]),
+        .mst_awburst (to_slv_awburst[slave_index]),
+        .mst_awlock  (to_slv_awlock[slave_index]),
+        .mst_awcache (to_slv_awcache[slave_index]),
+        .mst_awprot  (to_slv_awprot[slave_index]),
+        .mst_awqos   (to_slv_awqos[slave_index]),
+        .mst_awregion(to_slv_awregion[slave_index]),
+        .mst_awvalid (to_slv_awvalid[slave_index]),
+        .mst_awready (from_slv_awready[slave_index]),
+        .mst_wdata   (to_slv_wdata[slave_index]),
+        .mst_wstrb   (to_slv_wstrb[slave_index]),
+        .mst_wlast   (to_slv_wlast[slave_index]),
+        .mst_wvalid  (to_slv_wvalid[slave_index]),
+        .mst_wready  (from_slv_wready[slave_index]),
+        .mst_bid     (from_slv_bid[slave_index]),
+        .mst_bresp   (from_slv_bresp[slave_index]),
+        .mst_bvalid  (from_slv_bvalid[slave_index]),
+        .mst_bready  (to_slv_bready[slave_index]),
+        .mst_arreq   (to_slv_arreq[slave_index]),
+        .mst_arid    (to_slv_arid[slave_index]),
+        .mst_araddr  (to_slv_araddr[slave_index]),
+        .mst_arlen   (to_slv_arlen[slave_index]),
+        .mst_arsize  (to_slv_arsize[slave_index]),
+        .mst_arburst (to_slv_arburst[slave_index]),
+        .mst_arlock  (to_slv_arlock[slave_index]),
+        .mst_arcache (to_slv_arcache[slave_index]),
+        .mst_arprot  (to_slv_arprot[slave_index]),
+        .mst_arqos   (to_slv_arqos[slave_index]),
+        .mst_arregion(to_slv_arregion[slave_index]),
+        .mst_arvalid (to_slv_arvalid[slave_index]),
+        .mst_arready (from_slv_arready[slave_index]),
+        .mst_rid     (from_slv_rid[slave_index]),
+        .mst_rdata   (from_slv_rdata[slave_index]),
+        .mst_rresp   (from_slv_rresp[slave_index]),
+        .mst_rlast   (from_slv_rlast[slave_index]),
+        .mst_rvalid  (from_slv_rvalid[slave_index]),
+        .mst_rready  (to_slv_rready[slave_index]),
 
-        .slv_AWID    (slv_AWID[s]),
-        .slv_AWADDR  (slv_AWADDR[s]),
-        .slv_AWLEN   (slv_AWLEN[s]),
-        .slv_AWSIZE  (slv_AWSIZE[s]),
-        .slv_AWBURST (slv_AWBURST[s]),
-        .slv_AWLOCK  (slv_AWLOCK[s]),
-        .slv_AWCACHE (slv_AWCACHE[s]),
-        .slv_AWPROT  (slv_AWPROT[s]),
-        .slv_AWQOS   (slv_AWQOS[s]),
-        .slv_AWREGION(slv_AWREGION[s]),
-        .slv_AWVALID (slv_AWVALID[s]),
-        .slv_AWREADY (slv_AWREADY[s]),
-        .slv_WDATA   (slv_WDATA[s]),
-        .slv_WSTRB   (slv_WSTRB[s]),
-        .slv_WLAST   (slv_WLAST[s]),
-        .slv_WVALID  (slv_WVALID[s]),
-        .slv_WREADY  (slv_WREADY[s]),
-        .slv_BID     (slv_BID[s]),
-        .slv_BRESP   (slv_BRESP[s]),
-        .slv_BVALID  (slv_BVALID[s]),
-        .slv_BREADY  (slv_BREADY[s]),
-        .slv_ARID    (slv_ARID[s]),
-        .slv_ARADDR  (slv_ARADDR[s]),
-        .slv_ARLEN   (slv_ARLEN[s]),
-        .slv_ARSIZE  (slv_ARSIZE[s]),
-        .slv_ARBURST (slv_ARBURST[s]),
-        .slv_ARLOCK  (slv_ARLOCK[s]),
-        .slv_ARCACHE (slv_ARCACHE[s]),
-        .slv_ARPROT  (slv_ARPROT[s]),
-        .slv_ARQOS   (slv_ARQOS[s]),
-        .slv_ARREGION(slv_ARREGION[s]),
-        .slv_ARVALID (slv_ARVALID[s]),
-        .slv_ARREADY (slv_ARREADY[s]),
-        .slv_RID     (slv_RID[s]),
-        .slv_RDATA   (slv_RDATA[s]),
-        .slv_RRESP   (slv_RRESP[s]),
-        .slv_RLAST   (slv_RLAST[s]),
-        .slv_RVALID  (slv_RVALID[s]),
-        .slv_RREADY  (slv_RREADY[s]),
+        .slv_awid    (slv_awid[slave_index]),
+        .slv_awaddr  (slv_awaddr[slave_index]),
+        .slv_awlen   (slv_awlen[slave_index]),
+        .slv_awsize  (slv_awsize[slave_index]),
+        .slv_awburst (slv_awburst[slave_index]),
+        .slv_awlock  (slv_awlock[slave_index]),
+        .slv_awcache (slv_awcache[slave_index]),
+        .slv_awprot  (slv_awprot[slave_index]),
+        .slv_awqos   (slv_awqos[slave_index]),
+        .slv_awregion(slv_awregion[slave_index]),
+        .slv_awvalid (slv_awvalid[slave_index]),
+        .slv_awready (slv_awready[slave_index]),
+        .slv_wdata   (slv_wdata[slave_index]),
+        .slv_wstrb   (slv_wstrb[slave_index]),
+        .slv_wlast   (slv_wlast[slave_index]),
+        .slv_wvalid  (slv_wvalid[slave_index]),
+        .slv_wready  (slv_wready[slave_index]),
+        .slv_bid     (slv_bid[slave_index]),
+        .slv_bresp   (slv_bresp[slave_index]),
+        .slv_bvalid  (slv_bvalid[slave_index]),
+        .slv_bready  (slv_bready[slave_index]),
+        .slv_arid    (slv_arid[slave_index]),
+        .slv_araddr  (slv_araddr[slave_index]),
+        .slv_arlen   (slv_arlen[slave_index]),
+        .slv_arsize  (slv_arsize[slave_index]),
+        .slv_arburst (slv_arburst[slave_index]),
+        .slv_arlock  (slv_arlock[slave_index]),
+        .slv_arcache (slv_arcache[slave_index]),
+        .slv_arprot  (slv_arprot[slave_index]),
+        .slv_arqos   (slv_arqos[slave_index]),
+        .slv_arregion(slv_arregion[slave_index]),
+        .slv_arvalid (slv_arvalid[slave_index]),
+        .slv_arready (slv_arready[slave_index]),
+        .slv_rid     (slv_rid[slave_index]),
+        .slv_rdata   (slv_rdata[slave_index]),
+        .slv_rresp   (slv_rresp[slave_index]),
+        .slv_rlast   (slv_rlast[slave_index]),
+        .slv_rvalid  (slv_rvalid[slave_index]),
+        .slv_rready  (slv_rready[slave_index]),
 
-        .can_switch_wr    (toslv_canswitch_wr[s]),
-        .can_switch_rd    (toslv_canswitch_rd[s]),
-        .granted_master_wr(fromslvgrant_wr[s]),
-        .granted_master_rd(fromslvgrant_rd[s])
+        .can_switch_wr    (to_slv_can_switch_wr[slave_index]),
+        .can_switch_rd    (to_slv_can_switch_rd[slave_index]),
+        .granted_master_wr(from_slv_grant_wr[slave_index]),
+        .granted_master_rd(from_slv_grant_rd[slave_index])
       );
     end
   endgenerate

@@ -40,9 +40,12 @@
 
 import peripheral_bb_pkg::*;
 
+// Connect BB test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for BB transfers.
   input logic mclk
 );
+  // BB bus controls with active-high reset.
   logic                     puc_rst;
   logic                     req_valid;
   logic                     req_write;
@@ -53,6 +56,7 @@ interface peripheral_design_if (
   logic                     rsp_valid;
   logic [BB_DATA_WIDTH-1:0] rsp_rdata;
 
+  // Hold the bus in its idle state during reset.
   task automatic reset_bus;
     puc_rst   = 1'b1;
     req_valid = 1'b0;
@@ -65,12 +69,12 @@ interface peripheral_design_if (
     repeat (2) @(negedge mclk);
   endtask
 
-  task automatic host_access(
-    input logic [BB_ADDR_WIDTH-1:0] addr,
-    input logic [BB_DATA_WIDTH-1:0] value,
-    input logic [  BB_WE_WIDTH-1:0] strb,
-    input logic                     is_write
-  );
+  // Issue a host command and check the returned data or status.
+  task automatic host_access(input logic [BB_ADDR_WIDTH-1:0] addr,  // Transfer address.
+                             input logic [BB_DATA_WIDTH-1:0] value,  // Write data or expected readback.
+                             input logic [BB_WE_WIDTH-1:0] strb,  // Enabled byte lanes.
+                             /* Write control. */ input logic is_write);
+    // Elapsed clock cycles while waiting for completion.
     int cycles;
     bit done;
 
@@ -100,7 +104,9 @@ interface peripheral_design_if (
     if (!done) $fatal(1, "BFM BB timeout at %h", addr);
   endtask
 
+  // Exercise the bus with directed requests and check the responses.
   task automatic run;
+    // Establish idle bus values before issuing requests.
     reset_bus();
     // Verify reset values (CNTRL1..CNTRL4)
     host_access(BB_BASE_WORD + 14'd0, 16'h0000, 2'b00, 1'b0);

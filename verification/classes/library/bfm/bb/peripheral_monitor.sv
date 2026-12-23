@@ -38,22 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_monitor;
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect this component to the verification environment.
+  function new(mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Completed transfer queue.
+               /* Shared bus interface. */ virtual peripheral_design_if vif);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample completed bus transactions and forward the observations.
   task run();
-    peripheral_transaction obs;
-    logic                     pend_valid = 1'b0;
-    logic                     pend_write = 1'b0;
-    logic [BB_ADDR_WIDTH-1:0] pend_addr  = 14'h0000;
-    logic [BB_DATA_WIDTH-1:0] pend_wdata = 16'h0000;
-    logic [  BB_WE_WIDTH-1:0] pend_strb  = 2'b00;
+    // Completed transaction forwarded to the scoreboard.
+    peripheral_transaction                     obs;
+    logic                                      pend_valid = 1'b0;
+    logic                                      pend_write = 1'b0;
+    logic                  [BB_ADDR_WIDTH-1:0] pend_addr = 14'h0000;
+    logic                  [BB_DATA_WIDTH-1:0] pend_wdata = 16'h0000;
+    logic                  [  BB_WE_WIDTH-1:0] pend_strb = 2'b00;
     forever begin
       @(posedge vif.mclk);
       if (vif.puc_rst) begin
@@ -67,7 +73,7 @@ class peripheral_monitor;
           pend_strb  = vif.req_strb;
         end
         if (pend_valid && vif.rsp_valid) begin
-          obs = new();
+          obs          = new();
           obs.addr     = pend_addr;
           obs.is_write = pend_write;
           obs.strb     = pend_strb;

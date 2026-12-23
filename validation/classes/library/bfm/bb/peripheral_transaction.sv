@@ -38,18 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Represent a bus transfer and its observed response.
 class peripheral_transaction;
-  rand bit                     is_write;
-  rand logic [BB_ADDR_WIDTH-1:0] addr;
-  rand logic [BB_DATA_WIDTH-1:0] wdata;
-  rand logic [  BB_WE_WIDTH-1:0] strb;
-  logic      [BB_DATA_WIDTH-1:0] rdata;
+  rand bit                       is_write;  // Select write or read.
+  rand logic [BB_ADDR_WIDTH-1:0] addr;  // Transfer address.
+  rand logic [BB_DATA_WIDTH-1:0] wdata;  // Write payload.
+  rand logic [  BB_WE_WIDTH-1:0] strb;  // Enabled byte lanes.
+  logic      [BB_DATA_WIDTH-1:0] rdata;  // Observed read data.
 
-  constraint c_addr {
-    addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3];
-  }
+  constraint c_addr {addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3];}
 
-  constraint c_strb {
-    strb inside {2'b11, 2'b01, 2'b10};
-  }
+  constraint c_strb {strb inside {2'b11, 2'b01, 2'b10};}
 endclass

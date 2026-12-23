@@ -38,11 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Route Wishbone transactions between multiple masters and slaves.
 module peripheral_msi_interface_wb #(
+  // Bus geometry and configuration parameters.
   parameter PLEN    = 32,
   parameter XLEN    = 32,
-  parameter MASTERS = 5,  // number of WB masters
-  parameter SLAVES  = 5   // number of WB slaves
+  parameter MASTERS = 5,   // number of WB masters
+  parameter SLAVES  = 5    // number of WB slaves
 ) (
   // Common signals
   input wb_rst_i,
@@ -80,10 +82,6 @@ module peripheral_msi_interface_wb #(
   input  [SLAVES-1:0]             slv_rty_i
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
   // From Master Port
   logic [MASTERS-1:0][       2:0] from_mst_priority;
   logic [MASTERS-1:0][SLAVES-1:0] from_mst_cyc;
@@ -109,72 +107,73 @@ module peripheral_msi_interface_wb #(
   // To Slave Port
   logic [SLAVES-1:0][MASTERS-1:0] to_slv_cyc;
 
-  genvar m, s;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Elaboration indices for the replicated bus connections.
+  genvar master_index;
+  genvar slave_index;
 
   // Hookup Master Ports
   generate
-    for (m = 0; m < MASTERS; m = m + 1) begin : gen_master_ports
+    // Replicate the request decoder for each master.
+    for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_master_ports
+      // Decode requests and select a response for this master.
       peripheral_msi_master_port_wb #(
         .PLEN   (PLEN),
         .XLEN   (XLEN),
         .MASTERS(MASTERS),
         .SLAVES (SLAVES)
-      ) master_port (
+      ) u_master_port (
         .wb_rst_i(wb_rst_i),
         .wb_clk_i(wb_clk_i),
 
         // WB Master connections
-        .mst_priority(mst_priority[m]),
-        .mst_adr_i   (mst_adr_i   [m]),
-        .mst_dat_i   (mst_dat_i   [m]),
-        .mst_dat_o   (mst_dat_o   [m]),
-        .mst_sel_i   (mst_sel_i   [m]),
-        .mst_we_i    (mst_we_i    [m]),
-        .mst_cyc_i   (mst_cyc_i   [m]),
-        .mst_stb_i   (mst_stb_i   [m]),
-        .mst_cti_i   (mst_cti_i   [m]),
-        .mst_bte_i   (mst_bte_i   [m]),
-        .mst_ack_o   (mst_ack_o   [m]),
-        .mst_err_o   (mst_err_o   [m]),
-        .mst_rty_o   (mst_rty_o   [m]),
+        .mst_priority(mst_priority[master_index]),
+        .mst_adr_i   (mst_adr_i[master_index]),
+        .mst_dat_i   (mst_dat_i[master_index]),
+        .mst_dat_o   (mst_dat_o[master_index]),
+        .mst_sel_i   (mst_sel_i[master_index]),
+        .mst_we_i    (mst_we_i[master_index]),
+        .mst_cyc_i   (mst_cyc_i[master_index]),
+        .mst_stb_i   (mst_stb_i[master_index]),
+        .mst_cti_i   (mst_cti_i[master_index]),
+        .mst_bte_i   (mst_bte_i[master_index]),
+        .mst_ack_o   (mst_ack_o[master_index]),
+        .mst_err_o   (mst_err_o[master_index]),
+        .mst_rty_o   (mst_rty_o[master_index]),
 
         // WB Slave Port connections
         .slv_addr_mask(slv_addr_mask),
         .slv_addr_base(slv_addr_base),
-        .slv_cyc      (from_mst_cyc[m]),
-        .slv_stb      (from_mst_stb[m]),
-        .slv_adr      (from_mst_adr[m]),
-        .slv_dat_o    (from_mst_dat[m]),
+        .slv_cyc      (from_mst_cyc[master_index]),
+        .slv_stb      (from_mst_stb[master_index]),
+        .slv_adr      (from_mst_adr[master_index]),
+        .slv_dat_o    (from_mst_dat[master_index]),
         .slv_dat_i    (from_slv_dat),
-        .slv_sel      (from_mst_sel[m]),
-        .slv_we       (from_mst_we [m]),
-        .slv_cti      (from_mst_cti[m]),
-        .slv_bte      (from_mst_bte[m]),
+        .slv_sel      (from_mst_sel[master_index]),
+        .slv_we       (from_mst_we[master_index]),
+        .slv_cti      (from_mst_cti[master_index]),
+        .slv_bte      (from_mst_bte[master_index]),
         .slv_ack      (from_slv_ack),
         .slv_err      (from_slv_err),
         .slv_rty      (from_slv_rty),
 
         // Internal signals
-        .can_switch    (from_mst_can_switch  [m]),
-        .slv_priority  (from_mst_priority    [m]),
-        .master_granted(to_mst_master_granted[m])
+        .can_switch    (from_mst_can_switch[master_index]),
+        .slv_priority  (from_mst_priority[master_index]),
+        .master_granted(to_mst_master_granted[master_index])
       );
 
-      for (s = 0; s < SLAVES; s = s + 1) begin : gen_master_granted
-        assign to_mst_master_granted[m][s] = from_slv_granted_master[s][m];
+      // Combine grants from the slave ports.
+      for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_master_granted
+        assign to_mst_master_granted[master_index][slave_index] = from_slv_granted_master[slave_index][master_index];
       end
     end
   endgenerate
 
   // Hookup Slave Ports
   generate
-    for (s = 0; s < SLAVES; s = s + 1) begin : gen_slave_ports
-      for (m = 0; m < MASTERS; m = m + 1) begin : gen_slv_cyc
-        assign to_slv_cyc[s][m] = from_mst_cyc[m][s];
+    for (slave_index = 0; slave_index < SLAVES; slave_index = slave_index + 1) begin : gen_slave_ports
+      for (master_index = 0; master_index < MASTERS; master_index = master_index + 1) begin : gen_slv_cyc
+        assign to_slv_cyc[slave_index][master_index] = from_mst_cyc[master_index][slave_index];
       end
 
       peripheral_msi_slave_port_wb #(
@@ -182,42 +181,42 @@ module peripheral_msi_interface_wb #(
         .XLEN   (XLEN),
         .MASTERS(MASTERS),
         .SLAVES (SLAVES)
-      ) slave_port (
+      ) u_slave_port (
         .wb_rst_i(wb_rst_i),
         .wb_clk_i(wb_clk_i),
 
         // WB Master Port connections
         .mst_priority(from_mst_priority),
-        .mst_cyc     (to_slv_cyc[s]),
+        .mst_cyc     (to_slv_cyc[slave_index]),
         .mst_stb     (from_mst_stb),
         .mst_adr     (from_mst_adr),
         .mst_dat_i   (from_mst_dat),
-        .mst_dat_o   (from_slv_dat[s]),
+        .mst_dat_o   (from_slv_dat[slave_index]),
         .mst_sel     (from_mst_sel),
         .mst_we      (from_mst_we),
         .mst_cti     (from_mst_cti),
         .mst_bte     (from_mst_bte),
-        .mst_ack     (from_slv_ack[s]),
-        .mst_err     (from_slv_err[s]),
-        .mst_rty     (from_slv_rty[s]),
+        .mst_ack     (from_slv_ack[slave_index]),
+        .mst_err     (from_slv_err[slave_index]),
+        .mst_rty     (from_slv_rty[slave_index]),
 
         // WB Slave connections
-        .slv_adr_o(slv_adr_o[s]),
-        .slv_dat_o(slv_dat_o[s]),
-        .slv_dat_i(slv_dat_i[s]),
-        .slv_sel_o(slv_sel_o[s]),
-        .slv_we_o (slv_we_o [s]),
-        .slv_cyc_o(slv_cyc_o[s]),
-        .slv_stb_o(slv_stb_o[s]),
-        .slv_cti_o(slv_cti_o[s]),
-        .slv_bte_o(slv_bte_o[s]),
-        .slv_ack_i(slv_ack_i[s]),
-        .slv_err_i(slv_err_i[s]),
-        .slv_rty_i(slv_rty_i[s]),
+        .slv_adr_o(slv_adr_o[slave_index]),
+        .slv_dat_o(slv_dat_o[slave_index]),
+        .slv_dat_i(slv_dat_i[slave_index]),
+        .slv_sel_o(slv_sel_o[slave_index]),
+        .slv_we_o (slv_we_o[slave_index]),
+        .slv_cyc_o(slv_cyc_o[slave_index]),
+        .slv_stb_o(slv_stb_o[slave_index]),
+        .slv_cti_o(slv_cti_o[slave_index]),
+        .slv_bte_o(slv_bte_o[slave_index]),
+        .slv_ack_i(slv_ack_i[slave_index]),
+        .slv_err_i(slv_err_i[slave_index]),
+        .slv_rty_i(slv_rty_i[slave_index]),
 
         // Internal signals
         .can_switch    (from_mst_can_switch),
-        .granted_master(from_slv_granted_master[s])
+        .granted_master(from_slv_granted_master[slave_index])
       );
     end
   endgenerate

@@ -38,40 +38,47 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_driver)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
 
-  function new(string name = "driver", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "driver",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Drive queued requests in order and wait for each response.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     peripheral_uvm_sequence_item tr;
     forever begin
       seq_item_port.get_next_item(tr);
-      @(negedge vif.PCLK);
-      vif.PSEL    = 1'b1;
-      vif.PENABLE = 1'b0;
-      vif.PADDR   = tr.addr;
-      vif.PWDATA  = tr.wdata;
-      vif.PWRITE  = tr.is_write;
-      vif.PSTRB   = tr.strb;
-      vif.PPROT   = PPROT_NORMAL;
-      @(posedge vif.PCLK);
-      @(negedge vif.PCLK);
-      vif.PENABLE = 1'b1;
-      @(posedge vif.PCLK);
-      while (vif.PREADY !== 1'b1) @(posedge vif.PCLK);
-      @(negedge vif.PCLK);
-      vif.PSEL    = 1'b0;
-      vif.PENABLE = 1'b0;
+      @(negedge vif.pclk);
+      vif.psel    = 1'b1;
+      vif.penable = 1'b0;
+      vif.paddr   = tr.addr;
+      vif.pwdata  = tr.wdata;
+      vif.pwrite  = tr.is_write;
+      vif.pstrb   = tr.strb;
+      vif.pprot   = PPROT_NORMAL;
+      @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.penable = 1'b1;
+      @(posedge vif.pclk);
+      while (vif.pready !== 1'b1) @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.psel    = 1'b0;
+      vif.penable = 1'b0;
       seq_item_port.item_done();
     end
   endtask

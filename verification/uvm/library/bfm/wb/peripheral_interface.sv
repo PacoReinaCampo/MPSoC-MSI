@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect Wishbone test routines to the bus pins.
 interface peripheral_design_if (
+  // Clock for Wishbone transfers.
   input logic wb_clk_i
 );
+  // Wishbone bus controls with active-high reset.
   logic        wb_rst_i;
   logic        req_valid;
   logic        req_write;

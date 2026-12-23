@@ -40,16 +40,18 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- Define shared TileLink widths and protocol encodings.
 package peripheral_tl_pkg is
 
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
 
+  -- TileLink interface widths and configuration values.
   constant TL_AW    : integer := 32;
   constant TL_DW    : integer := 32;
   constant TL_SRCW  : integer := 8;
@@ -58,21 +60,21 @@ package peripheral_tl_pkg is
   constant TL_SZW   : integer := 3;
 
   -- Channel A Opcodes
-  constant TL_A_PUTFULLDATA    : std_logic_vector(2 downto 0) := "000";
-  constant TL_A_PUTPARTIALDATA : std_logic_vector(2 downto 0) := "001";
-  constant TL_A_ARITHMETICDATA : std_logic_vector(2 downto 0) := "010";
-  constant TL_A_LOGICALDATA    : std_logic_vector(2 downto 0) := "011";
-  constant TL_A_GET            : std_logic_vector(2 downto 0) := "100";
-  constant TL_A_INTENT         : std_logic_vector(2 downto 0) := "101";
-  constant TL_A_ACQUIREBLOCK   : std_logic_vector(2 downto 0) := "110";
-  constant TL_A_ACQUIREPERM    : std_logic_vector(2 downto 0) := "111";
+  constant OPCODE_TL_A_PUTFULLDATA    : std_logic_vector(2 downto 0) := "000";
+  constant OPCODE_TL_A_PUTPARTIALDATA : std_logic_vector(2 downto 0) := "001";
+  constant OPCODE_TL_A_ARITHMETICDATA : std_logic_vector(2 downto 0) := "010";
+  constant OPCODE_TL_A_LOGICALDATA    : std_logic_vector(2 downto 0) := "011";
+  constant OPCODE_TL_A_GET            : std_logic_vector(2 downto 0) := "100";
+  constant OPCODE_TL_A_INTENT         : std_logic_vector(2 downto 0) := "101";
+  constant OPCODE_TL_A_ACQUIREBLOCK   : std_logic_vector(2 downto 0) := "110";
+  constant OPCODE_TL_A_ACQUIREPERM    : std_logic_vector(2 downto 0) := "111";
 
   -- Channel D Opcodes
-  constant TL_D_ACCESSACK     : std_logic_vector(2 downto 0) := "000";
-  constant TL_D_ACCESSACKDATA : std_logic_vector(2 downto 0) := "001";
-  constant TL_D_HINTACK       : std_logic_vector(2 downto 0) := "010";
-  constant TL_D_GRANT         : std_logic_vector(2 downto 0) := "100";
-  constant TL_D_GRANTDATA     : std_logic_vector(2 downto 0) := "101";
-  constant TL_D_RELEASEACK    : std_logic_vector(2 downto 0) := "110";
+  constant OPCODE_TL_D_ACCESSACK     : std_logic_vector(2 downto 0) := "000";
+  constant OPCODE_TL_D_ACCESSACKDATA : std_logic_vector(2 downto 0) := "001";
+  constant OPCODE_TL_D_HINTACK       : std_logic_vector(2 downto 0) := "010";
+  constant OPCODE_TL_D_GRANT         : std_logic_vector(2 downto 0) := "100";
+  constant OPCODE_TL_D_GRANTDATA     : std_logic_vector(2 downto 0) := "101";
+  constant OPCODE_TL_D_RELEASEACK    : std_logic_vector(2 downto 0) := "110";
 
-end peripheral_tl_pkg;
+end package peripheral_tl_pkg;

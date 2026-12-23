@@ -38,36 +38,43 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive each transaction onto the bus and wait for completion.
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_driver)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
 
-  function new(string name = "driver", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "driver",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Drive queued requests in order and wait for each response.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     peripheral_uvm_sequence_item tr;
     forever begin
       seq_item_port.get_next_item(tr);
-      @(negedge vif.ACLK);
-      while (vif.req_ready !== 1'b1) @(negedge vif.ACLK);
+      @(negedge vif.aclk);
+      while (vif.req_ready !== 1'b1) @(negedge vif.aclk);
       vif.req_valid = 1'b1;
       vif.req_write = tr.is_write;
       vif.req_addr  = tr.addr;
       vif.req_wdata = tr.wdata;
       vif.req_strb  = tr.strb;
-      @(posedge vif.ACLK);
-      @(negedge vif.ACLK);
+      @(posedge vif.aclk);
+      @(negedge vif.aclk);
       vif.req_valid = 1'b0;
-      @(posedge vif.ACLK);
-      while (vif.rsp_valid !== 1'b1) @(posedge vif.ACLK);
+      @(posedge vif.aclk);
+      while (vif.rsp_valid !== 1'b1) @(posedge vif.aclk);
       seq_item_port.item_done();
     end
   endtask

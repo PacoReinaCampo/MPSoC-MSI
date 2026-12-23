@@ -29,14 +29,15 @@
 // To use UVM without any tool-specific overlay, use +defin+UVM_NO_DPI
 //
 
+// Disable all three foreign interfaces when the simulator runs without DPI support.
 `ifdef UVM_NO_DPI
-  `define UVM_HDL_NO_DPI
-  `define UVM_REGEX_NO_DPI
-  `define UVM_CMDLINE_NO_DPI
+`define UVM_HDL_NO_DPI
+`define UVM_REGEX_NO_DPI
+`define UVM_CMDLINE_NO_DPI
 `endif
 
 `include "dpi/uvm_hdl.svh"
 `include "dpi/uvm_svcmd_dpi.svh"
 `include "dpi/uvm_regex.svh"
 
-`endif // UVM_DPI_SVH
+`endif  // UVM_DPI_SVH

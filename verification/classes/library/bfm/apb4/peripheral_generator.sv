@@ -38,16 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Generate writes followed by reads of the same locations.
 class peripheral_generator;
+  // Number of write and readback pairs.
   int count;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Connect this component to the verification environment.
+  function new(
+    /* Driver request queue. */ mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
   endfunction
 
   task run();
-    peripheral_transaction wr_tr, rd_tr;
+    // Separate handles for writes and their readback requests.
+    peripheral_transaction wr_tr;
+    peripheral_transaction rd_tr;
     for (int i = 0; i < count; i++) begin
       wr_tr = new();
       if (!wr_tr.randomize()) $fatal(1, "Randomization failed");
@@ -55,7 +61,7 @@ class peripheral_generator;
       wr_tr.strb     = (i == 0) ? 4'b1111 : ((i == 1) ? 4'b0101 : 4'b1111);
       generator_to_driver.put(wr_tr);
 
-      rd_tr = new();
+      rd_tr          = new();
       rd_tr.addr     = wr_tr.addr;
       rd_tr.wdata    = 32'h0;
       rd_tr.strb     = 4'b1111;
@@ -64,7 +70,7 @@ class peripheral_generator;
     end
 
     // Out-of-range / decode-error check
-    rd_tr = new();
+    rd_tr          = new();
     rd_tr.addr     = 32'h0000_0400;
     rd_tr.wdata    = 32'h0;
     rd_tr.strb     = 4'b1111;

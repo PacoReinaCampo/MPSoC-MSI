@@ -38,28 +38,35 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed transfers for the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
+  // Shared bus interface for stimulus and observation.
   virtual peripheral_design_if vif;
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  function new(string name = "monitor", uvm_component parent = null);
+  // Initialize the UVM component within its parent hierarchy.
+  function new(input string name = "monitor",  // Factory instance name.
+               /* Parent component. */ input uvm_component parent = null);
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
-    peripheral_uvm_sequence_item obs;
-    logic [31:0] a_addr_q  = 32'h0;
-    logic [31:0] a_data_q  = 32'h0;
-    logic [ 3:0] a_mask_q  = 4'h0;
-    logic        a_write_q = 1'b0;
+  // Sample completed bus transactions and forward the observations.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    peripheral_uvm_sequence_item        obs;
+    logic                        [31:0] a_addr_q = 32'h0;
+    logic                        [31:0] a_data_q = 32'h0;
+    logic                        [ 3:0] a_mask_q = 4'h0;
+    logic                               a_write_q = 1'b0;
     forever begin
       @(posedge vif.clk);
       if (!vif.rst) begin
@@ -67,10 +74,10 @@ class peripheral_uvm_monitor extends uvm_monitor;
           a_addr_q  = vif.a_address;
           a_data_q  = vif.a_data;
           a_mask_q  = vif.a_mask;
-          a_write_q = (vif.a_opcode != TL_A_GET);
+          a_write_q = (vif.a_opcode != OPCODE_TL_A_GET);
         end
         if (vif.d_valid && vif.d_ready) begin
-          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+          obs          = peripheral_uvm_sequence_item::type_id::create("obs");
           obs.addr     = a_addr_q;
           obs.is_write = a_write_q;
           obs.strb     = a_mask_q;

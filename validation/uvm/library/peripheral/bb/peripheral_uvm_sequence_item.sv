@@ -38,30 +38,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry request fields and observed data between UVM components.
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
-  rand bit                     is_write;
-  rand logic [BB_ADDR_WIDTH-1:0] addr;
-  rand logic [BB_DATA_WIDTH-1:0] wdata;
-  rand logic [  BB_WE_WIDTH-1:0] strb;
-  logic      [BB_DATA_WIDTH-1:0] rdata;
+  rand bit                       is_write;  // Select write or read.
+  rand logic [BB_ADDR_WIDTH-1:0] addr;  // Transfer address.
+  rand logic [BB_DATA_WIDTH-1:0] wdata;  // Write payload.
+  rand logic [  BB_WE_WIDTH-1:0] strb;  // Enabled byte lanes.
+  logic      [BB_DATA_WIDTH-1:0] rdata;  // Observed read data.
 
   `uvm_object_utils_begin(peripheral_uvm_sequence_item)
     `uvm_field_int(is_write, UVM_ALL_ON)
-    `uvm_field_int(addr,     UVM_ALL_ON)
-    `uvm_field_int(wdata,    UVM_ALL_ON)
-    `uvm_field_int(strb,     UVM_ALL_ON)
-    `uvm_field_int(rdata,    UVM_ALL_ON)
+    `uvm_field_int(addr, UVM_ALL_ON)
+    `uvm_field_int(wdata, UVM_ALL_ON)
+    `uvm_field_int(strb, UVM_ALL_ON)
+    `uvm_field_int(rdata, UVM_ALL_ON)
   `uvm_object_utils_end
 
-  constraint c_addr {
-    addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd7]};
-  }
+  constraint c_addr {addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd7]};}
 
-  constraint c_strb {
-    strb inside {2'b11, 2'b01, 2'b10};
-  }
+  constraint c_strb {strb inside {2'b11, 2'b01, 2'b10};}
 
-  function new(string name = "peripheral_uvm_sequence_item");
+  // Register the object name with its base class.
+  function new(
+    /* Factory instance name. */ string name = "peripheral_uvm_sequence_item");
     super.new(name);
   endfunction
 endclass

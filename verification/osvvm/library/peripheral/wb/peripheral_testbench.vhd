@@ -39,97 +39,157 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+
 library osvvm;
-use osvvm.CoveragePkg.all;
-use work.peripheral_wb_pkg.all;
-use work.peripheral_osvvm_design_pkg.all;
-use work.peripheral_osvvm_model_pkg.all;
+  use osvvm.CoveragePkg.all;
+  use work.peripheral_wb_pkg.all;
+  use work.peripheral_osvvm_design_pkg.all;
+  use work.peripheral_osvvm_model_pkg.all;
 
-entity peripheral_osvvm_testbench is
-end entity peripheral_osvvm_testbench;
+-- Drive the Wishbone test sequence and compare the design with the reference model.
 
-architecture test of peripheral_osvvm_testbench is
-  signal wb_clk_i : std_logic := '0';
-  signal wb_rst_i : std_logic := '1';
+entity peripheral_osvvm_tb is
+end entity peripheral_osvvm_tb;
+
+-- Supply a common clock and stimulus to both implementations.
+
+architecture test of peripheral_osvvm_tb is
+
+  -- Clock, reset and stimulus shared by both Wishbone instances.
+  signal wb_clk_i : std_logic                     := '0';
+  signal wb_rst_i : std_logic                     := '1';
   signal wb_adr_i : std_logic_vector(31 downto 0) := (others => '0');
   signal wb_dat_i : std_logic_vector(31 downto 0) := (others => '0');
   signal wb_sel_i : std_logic_vector(3 downto 0)  := (others => '0');
-  signal wb_we_i  : std_logic := '0';
-  signal wb_cyc_i : std_logic := '0';
-  signal wb_stb_i : std_logic := '0';
+  signal wb_we_i  : std_logic                     := '0';
+  signal wb_cyc_i : std_logic                     := '0';
+  signal wb_stb_i : std_logic                     := '0';
   signal wb_cti_i : std_logic_vector(2 downto 0)  := CTI_CLASSIC;
   signal wb_bte_i : std_logic_vector(1 downto 0)  := BTE_LINEAR;
 
-  signal wb_dat_o_dut, wb_dat_o_ref : std_logic_vector(31 downto 0);
-  signal wb_ack_o_dut, wb_ack_o_ref : std_logic;
-  signal wb_err_o_dut, wb_err_o_ref : std_logic;
-  signal wb_rty_o_dut, wb_rty_o_ref : std_logic;
+  -- Observe the design and reference responses independently.
+  signal wb_dat_o_dut : std_logic_vector(31 downto 0);
+  signal wb_dat_o_ref : std_logic_vector(31 downto 0);
+  signal wb_ack_o_dut : std_logic;
+  signal wb_ack_o_ref : std_logic;
+  signal wb_err_o_dut : std_logic;
+  signal wb_err_o_ref : std_logic;
+  signal wb_rty_o_dut : std_logic;
+  signal wb_rty_o_ref : std_logic;
+
 begin
+
   wb_clk_i <= not wb_clk_i after 5 ns;
 
-  dut : entity work.peripheral_osvvm_design
+  -- Apply the stimulus to the design under test.
+  u_dut : entity work.peripheral_osvvm_design
     port map (
-      wb_clk_i => wb_clk_i, wb_rst_i => wb_rst_i, wb_adr_i => wb_adr_i,
-      wb_dat_i => wb_dat_i, wb_sel_i => wb_sel_i, wb_we_i => wb_we_i,
-      wb_cyc_i => wb_cyc_i, wb_stb_i => wb_stb_i, wb_cti_i => wb_cti_i, wb_bte_i => wb_bte_i,
-      wb_dat_o => wb_dat_o_dut, wb_ack_o => wb_ack_o_dut, wb_err_o => wb_err_o_dut, wb_rty_o => wb_rty_o_dut
+      wb_clk_i => wb_clk_i,
+      wb_rst_i => wb_rst_i,
+      wb_adr_i => wb_adr_i,
+      wb_dat_i => wb_dat_i,
+      wb_sel_i => wb_sel_i,
+      wb_we_i  => wb_we_i,
+      wb_cyc_i => wb_cyc_i,
+      wb_stb_i => wb_stb_i,
+      wb_cti_i => wb_cti_i,
+      wb_bte_i => wb_bte_i,
+      wb_dat_o => wb_dat_o_dut,
+      wb_ack_o => wb_ack_o_dut,
+      wb_err_o => wb_err_o_dut,
+      wb_rty_o => wb_rty_o_dut
     );
 
-  model : entity work.peripheral_osvvm_model
+  -- Compute the reference response from the same stimulus.
+  u_model : entity work.peripheral_osvvm_model
     port map (
-      wb_clk_i => wb_clk_i, wb_rst_i => wb_rst_i, wb_adr_i => wb_adr_i,
-      wb_dat_i => wb_dat_i, wb_sel_i => wb_sel_i, wb_we_i => wb_we_i,
-      wb_cyc_i => wb_cyc_i, wb_stb_i => wb_stb_i, wb_cti_i => wb_cti_i, wb_bte_i => wb_bte_i,
-      wb_dat_o => wb_dat_o_ref, wb_ack_o => wb_ack_o_ref, wb_err_o => wb_err_o_ref, wb_rty_o => wb_rty_o_ref
+      wb_clk_i => wb_clk_i,
+      wb_rst_i => wb_rst_i,
+      wb_adr_i => wb_adr_i,
+      wb_dat_i => wb_dat_i,
+      wb_sel_i => wb_sel_i,
+      wb_we_i  => wb_we_i,
+      wb_cyc_i => wb_cyc_i,
+      wb_stb_i => wb_stb_i,
+      wb_cti_i => wb_cti_i,
+      wb_bte_i => wb_bte_i,
+      wb_dat_o => wb_dat_o_ref,
+      wb_ack_o => wb_ack_o_ref,
+      wb_err_o => wb_err_o_ref,
+      wb_rty_o => wb_rty_o_ref
     );
 
-  stimulus : process
+  -- Drive transactions and check responses against expected values on rising wb_clk_i edges.
+  p_stimulus : process
+
+    -- Track the transaction categories exercised by this test.
     variable cov : bus_cov_bins_t := init_bus_cov;
+    -- Initialize the bus controls and release reset.
+
     procedure reset_bus is
     begin
+
       wb_rst_i <= '1'; wb_cyc_i <= '0'; wb_stb_i <= '0'; wb_we_i <= READING;
+
       for c in 0 to 2 loop wait until falling_edge(wb_clk_i); end loop;
+
       wb_rst_i <= '0';
       wait until falling_edge(wb_clk_i);
       wait until falling_edge(wb_clk_i);
-    end procedure;
 
-    procedure bus_access(
-      constant label_s  : in string;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant strb     : in std_logic_vector(3 downto 0);
-      constant is_write : in std_logic;
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    end procedure reset_bus;
+
+    -- Drive one Wishbone access and verify completion.
+
+    procedure bus_access (
+      -- Identify the transfer and supply the values used for checking.
+      constant LABEL_S  : in string;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant STRB     : in std_logic_vector(3 downto 0);
+      constant IS_WRITE : in std_logic;
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
     ) is
     begin
+
       wait until falling_edge(wb_clk_i);
-      wb_adr_i <= addr;
-      wb_dat_i <= wdata;
-      wb_sel_i <= strb;
-      wb_we_i  <= is_write;
+      wb_adr_i <= ADDR;
+      wb_dat_i <= WDATA;
+      wb_sel_i <= STRB;
+      wb_we_i  <= IS_WRITE;
       wb_cyc_i <= '1';
       wb_stb_i <= '1';
       wait until rising_edge(wb_clk_i);
+
       while wb_ack_o_dut = '0' and wb_err_o_dut = '0' loop
+
         wait until rising_edge(wb_clk_i);
+
       end loop;
-      assert wb_err_o_dut = exp_err and wb_err_o_ref = exp_err
+
+      -- Check the reported transfer status.
+      a_wb_err_o_dut_match : assert wb_err_o_dut = EXP_ERR and wb_err_o_ref = EXP_ERR
         report "WB err mismatch" severity failure;
-      if is_write = '0' and exp_err = '0' then
-        assert wb_dat_o_dut = exp_data and wb_dat_o_ref = exp_data
+
+      if IS_WRITE = '0' and EXP_ERR = '0' then
+        -- Verify the returned data against the expected value.
+        a_wb_dat_o_dut_match : assert wb_dat_o_dut = EXP_DATA and wb_dat_o_ref = EXP_DATA
           report "WB read data mismatch" severity failure;
       end if;
+
       wait until falling_edge(wb_clk_i);
       wb_cyc_i <= '0';
       wb_stb_i <= '0';
       wait until rising_edge(wb_clk_i);
-    end procedure;
+
+    end procedure bus_access;
+
   begin
+
     reset_bus;
     bus_access("slv0_wr", x"00000004", x"12345678", "1111", '1', x"00000000", '0');
     bus_access("slv1_wr0", x"00000404", x"CAFEBABE", "1111", '1', x"00000000", '0');
@@ -140,10 +200,13 @@ begin
     mark_bus_bin(cov, COV_BIN_READBACK);
     bus_access("dec_err", x"00000800", x"00000000", "1111", '0', x"00000000", '1');
     mark_bus_bin(cov, COV_BIN_CORNER);
-    assert all_bus_bins_covered(cov)
+    -- Require all planned transaction categories to be exercised.
+    a_coverage_complete : assert all_bus_bins_covered(cov)
       report "OSVVM PERIPHERAL WB coverage incomplete" severity failure;
     report "MPSoC-MSI osvvm PERIPHERAL WB PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

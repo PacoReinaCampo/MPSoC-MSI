@@ -38,18 +38,21 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect APB4 test routines to the bus pins.
 interface peripheral_design_if (
-  input logic PCLK
+  // Clock for APB4 transfers.
+  input logic pclk
 );
-  logic        PRESETn;
-  logic        PSEL;
-  logic        PENABLE;
-  logic [31:0] PADDR;
-  logic [31:0] PWDATA;
-  logic [31:0] PRDATA;
-  logic        PWRITE;
-  logic [ 3:0] PSTRB;
-  logic [ 2:0] PPROT;
-  logic        PREADY;
-  logic        PSLVERR;
+  // APB4 bus controls with active-low reset.
+  logic        preset_n;
+  logic        psel;
+  logic        penable;
+  logic [31:0] paddr;
+  logic [31:0] pwdata;
+  logic [31:0] prdata;
+  logic        pwrite;
+  logic [ 3:0] pstrb;
+  logic [ 2:0] pprot;
+  logic        pready;
+  logic        pslverr;
 endinterface

@@ -38,14 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the AHB4 bus functional models to the host test interface.
 module peripheral_design #(
+  // Bus geometry and configuration parameters.
   parameter PLEN      = 32,
   parameter XLEN      = 32,
   parameter MEM_DEPTH = 256
 ) (
-  input  logic              HCLK,
-  input  logic              HRESETn,
+  // Clock for AHB4 transfers.
+  input logic hclk,
+  input logic hreset_n,
 
+  // Host command and response handshakes.
   input  logic              req_valid,
   input  logic              req_write,
   input  logic [  PLEN-1:0] req_addr,
@@ -58,46 +62,50 @@ module peripheral_design #(
 );
   import peripheral_ahb4_pkg::*;
 
-  logic            HSEL;
-  logic [PLEN-1:0] HADDR;
-  logic [XLEN-1:0] HWDATA;
-  logic [XLEN-1:0] HRDATA_slv;
-  logic [XLEN-1:0] HRDATA;
-  logic            HWRITE;
-  logic [     2:0] HSIZE;
-  logic [     2:0] HBURST;
-  logic [     3:0] HPROT;
-  logic [     1:0] HTRANS;
-  logic            HMASTLOCK;
-  logic            HREADY;
-  logic            HREADYOUT_slv;
-  logic            HRESP_slv;
-  logic            HRESP;
+  // AHB address, data and transfer handshakes.
+  logic            hsel;
+  logic [PLEN-1:0] haddr;
+  logic [XLEN-1:0] hwdata;
+  logic [XLEN-1:0] hrdata_slv;
+  logic [XLEN-1:0] hrdata;
+  logic            hwrite;
+  logic [     2:0] hsize;
+  logic [     2:0] hburst;
+  logic [     3:0] hprot;
+  logic [     1:0] htrans;
+  logic            hmastlock;
+  logic            hready;
+  logic            hreadyout_slv;
+  logic            hresp_slv;
+  logic            hresp;
 
-  logic            addr_oob;
-  logic            oob_q;
-  logic            unused_strb;
+  // Address checks for requests outside the implemented memory.
+  logic addr_oob;
+  logic oob_q;
+  logic unused_strb;
 
   assign unused_strb = ^req_strb;
-  assign addr_oob    = (HADDR[PLEN-1:10] != '0);
-  assign HREADY      = oob_q ? 1'b1 : HREADYOUT_slv;
-  assign HRESP       = oob_q ? HRESP_ERROR : HRESP_slv;
-  assign HRDATA      = oob_q ? '0 : HRDATA_slv;
+  assign addr_oob    = (haddr[PLEN-1:10] != '0);
+  assign hready      = oob_q ? 1'b1 : hreadyout_slv;
+  assign hresp       = oob_q ? HRESP_ERROR : hresp_slv;
+  assign hrdata      = oob_q ? '0 : hrdata_slv;
 
-  always_ff @(posedge HCLK or negedge HRESETn) begin
-    if (!HRESETn) begin
+  // Track the response to an unmapped address.
+  always_ff @(posedge hclk or negedge hreset_n) begin : p_decode_error
+    if (!hreset_n) begin
       oob_q <= 1'b0;
-    end else if (HREADY) begin
-      oob_q <= HSEL && (HTRANS == HTRANS_NONSEQ || HTRANS == HTRANS_SEQ) && addr_oob;
+    end else if (hready) begin
+      oob_q <= hsel && (htrans == HTRANS_NONSEQ || htrans == HTRANS_SEQ) && addr_oob;
     end
   end
 
+  // Translate host commands into bus transfers.
   peripheral_bfm_master_ahb4 #(
     .PLEN(PLEN),
     .XLEN(XLEN)
   ) u_bfm_master (
-    .HRESETn  (HRESETn),
-    .HCLK     (HCLK),
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
     .req_valid(req_valid),
     .req_write(req_write),
     .req_addr (req_addr),
@@ -107,39 +115,40 @@ module peripheral_design #(
     .rsp_valid(rsp_valid),
     .rsp_rdata(rsp_rdata),
     .rsp_err  (rsp_err),
-    .HSEL     (HSEL),
-    .HADDR    (HADDR),
-    .HWDATA   (HWDATA),
-    .HRDATA   (HRDATA),
-    .HWRITE   (HWRITE),
-    .HSIZE    (HSIZE),
-    .HBURST   (HBURST),
-    .HPROT    (HPROT),
-    .HTRANS   (HTRANS),
-    .HMASTLOCK(HMASTLOCK),
-    .HREADY   (HREADY),
-    .HRESP    (HRESP)
+    .hsel     (hsel),
+    .haddr    (haddr),
+    .hwdata   (hwdata),
+    .hrdata   (hrdata),
+    .hwrite   (hwrite),
+    .hsize    (hsize),
+    .hburst   (hburst),
+    .hprot    (hprot),
+    .htrans   (htrans),
+    .hmastlock(hmastlock),
+    .hready   (hready),
+    .hresp    (hresp)
   );
 
+  // Service the bus with the functional target model.
   peripheral_bfm_slave_ahb4 #(
     .PLEN     (PLEN),
     .XLEN     (XLEN),
     .MEM_DEPTH(MEM_DEPTH)
   ) u_bfm_slave (
-    .HRESETn  (HRESETn),
-    .HCLK     (HCLK),
-    .HSEL     (HSEL && !addr_oob),
-    .HADDR    (HADDR),
-    .HWDATA   (HWDATA),
-    .HRDATA   (HRDATA_slv),
-    .HWRITE   (HWRITE),
-    .HSIZE    (HSIZE),
-    .HBURST   (HBURST),
-    .HPROT    (HPROT),
-    .HTRANS   (HTRANS),
-    .HMASTLOCK(HMASTLOCK),
-    .HREADY   (HREADY),
-    .HREADYOUT(HREADYOUT_slv),
-    .HRESP    (HRESP_slv)
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
+    .hsel     (hsel && !addr_oob),
+    .haddr    (haddr),
+    .hwdata   (hwdata),
+    .hrdata   (hrdata_slv),
+    .hwrite   (hwrite),
+    .hsize    (hsize),
+    .hburst   (hburst),
+    .hprot    (hprot),
+    .htrans   (htrans),
+    .hmastlock(hmastlock),
+    .hready   (hready),
+    .hreadyout(hreadyout_slv),
+    .hresp    (hresp_slv)
   );
 endmodule
